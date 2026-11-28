@@ -20,7 +20,7 @@ function setOut({ nodes, edges }, how) {
   const key = JSON.stringify([
     how.name,
     // whatever a node's place or the room it takes is worked out from
-    nodes.map((node) => [node.id, node.kind, node.label, node.weight, node.main, node.hand, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place]),
+    nodes.map((node) => [node.id, node.kind, node.label, node.weight, node.main, node.hand, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.caps, node.origin]),
     edges,
   ]);
   let sheet = drawn.get(key);
@@ -156,7 +156,7 @@ export function corpusRoutes(router) {
   router.post("/submit", publisher, form, (ctx) => {
     const { values, work, curation, error } = readSubmission(ctx);
     if (error) return send(ctx.res, 422, workView(ctx, { values, error }));
-    const id = posts.create({ authorId: ctx.session.user.id, title: work.title, body: work.body, status: "published", stage: "finished", work });
+    const id = posts.create({ authorId: ctx.session.user.id, title: work.title, body: work.body, status: "published", stage: "in-progress", work });
     if (curation) posts.curate(id, curation);
     postSaved(id, { by: ctx.session.user.id });
     redirect(ctx.res, `/p/${id}`);

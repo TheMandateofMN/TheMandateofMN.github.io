@@ -113,7 +113,7 @@ test("@name tags a member, and only a member", (t) => {
   assert.equal(renderPost("Ask @mira."), `<p>Ask ${tag}.</p>\n`);
   assert.equal(renderPost("@MIRA, look"), `<p>${tag}, look</p>\n`);
   assert.equal(renderNote("Ask @mira.\n(@mira)"), `<p>Ask ${tag}.<br>(${tag})</p>`);
-  // a name is escaped like anything else, and a dot inside a sign-in name belongs to it
+  // a name is escaped like anything else, and a dot inside a screen name belongs to it
   assert.match(renderPost("@j.doe."), /<a class="mention" href="\/m\/j\.doe">@J &lt;Doe&gt;<\/a>\./);
 
   for (const plain of ["mail a@mira.org", "@nobody said", "`@mira`", "[@mira](https://ok.example)"]) {

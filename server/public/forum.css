@@ -3,7 +3,7 @@
  * typeface, with size, weight, italics and small letterspaced capitals doing
  * the work a second face would. The manuscript is in the details: paper and
  * ink, rubrics in madder red, rules in copper and saffron, and the landing
- * page's two-layer illuminated initials. Only code and sign-in names are set
+ * page's two-layer illuminated initials. Only code and screen names are set
  * in a monospace.
  *
  * The colours of the palette are named in /assets/palette.css, which every
@@ -495,8 +495,8 @@ code {
   color: inherit;
 }
 
-.masthead__mark .initial,
-.gate__mark .initial {
+/* the name's first letter is a capital of the page's own face, set larger than the rest: there is no ornament about it */
+.mark__cap {
   font-size: 1.42em;
   margin-right: -0.015em;
 }
@@ -618,6 +618,10 @@ code {
  * page may be, which is what the vines stand clear of.
  */
 .leaf {
+  /* how far down the page what is on it begins, which is where its title stands and its vines begin */
+  --page-top: clamp(2rem, 6vw, 3.5rem);
+  /* and how far under that a vine begins, so that its first flower is level with the title's letters */
+  --vine-rise: 0.35rem;
   /* the two pictures a vine is made of, which the page names: the stem that repeats, and the flourish at each end */
   --vine: none;
   --vine-tip: none;
@@ -648,9 +652,13 @@ code {
   --column: calc(8.5in + 2 * var(--gutter));
 }
 
-/* the corpus is given the whole window, and the vines stand at its edges */
+/* the corpus is given the whole window, and the vines stand at its edges, let fall back so that the drawing is what is looked at */
 .leaf--sheet {
   --vine-inset: clamp(0.4rem, 1.2vw, 1.5rem);
+}
+
+.leaf--sheet > .vines {
+  opacity: 0.38;
 }
 
 .vines {
@@ -659,14 +667,15 @@ code {
 
 .vines__side {
   position: absolute;
-  top: 1.25rem;
+  /* a vine begins level with the page's title: where the page begins, and as far in as the title's letters stand under that */
+  top: calc(var(--page-top) + var(--vine-rise));
   bottom: 0.5rem;
   left: var(--vine-inset);
   width: var(--vine-width);
   display: flex;
   flex-direction: column;
-  /* the stem takes whole half tiles, and what is left over is shared above and below it */
-  justify-content: center;
+  /* the stem takes whole half tiles, and what is left over is under it, at the foot of the page */
+  justify-content: flex-start;
   pointer-events: none;
 }
 
@@ -728,12 +737,14 @@ code {
   width: 100%;
   max-width: var(--column);
   margin: 0 auto;
-  padding: clamp(2rem, 6vw, 3.5rem) var(--gutter) 3.5rem;
+  padding: var(--page-top) var(--gutter) 3.5rem;
 }
 
-/* the corpus is a drawing, and is given as much of the window as there is */
+/* the corpus is a drawing, and is given as much of the window as there is: it begins where the page does, and its title lies over it */
 .column--sheet {
   max-width: calc(100rem + 2 * var(--gutter));
+  padding-top: 0;
+  padding-bottom: 0.4rem;
 }
 
 /* with the vines at the window's edges, the drawing keeps clear of them on both sides alike */
@@ -1488,13 +1499,143 @@ code {
   gap: 0.2rem 1.5rem;
 }
 
+/*
+ * The corpus is its drawing. Without the script the page's title stands over it and what is
+ * done to it under it, as on any page. With it the drawing is given the whole of the page, so
+ * that the essay at its centre is at the centre of the page: the title, the layers and what is
+ * begun from here lie over its top, and over its bottom right-hand corner what is done to it,
+ * with whatever has been chosen opening above that.
+ */
+.corpus {
+  position: relative;
+}
+
+.corpus__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  padding: var(--page-top) 0 1rem;
+}
+
+/* the title and what is shown take what room the buttons leave, and the buttons keep the line */
+.corpus__title {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.corpus__head .page-head__acts {
+  flex: none;
+}
+
+.corpus__head .page-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.5rem;
+}
+
+/* the compass rose before the page's title, as tall as its capital */
+.page-title__compass {
+  flex: none;
+  width: 0.78em;
+  height: 0.78em;
+}
+
+.corpus__head .page-head__acts {
+  gap: 0.7rem 1.1rem;
+  margin-left: auto;
+}
+
+.corpus__head .graph__views {
+  margin: 0 0 0.25rem;
+}
+
+.corpus.is-live .corpus__head {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding-bottom: 0;
+  /* what lies over the drawing lets the hand through to it, but for its own links and buttons */
+  pointer-events: none;
+}
+
+.corpus.is-live .corpus__head :is(a, button) {
+  pointer-events: auto;
+}
+
+.corpus.is-live > .notice {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--page-top) + 6.5rem);
+  left: 0;
+}
+
 .graph-frame {
   position: relative;
 }
 
+/* what is done to the drawing, at its bottom right: the arranging of it and the zooming, and over them what has been chosen */
+.graph__corner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+.graph__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 1.1rem;
+}
+
+.corpus.is-live .graph__corner {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  max-width: calc(100% - 1.2rem);
+  max-height: calc(100% - 1.2rem);
+  margin: 0;
+  pointer-events: none;
+}
+
+.corpus.is-live .graph__corner > * {
+  pointer-events: auto;
+}
+
+.graph__arranges {
+  font-size: var(--text-small);
+  color: var(--ink-soft);
+}
+
+.graph__sep {
+  color: var(--rule-strong);
+}
+
 /* drawn on the page itself, with nothing round it; on a narrow screen it keeps its size and scrolls */
 .graph {
+  /* the picture of the paper's grain, which the page names */
+  --grain: none;
+  position: relative;
   overflow-x: auto;
+}
+
+/* the grain of its paper, faint, and fainter toward the edges so that the sheet has none to be seen */
+.graph::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--grain) 0 0 / 144px 144px;
+  opacity: 0.7;
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 50%, transparent 100%);
+  mask-image: radial-gradient(ellipse closest-side, #000 50%, transparent 100%);
+  pointer-events: none;
 }
 
 .graph__sheet {
@@ -1524,9 +1665,7 @@ code {
 }
 
 .graph__tools {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
+  flex: none;
   display: flex;
   gap: 0.15rem;
   padding: 0.2rem;
@@ -1547,10 +1686,10 @@ code {
 
 /* what has been selected: what it is, and what can be done with it */
 .graph__card {
-  position: absolute;
-  left: 0.6rem;
-  bottom: 0.6rem;
-  max-width: min(27rem, calc(100% - 1.2rem));
+  box-sizing: border-box;
+  width: 27rem;
+  max-width: 100%;
+  min-height: 0;
   padding: 0.7rem 1rem 0.8rem;
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
@@ -1559,7 +1698,6 @@ code {
   font-size: var(--text-small);
   line-height: 1.35;
   /* what opens in it can be long: it is kept within the drawing, and read by scrolling */
-  max-height: calc(100% - 1.2rem);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1624,17 +1762,21 @@ code {
   gap: 0.2rem 1.15rem;
 }
 
-/* arranging the corpus: what to do, and the saving of it, in a line over the drawing */
+/* arranging the corpus: the saving of it and the ways out, in the corner the arranging was begun from */
 .graph__arrange {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem 1.4rem;
-  margin: 0 0 1rem;
+  gap: 0.4rem 1.2rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.3rem;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--veil);
+  font-size: var(--text-small);
 }
 
-.graph__arrange .hint {
-  flex: 1 1 18rem;
+.graph__arrange form {
+  display: flex;
   margin: 0;
 }
 
@@ -1663,10 +1805,17 @@ code {
    from a work in to the centre is the faintest. The whole corpus is drawn without any:
    they are there where only what surrounds one piece is shown. */
 .edge {
+  --line: var(--edge);
   fill: none;
-  stroke: var(--edge);
-  stroke-width: 1;
+  stroke: var(--line);
+  stroke-width: 0.8;
   transition: opacity 160ms ease;
+}
+
+/* a line is thin and a little bowed, as one drawn by hand is, and ends at each title in a blot of its own ink */
+.edge circle {
+  fill: var(--line);
+  stroke: none;
 }
 
 .edge--wrote {
@@ -1674,13 +1823,13 @@ code {
 }
 
 .edge--commentary {
-  stroke: var(--edge-strong);
-  stroke-width: 1.5;
+  --line: var(--edge-strong);
+  stroke-width: 1.1;
 }
 
 .edge--link {
-  stroke: var(--gilt);
-  stroke-width: 1.5;
+  --line: var(--gilt);
+  stroke-width: 1.1;
 }
 
 .edge--note {
@@ -1691,7 +1840,7 @@ code {
 }
 
 .edge--address {
-  stroke: var(--person);
+  --line: var(--person);
   stroke-dasharray: 6 4;
   stroke-opacity: 0.7;
 }
@@ -1795,10 +1944,90 @@ code {
   stroke-width: 1.5;
 }
 
-/* how much of a work is meant, said under its title as an aside */
+/* how much of a work is meant, said under its title as an aside: small, and fainter than the title */
 .node__extent {
   font-style: italic;
   font-weight: 400;
+  fill-opacity: 0.62;
+}
+
+/* a book's title is set in spaced capitals, as the name of a country is on a map */
+.node__title--caps {
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* and a whole book is a territory: a soft, uneven border about its title, faintly filled with its own brown */
+.node__region {
+  fill: var(--bark);
+  fill-opacity: 0.075;
+  stroke: var(--bark);
+  stroke-opacity: 0.42;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+
+/* the essay at the centre, while it waits for its title: marked out with a dashed line, as a place yet to be surveyed */
+.node__cartouche {
+  fill: none;
+  stroke: var(--leaf);
+  stroke-opacity: 0.6;
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+
+/*
+ * The compass rose, beside the page's title and over the piece that everything written here set
+ * out from: a ring, its points in the ink it is given, and the point to the north in red.
+ */
+.rose {
+  color: var(--ink-soft);
+}
+
+.rose__ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.8;
+}
+
+.rose__points {
+  fill: currentColor;
+}
+
+.rose__lesser {
+  fill: currentColor;
+  opacity: 0.45;
+}
+
+.rose__north {
+  fill: var(--accent);
+}
+
+.node__rose {
+  color: var(--edge-strong);
+}
+
+/* the lie of the land: contour lines closing about the middle, faint enough that the titles are what is read */
+.graph__contours {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 0.6;
+  opacity: 0.17;
+  pointer-events: none;
+}
+
+.graph__contours .is-index {
+  stroke-width: 1;
+}
+
+/* the figure behind the essay at the centre, let fall back into the paper */
+.graph__figure {
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+:root[data-theme="night"] .graph__figure {
+  opacity: 0.16;
 }
 
 /* the sign that something opens under a title */
@@ -2166,10 +2395,12 @@ textarea {
   min-height: 12rem;
 }
 
+/* what a form is ended with stands at its right-hand end, wherever a piece is written or changed */
 .compose__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.9rem 1.75rem;
   margin-top: 3.25rem;
 }
@@ -4374,19 +4605,11 @@ input[type="radio"] {
   margin-bottom: 0;
 }
 
-/* where the corpus is kept from, and the corpus itself: the title stands clear of what is under it */
-.page-head--scribe,
-.page-head--corpus {
-  margin-bottom: 2.6rem;
+/* where the corpus is kept from: the title stands clear of what is under it */
+.page-head--scribe {
+  margin-bottom: 1.4rem;
 }
 
-.page-head--corpus {
-  align-items: center;
-}
-
-.page-head--corpus .page-head__acts {
-  gap: 0.7rem 1.4rem;
-}
 
 .page-head__acts .button {
   margin: 0;
@@ -4398,6 +4621,12 @@ input[type="radio"] {
   align-items: center;
   gap: 0.5rem 0.8rem;
   margin: 0;
+}
+
+/* what is begun from a page, at the right-hand end of a line of its own */
+.page-head__acts--end {
+  justify-content: flex-end;
+  margin: 0 0 2rem;
 }
 
 /* what the corpus says of a piece, folded away under its title until it is asked for */
@@ -4432,19 +4661,8 @@ input[type="radio"] {
   margin: 2.4rem 0 0;
 }
 
-.curation__tone {
-  display: flex;
-  flex-direction: column;
-  align-self: flex-start;
-  min-width: 13rem;
-}
-
-.curation__tone label {
+.curation > label:first-child {
   margin-top: 0;
-}
-
-.curation__tone select {
-  padding: 0.62rem 0.6rem 0.66rem;
 }
 
 /* what is said of a piece is a sentence or two, whatever the box the piece itself is written in */
@@ -4495,13 +4713,10 @@ input[type="radio"] {
   padding: 0 1.75rem 0.9rem 0;
 }
 
+/* a row is as tall as its words and little more */
 .ledger td {
-  padding: 1rem 1.75rem 1.05rem 0;
+  padding: 0.14rem 1.75rem 0.18rem 0;
   vertical-align: middle;
-}
-
-.ledger tbody tr:first-child td {
-  padding-top: 1.35rem;
 }
 
 .ledger th:nth-last-child(2),
@@ -4521,10 +4736,9 @@ input[type="radio"] {
   padding-right: 0.4rem;
 }
 
-/* what else there is to say of a piece, under its title */
+/* what else there is to say of a piece, after its title on the same line */
 .ledger__more {
-  display: block;
-  margin-top: 0.1rem;
+  margin-left: 0.55rem;
   font-size: 0.95rem;
   line-height: 1.35;
   color: var(--ink-soft);
@@ -4542,27 +4756,31 @@ input[type="radio"] {
   margin: 0;
 }
 
-.ledger__status select {
+.ledger__status select,
+.role select {
   max-width: 100%;
   margin-left: -0.3rem;
-  padding: 0.15rem 0.3rem 0.2rem;
+  padding: 0.05rem 0.3rem 0.1rem;
   border-color: transparent;
   background-color: transparent;
   color: var(--ink);
   cursor: pointer;
 }
 
-.ledger__status select:hover {
+.ledger__status select:hover,
+.role select:hover {
   border-color: var(--rule);
 }
 
-.ledger__status select:focus-visible {
+.ledger__status select:focus-visible,
+.role select:focus-visible {
   outline: 2px solid transparent;
   border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--focus-wash);
 }
 
-.ledger__status .is-saving select {
+.ledger__status .is-saving select,
+.role.is-saving select {
   opacity: 0.6;
 }
 
@@ -4575,7 +4793,7 @@ input[type="radio"] {
   display: inline-grid;
   place-items: center;
   width: 1.6rem;
-  height: 1.9rem;
+  height: 1.5rem;
   padding: 0;
   border: 0;
   border-radius: 2px;
@@ -4592,8 +4810,37 @@ input[type="radio"] {
   color: var(--ink);
 }
 
-.ledger tr.is-moving {
+/*
+ * A row that is being moved goes with the hand, lifted a little off the page, and the rows it
+ * passes slide out of its way; let go, it settles into the place they have made. Nothing slides
+ * while the table itself is being put in the order that was shown.
+ */
+.ledger tbody.is-ordering tr {
+  transition: transform 170ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.ledger tbody.is-ordering tr.is-moving {
+  position: relative;
+  z-index: 1;
   background: var(--paper-deep);
+  box-shadow: 0 6px 18px rgb(var(--shade) / 0.16);
+  transition: none;
+}
+
+.ledger tbody.is-ordering tr.is-moving.is-dropping {
+  transition: transform 170ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.ledger tbody.is-settled tr,
+.ledger tbody.is-settled tr.is-moving {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledger tbody.is-ordering tr,
+  .ledger tbody.is-ordering tr.is-moving.is-dropping {
+    transition: none;
+  }
 }
 
 .ledger tr.is-moving .ledger__grip,
@@ -4709,6 +4956,11 @@ input[type="radio"] {
   gap: 0.5rem 2rem;
 }
 
+/* what is done with a piece keeps to the right, whether or not there is a title for it to stand across from */
+.work__top .work__acts {
+  margin-left: auto;
+}
+
 .post__title--work {
   margin-top: 0;
 }
@@ -4735,10 +4987,20 @@ input[type="radio"] {
   white-space: nowrap;
 }
 
+/* whose it is and what, standing clear of the title over it */
 .work__by {
-  margin: 0.5rem 0 0;
+  margin: 1.5rem 0 0;
   font-size: 1.3rem;
   color: var(--ink-soft);
+}
+
+.post--work .annotation {
+  margin-top: 1.5rem;
+}
+
+.post--work .annotation__text {
+  font-size: var(--text-reading);
+  line-height: 1.55;
 }
 
 .post__centre {
@@ -5157,6 +5419,116 @@ input[type="radio"] {
   .members.numbers td:nth-child(4) {
     margin-top: 0.3rem;
   }
+}
+
+/* ---------------------------------------------------------------- roles */
+
+/*
+ * What someone is called here: chosen from a list as a piece's status is, the word alone in the
+ * ink of the page with nothing round it until it is pointed at. A role there is not yet is typed
+ * into the box beside the list, which is there only when one is asked for.
+ */
+.role {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.role__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  min-width: 0;
+}
+
+.role select {
+  /* room for the longest role there is beside the mark that says the list opens */
+  padding-right: 1rem;
+  font-size: inherit;
+}
+
+.role .role__new,
+.form .role__new {
+  width: 11rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.2rem 0.45rem 0.25rem;
+  font-size: var(--text-small);
+}
+
+.role .link {
+  font-size: var(--text-small);
+}
+
+/* in a form of its own fields, the list is a field like the rest and the new role is typed under it */
+.role--field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.role--field select,
+.role--field select:hover {
+  width: 100%;
+  margin: 0;
+  padding: 0.55rem 0.6rem 0.6rem;
+  border-color: var(--rule);
+  background-color: var(--field);
+  line-height: 1.4;
+}
+
+.form .role--field .role__new {
+  width: 100%;
+  padding: 0.55rem 0.6rem 0.6rem;
+  font-size: inherit;
+}
+
+.members--roles .members__role {
+  width: 15rem;
+}
+
+.members--roles td {
+  vertical-align: middle;
+}
+
+.members__none {
+  color: var(--ink-soft);
+}
+
+.numbers__address {
+  display: block;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.members + .section-title,
+.invitations__foot + .section-title {
+  margin-top: 3rem;
+}
+
+/* what the list is added to from, at its bottom right */
+.invitations__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem 1.5rem;
+  margin: 1.8rem 0 0;
+  font-size: var(--text-small);
+}
+
+.invitations__foot .button {
+  margin: 0;
+  font-size: var(--text);
+}
+
+.invite {
+  max-width: 34rem;
 }
 
 /* ------------------------------------------------------------------ send */

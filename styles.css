@@ -1,27 +1,13 @@
 /*
- * EB Garamond Initials (Georg Duffner, SIL OFL 1.1 — see assets/fonts/OFL.txt).
- * The decorative initials come in two layers: F1 draws the ornament and F2 the
- * letter, so they can be coloured separately and superimposed.
+ * The landing page. Its one word is set in EB Garamond (Georg Duffner, SIL OFL 1.1 — see
+ * assets/fonts/OFL.txt), which the page loads from assets/fonts/eb-garamond.css.
  */
-@font-face {
-  font-family: "EB Garamond Initials Ornament";
-  src: url("assets/fonts/EBGaramond-InitialsF1.otf") format("opentype");
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "EB Garamond Initials Letter";
-  src: url("assets/fonts/EBGaramond-InitialsF2.otf") format("opentype");
-  font-display: swap;
-}
 
 :root {
   /* the page, its text and the wordmark keep colours of their own */
   --paper: #f3ecdc;
   --ink: #3f2e1f;
   --ink-soft: #6f6759;
-  /* the ornament under the wordmark's initial */
-  --gold: #b8922a;
   /* everything else is coloured from the palette (assets/palette.css), as the vines are:
      hairlines from its base, what can be pressed from its core, and a streak of jewel
      for where the keyboard is */
@@ -37,13 +23,13 @@
   --flourish: calc(var(--border-width) * 15 / 14);
   --wordmark: clamp(3rem, 9vw, 6.6rem);
   /* on wide pages the vines are drawn in toward the word, to this distance from
-     its edge (the word is about 3.84 wordmarks across), rather than left out at
+     its edge (the word is about 3.5 wordmarks across), rather than left out at
      the edges of the window */
   --vine-gap: clamp(9rem, 15vw, 17rem);
   --vine-edge: clamp(0.4rem, 2.4vw, 3rem);
   --vine-inset: max(
     var(--vine-edge),
-    calc(50% - var(--wordmark) * 1.92 - var(--vine-gap) - var(--border-width))
+    calc(50% - var(--wordmark) * 1.75 - var(--vine-gap) - var(--border-width))
   );
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
 }
@@ -164,32 +150,13 @@ body {
   font-weight: 400;
 }
 
-/* the two initial layers are stacked, so the box is sized by the first and
-   the second is pulled back over it */
+/* the word's first letter: a plain capital of the same face, larger than the rest, with no ornament about it */
 .initial {
-  position: relative;
-  display: inline-block;
+  font-family: "EB Garamond", Garamond, serif;
+  font-weight: 400;
   font-size: calc(var(--wordmark) * 1.42);
   line-height: 1;
   margin-right: calc(var(--wordmark) * -0.015);
-}
-
-.initial__ornament,
-.initial__letter {
-  display: block;
-  font-weight: 400;
-}
-
-.initial__ornament {
-  font-family: "EB Garamond Initials Ornament", "EB Garamond", serif;
-  color: var(--gold);
-}
-
-.initial__letter {
-  position: absolute;
-  left: 0;
-  top: 0;
-  font-family: "EB Garamond Initials Letter", "EB Garamond", serif;
   color: var(--ink);
 }
 

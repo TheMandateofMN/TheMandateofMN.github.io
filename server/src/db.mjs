@@ -10,6 +10,36 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "./config.mjs";
 
+/*
+ * The id of the main admin, as SQL: the admin who has been named as such, or
+ * until one is (or if that one is an admin no longer) the admin who has been
+ * here longest. What the main admin publishes is the canon.
+ */
+const MAIN_ADMIN = `COALESCE(
+  (SELECT named.id FROM settings JOIN users AS named ON named.id = CAST(settings.value AS INTEGER)
+    WHERE settings.key = 'main_admin' AND named.role = 'admin' AND named.active = 1),
+  (SELECT first.id FROM users AS first WHERE first.role = 'admin' AND first.active = 1 ORDER BY first.id LIMIT 1)
+)`;
+
+/*
+ * What the essay at the centre of the corpus claims, as it was first set out. It is put there
+ * once, by the seventeenth step below, if nothing has been said of that essay yet; from then on
+ * it is its keeper's to reword, from the form the essay is edited with.
+ */
+const FIRST_CLAIMS = `- The ultimate basis for value is sentience, primarily human subjective experience and the
+- Most of human history, especially after the conquest of earth, has been the fight to co-opt generative human activity
+  - This is concealed using ideology: culture is the..
+- The female is, for the forseeable future, defined by anisogamy, the asymmetrical cost of her gamete
+- Thus, her childrearing burden makes control over her sexaul and reproductive activity paramount for the reproduction of specific men through the family and their societies
+- Post-industrial technocapital has primarily increased the constraints of women rather than decreased (edit, *for women trying to reproduce*, inherently child centric)
+- In fact, the whole system has become suicidal, as modernity broke down and neoclassical econ failed to include intergenerational accounting
+- Simultaneously, we have tech revolution. Some AI, have potential but mostly inhuman outroll. Digital destroyed.
+- Natural and sexual selection have stalled, we are going thru evo bottleneck
+- Women who seek to have children, tho this has been the historical source of burden, can transmutate this responsibility into power to shape the future
+- By coordinating, innovating with reproductive technologies, experimenting with new ways of life, this sisterhood can create better worlds for children. Help each other of all ages survive and reproduce in this shakeup, and we will make the world in our image.
+  - replace sisterhood and this can be gender neutral`;
+
+/* each step is SQL, or where SQL alone will not do, a function that is handed the database */
 const MIGRATIONS = [
   `
   CREATE TABLE users (
@@ -552,6 +582,51 @@ const MIGRATIONS = [
         annotation = NULL
     WHERE kind = 'work' AND annotation IS NOT NULL AND trim(annotation) <> '';
   `,
+
+  // 17: three statuses, roles, those invited by a screen name and an address, and what members are told of
+  (db) => {
+    db.exec(`
+      -- A piece is not started, in progress or published, and nothing between: what was drafted
+      -- or finished and is not published is in progress.
+      UPDATE posts SET stage = 'in-progress' WHERE stage IN ('drafted', 'finished');
+
+      -- What someone is here, in the words its keeper has for it: Reverend Mother, Sister (QUB),
+      -- Outer Party, or whatever else is typed. It says nothing of what they may do, which is
+      -- still their being an admin or a member, and their permissions.
+      ALTER TABLE users ADD COLUMN title TEXT;
+
+      -- Someone who is invited is put down with the screen name proposed for them, which they
+      -- may keep or change as they come in; with the role they are to have; and with an address
+      -- for letters, sealed as their number is.
+      ALTER TABLE contacts ADD COLUMN screen_name TEXT;
+      ALTER TABLE contacts ADD COLUMN title TEXT;
+      ALTER TABLE contacts ADD COLUMN email TEXT;
+
+      -- What a member is told of is chosen again: 'pieces', every new piece, which everyone is
+      -- told of unless they say otherwise; and 'corpus', every change to the corpus, an
+      -- antecedent added among them. Whoever asked for a text about every post is told of every
+      -- new piece. Whoever was invited by a number and did not ask is told nothing until they do.
+      UPDATE users SET texts = CASE
+        WHEN (' ' || texts || ' ') LIKE '% all %' THEN 'pieces'
+        WHEN id IN (SELECT user_id FROM contacts WHERE user_id IS NOT NULL) THEN ''
+        ELSE 'pieces' END;
+
+      -- Lily is called Lillian. Her screen name is hers to change, under Preferences.
+      UPDATE users SET name = 'Lillian' WHERE username = 'lily' AND name = 'Lily';
+    `);
+    // the claims of the essay at the centre, where it has been given none
+    const centre = db
+      .prepare(
+        `SELECT posts.id FROM posts
+         WHERE posts.status = 'published' AND posts.kind = 'writing' AND posts.title IS NOT NULL
+         ORDER BY posts.id = COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'corpus_centre'), 0) DESC,
+                  posts.parent_id IS NOT NULL, posts.author_id = ${MAIN_ADMIN} DESC, posts.published_at, posts.id
+         LIMIT 1`
+      )
+      .get();
+    if (centre)
+      db.prepare("UPDATE posts SET annotation = ? WHERE id = ? AND (annotation IS NULL OR trim(annotation) = '')").run(FIRST_CLAIMS, centre.id);
+  },
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -573,7 +648,8 @@ const applied = db.prepare("PRAGMA user_version").get().user_version;
 for (let v = applied; v < MIGRATIONS.length; v++) {
   db.exec("BEGIN");
   try {
-    db.exec(MIGRATIONS[v]);
+    if (typeof MIGRATIONS[v] === "function") MIGRATIONS[v](db);
+    else db.exec(MIGRATIONS[v]);
     db.exec(`PRAGMA user_version = ${v + 1}`);
     db.exec("COMMIT");
   } catch (err) {
@@ -607,17 +683,6 @@ export const settings = {
       .run(key, String(value)),
 };
 
-/*
- * The id of the main admin, as SQL: the admin who has been named as such, or
- * until one is (or if that one is an admin no longer) the admin who has been
- * here longest. What the main admin publishes is the canon.
- */
-const MAIN_ADMIN = `COALESCE(
-  (SELECT named.id FROM settings JOIN users AS named ON named.id = CAST(settings.value AS INTEGER)
-    WHERE settings.key = 'main_admin' AND named.role = 'admin' AND named.active = 1),
-  (SELECT first.id FROM users AS first WHERE first.role = 'admin' AND first.active = 1 ORDER BY first.id LIMIT 1)
-)`;
-
 /* --------------------------------------------------------------- members */
 
 export const users = {
@@ -635,17 +700,22 @@ export const users = {
   active: () =>
     db.prepare("SELECT id, username, name FROM users WHERE active = 1 ORDER BY name COLLATE NOCASE").all(),
   count: () => db.prepare("SELECT COUNT(*) AS n FROM users").get().n,
-  create({ username, name, passwordHash, role = "member" }) {
+  /** `title` is the role they are given, in its keeper's words; a new member is told of every new piece until they say otherwise */
+  create({ username, name, passwordHash, role = "member", title = null }) {
     const { lastInsertRowid } = db
       .prepare(
-        "INSERT INTO users (username, name, password_hash, role, theme, created_at) VALUES (?, ?, ?, ?, 'paper', ?)"
+        "INSERT INTO users (username, name, password_hash, role, title, theme, texts, created_at) VALUES (?, ?, ?, ?, ?, 'paper', 'pieces', ?)"
       )
-      .run(username, name, passwordHash, role, now());
+      .run(username, name, passwordHash, role, title || null, now());
     return Number(lastInsertRowid);
   },
   setPassword: (id, passwordHash) =>
     db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, id),
   setName: (id, name) => db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, id),
+  /** the screen name a member signs in with and is tagged by */
+  setUsername: (id, username) => db.prepare("UPDATE users SET username = ? WHERE id = ?").run(username, id),
+  /** the role a member has, in its keeper's words, or none */
+  setTitle: (id, title) => db.prepare("UPDATE users SET title = ? WHERE id = ?").run(title || null, id),
   /** how the pages look to this member: "night" or "paper" */
   setTheme: (id, theme) => db.prepare("UPDATE users SET theme = ? WHERE id = ?").run(theme, id),
   /** what a member is told of on their devices, as the keys of src/push.mjs */
@@ -816,8 +886,8 @@ export const posts = {
     const { lastInsertRowid } = db
       .prepare(
         `INSERT INTO posts (author_id, parent_id, title, body, status, stage, position, created_at, published_at, updated_at,
-                            kind, creator, medium, year, link)
-         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MIN(position), 0) - 1 FROM posts), ?, ?, ?, ?, ?, ?, ?, ?)`
+                            kind, creator, medium, link)
+         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MIN(position), 0) - 1 FROM posts), ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         authorId,
@@ -832,25 +902,25 @@ export const posts = {
         work ? "work" : "writing",
         work?.creator || null,
         work?.medium || null,
-        work?.year || null,
         work?.link || null
       );
     return Number(lastInsertRowid);
   },
-  /** what is said of a work besides its title and its annotations */
-  describe: (id, { creator, medium, year, link }) =>
+  /** what is said of a work besides its title and its annotation; when it was made is not said, of a work or of anything */
+  describe: (id, { creator, medium, link }) =>
     db
-      .prepare("UPDATE posts SET creator = ?, medium = ?, year = ?, link = ? WHERE id = ? AND kind = 'work'")
-      .run(creator || null, medium || null, year || null, link || null, id),
+      .prepare("UPDATE posts SET creator = ?, medium = ?, link = ? WHERE id = ? AND kind = 'work'")
+      .run(creator || null, medium || null, link || null, id),
   /**
    * What those who keep the corpus say of a piece, which is theirs alone to say: the few words
    * that open under the title of one written here, whether it shows and tells, whether it is for
-   * the wider public, and for a piece written here how its title is coloured and the letter set after it.
+   * the wider public, and for a piece written here the letter set after its title. How its title
+   * is coloured is not said: one that shows and tells is the lighter green, by that alone.
    */
-  curate: (id, { annotation = "", showTell = false, missionaria = false, tone = "", hand = "" }) =>
+  curate: (id, { annotation = "", showTell = false, missionaria = false, hand = "" }) =>
     db
-      .prepare("UPDATE posts SET annotation = ?, show_tell = ?, missionaria = ?, tone = ?, hand = ? WHERE id = ?")
-      .run(annotation || null, showTell ? 1 : 0, missionaria ? 1 : 0, tone || "", hand || null, id),
+      .prepare("UPDATE posts SET annotation = ?, show_tell = ?, missionaria = ?, hand = ? WHERE id = ?")
+      .run(annotation || null, showTell ? 1 : 0, missionaria ? 1 : 0, hand || null, id),
   /**
    * The first publication date is kept if a post is unpublished and published again. With no
    * `stage`, how far along it was said to be is left as it was.

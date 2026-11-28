@@ -1,25 +1,29 @@
 /*
- * The pages of the invitations: the admins' list of who is to be invited,
- * with their numbers, from which each is handed a link or sent one by text;
- * the page someone comes to by that link, where they take up their account;
- * and the page a text about a piece is sent from.
+ * The pages of the invitations: the page the members are kept from, with
+ * under them those who have been invited; the page someone is invited from;
+ * the one where what is kept of them is changed; the texts, their words and
+ * the sending of them to many; the page someone comes to by their link,
+ * where they take up their account; and the page a text about a piece is
+ * sent from.
  */
 
 import { config } from "./config.mjs";
 import { canLink, canTell, linkStands } from "./numbers.mjs";
+import { held, isSubAdmin, standing } from "./permissions.mjs";
 import { timeTag } from "./render.mjs";
+import { NEW_ROLE } from "./roles.mjs";
 import { MOST_WORDS, partsOf, WORDS } from "./texts.mjs";
-import { csrfField, html, memberHref, named, notice, page, plural, raw, shell, wordmark } from "./views.mjs";
+import { csrfField, html, isAdmin, memberHref, named, notice, page, plural, raw, shell, wordmark } from "./views.mjs";
 
 const TIMES = ["", "once", "twice"];
 
 /** where someone on the list stands, in a few words */
-function standing(contact, last) {
+function stands(contact, last) {
   if (contact.accepted_at)
     return html`<span class="tag tag--mark">Taken up</span>
       <span class="members__seen"
-        ><a href="${memberHref(contact.username)}">${contact.username}</a> · ${raw(timeTag(contact.accepted_at))}${contact.wants &&
-        ` · texts: ${contact.wants.split(" ").join(", ")}`}${contact.stopped_at && " · has asked for no more texts"}</span
+        ><a href="${memberHref(contact.username)}">${contact.username}</a> · ${raw(timeTag(contact.accepted_at))}${contact.stopped_at &&
+        " · has asked for no more texts"}</span
       >`;
   const failed = last && !last.ok && html`<span class="members__seen numbers__failed">${last.detail}</span>`;
   // the link they hold, however it reached them, and until when it is good
@@ -40,7 +44,14 @@ function standing(contact, last) {
   return html`<span class="tag tag--quiet">Not invited yet</span>${failed}`;
 }
 
-/** a link that was just made, shown this once for the admin to pass on */
+/* what is written for an admin who sends someone their link from their own telephone or by letter */
+const byHand = (issued) => `Gesserit: an account is waiting for you. Choose a password here, within ${config.inviteDays} days: ${issued.link}`;
+
+/**
+ * A link that was just made, shown this once for the admin to pass on: to
+ * copy, or to send from their own telephone or by letter to the number or
+ * the address that was put down, which opens there with the words ready.
+ */
 const issuedLink = (issued) =>
   issued &&
   html`<div class="notice notice--ok numbers__issued" role="status">
@@ -51,9 +62,14 @@ const issuedLink = (issued) =>
     <p class="numbers__link">
       <code id="issued-link">${issued.link}</code>
       <button class="link" type="button" data-copy="issued-link" hidden>Copy</button>
+      ${issued.number && html`<a class="link" href="sms:${issued.number}?&amp;body=${encodeURIComponent(byHand(issued))}">Text it yourself</a>`}
+      ${issued.email &&
+      html`<a class="link" href="mailto:${encodeURIComponent(issued.email).replace("%40", "@")}?subject=Gesserit&amp;body=${encodeURIComponent(byHand(issued))}"
+        >Email it</a
+      >`}
     </p>
     <p>
-      It is theirs alone: whoever opens it chooses a sign-in name and a password, and is in. A new link, or a text, ends
+      It is theirs alone: whoever opens it sets a screen name and a password, and is in. A new link, or a text, ends
       this one.
     </p>
   </div>`;
@@ -68,21 +84,143 @@ const runNotice = (run) =>
   </p>`;
 
 /**
- * The list. `list` is everyone on it, each with `shown`, their number
- * covered but for its end; `last` what last happened with each; `blocked`
- * why no number can be kept, and `unsendable` why no text can be sent.
+ * A role, chosen from a list as a piece's status is: every role there is,
+ * and at the end of them the way to a new one, which is typed. Without the
+ * script the box to type in stands beside the list with a button; with it
+ * the role is saved as it is chosen, and the box is there only when a new
+ * role is asked for. `plain` leaves the form out, for a list that is part
+ * of a larger form.
  */
-export function numbersPage({ session, list, last, words, run, blocked, unsendable, error, failed, said, issued, values = {} }) {
-  // the announcement goes to those nobody has invited yet: whoever holds a link an admin made is texted one by one, if at all
-  const untold = list.filter((each) => each.told === 0 && canTell(each) && !linkStands(each)).length;
-  const waiting = list.filter((each) => each.told > 0 && canTell(each)).length;
+export function roleField({ id, title, roles, label, plain = false }) {
+  const known = roles.some((role) => role === title);
+  return html`<label class="${plain ? "" : "visually-hidden"}" for="${id}">${label}</label>
+    <span class="role__fields">
+      <select id="${id}" name="role" data-role>
+        <option value="">—</option>
+        ${title && !known && html`<option value="${title}" selected>${title}</option>`}
+        ${roles.map((role) => html`<option value="${role}" ${role === title && raw("selected")}>${role}</option>`)}
+        <option value="${NEW_ROLE}">New role…</option>
+      </select>
+      <input class="role__new" name="new_role" maxlength="40" autocomplete="off" placeholder="New role" aria-label="A new role, typed" data-role-new />
+    </span>`;
+}
+
+const roleForm = ({ session, action, id, title, roles, label }) =>
+  html`<form class="role" method="post" action="${action}" data-autosave>
+    ${csrfField(session)} ${roleField({ id, title, roles, label })}
+    <button class="link" type="submit">Set</button>
+  </form>`;
+
+/**
+ * Invitations: the members, each with their role, and for the admins those
+ * who have been invited and the way to invite another. `members` is
+ * everyone; `list` is everyone invited, each with `shown`, their number
+ * covered but for its end, and `address`, their address covered likewise,
+ * or null for whoever is not an admin; `last` is what last happened with
+ * each; `unsendable` is why no text can be sent. `issued` is a link just
+ * made, `password` a password just issued, `changed` a member whose
+ * permissions were just chosen.
+ */
+export function invitationsPage({ session, members, roles, list, last, run, unsendable, blocked, failed, said, issued, password, changed }) {
+  const admin = isAdmin(session);
+  // only the main admin can hand that place on to another admin
+  const iAmMain = members.some((member) => member.main && member.id === session.user.id);
+  // a sub-admin who manages the members reaches the members and no further: not an admin, not another sub-admin
+  const within = (member) => admin || (member.role !== "admin" && !isSubAdmin(member));
   const busy = Boolean(run && !run.over);
   const texting = !blocked && !unsendable;
-  const row = (contact, i) => html`<tr>
+
+  const memberRow = (member) => {
+    const self = member.id === session.user.id;
+    const sub = isSubAdmin(member);
+    // what they may do, where it is more than a member may: said small, under the role
+    const more = [
+      member.role === "admin" ? "Admin" : sub && "Sub-admin",
+      ...(sub ? held(member).map((permission) => permission.name) : []),
+      !member.active && "removed",
+    ].filter(Boolean);
+    return html`<tr class="${member.active ? "" : "is-removed"}">
+      <td>
+        <strong><a href="${memberHref(member.username)}">${member.name}</a></strong
+        >${self && html` <span class="members__you">(you)</span>`}
+        <span class="members__username">${member.username}</span>
+      </td>
+      <td class="members__role">
+        ${admin
+          ? roleForm({ session, action: `/members/${member.id}/role`, id: `role-m${member.id}`, title: member.title || "", roles, label: `Role of ${member.name}` })
+          : member.title || html`<span class="members__none">—</span>`}
+        ${more.length > 0 && html`<span class="members__can">${more.join(" · ")}</span>`}
+      </td>
+      <td class="members__actions">
+        ${admin && (self || !member.main) && html`<a class="link" href="/members/${member.id}/edit">Edit</a>`}
+        ${iAmMain &&
+        !self &&
+        member.role === "admin" &&
+        Boolean(member.active) &&
+        html`<form method="post" action="/members/${member.id}/main">
+          ${csrfField(session)}
+          <button
+            class="link"
+            type="submit"
+            data-confirm="Make ${member.name} the main admin in your place? The canon becomes what they have written, and only they can hand it on again."
+          >
+            Make main admin
+          </button>
+        </form>`}
+        ${admin &&
+        !self &&
+        member.role !== "admin" &&
+        Boolean(member.active) &&
+        html`<a class="link" href="/members/${member.id}/permissions">${sub ? "Permissions" : "Make sub-admin"}</a>`}
+        ${!self &&
+        !member.main &&
+        within(member) &&
+        html`<form method="post" action="/members/${member.id}/password">
+          ${csrfField(session)}
+          <button
+            class="link"
+            type="submit"
+            data-confirm="Give ${member.name} a new password? Their old one stops working."
+          >
+            New password
+          </button>
+        </form>`}
+        ${!self &&
+        member.role !== "admin" &&
+        within(member) &&
+        html`<form method="post" action="/members/${member.id}/${member.active ? "remove" : "restore"}">
+          ${csrfField(session)}
+          ${member.active
+            ? html`<button
+                class="link link--danger"
+                type="submit"
+                data-confirm="Remove ${member.name}? They are signed out and can no longer sign in. What they have written stays.${sub &&
+                " They stop being a sub-admin, and come back as a member if they are restored."}"
+              >
+                Remove
+              </button>`
+            : html`<button class="link" type="submit">Restore</button>`}
+        </form>`}
+      </td>
+    </tr>`;
+  };
+
+  const invitedRow = (contact, i) => html`<tr>
     <td class="numbers__place">${i + 1}</td>
-    <td><strong>${contact.name}</strong></td>
-    <td class="numbers__number">${contact.shown ?? html`<span class="visually-hidden">No number</span>`}</td>
-    <td>${standing(contact, last.get(contact.id))}</td>
+    <td>
+      <strong>${contact.name}</strong>
+      ${!contact.accepted_at && contact.screen_name && html`<span class="members__username">${contact.screen_name}</span>`}
+    </td>
+    <td class="members__role">
+      ${contact.accepted_at
+        ? html`<span class="visually-hidden">Theirs, among the members</span>`
+        : roleForm({ session, action: `/invitations/${contact.id}/role`, id: `role-c${contact.id}`, title: contact.title || "", roles, label: `Role of ${contact.name}` })}
+    </td>
+    <td class="numbers__number">
+      ${contact.shown ?? html`<span class="visually-hidden">No number</span>`}${contact.address &&
+      html`<span class="numbers__address">${contact.address}</span>`}
+    </td>
+    <td>${stands(contact, last.get(contact.id))}</td>
     <td class="members__actions">
       <a class="link" href="/invitations/${contact.id}">Edit</a>
       ${canLink(contact) &&
@@ -114,65 +252,160 @@ export function numbersPage({ session, list, last, words, run, blocked, unsendab
       </form>`}
     </td>
   </tr>`;
+
   return page({
     title: "Invitations",
     session,
     width: "wide",
-    current: "members",
+    current: "invitations",
     main: html`
-      <p class="rubric"><a href="/">Scribe</a></p>
       <h1 class="page-title">Invitations</h1>
-      <p class="hint numbers__lead">
-        Those who are to be invited, in the order they were put down. Each is given a link of their own, which you pass on
-        yourself or which goes to their number in a text; by it they choose a password and come in. Only admins see this page.
-        A number is kept sealed, and is shown here by its last four digits; open someone to see or change it.
-      </p>
       ${notice(failed)} ${said && notice(said, "ok")} ${issuedLink(issued)} ${runNotice(run)}
+      ${password &&
+      html`<div class="notice notice--ok" role="status">
+        <p>
+          <strong>${password.name}</strong> can now sign in. Pass these on; the password is shown only this
+          once.
+        </p>
+        <dl class="issued">
+          <dt>Screen name</dt>
+          <dd><code>${password.username}</code></dd>
+          <dt>Password</dt>
+          <dd><code>${password.password}</code></dd>
+        </dl>
+      </div>`}
+      ${changed &&
+      notice(
+        isSubAdmin(changed)
+          ? `${changed.name} is a sub-admin, and can now: ${held(changed)
+              .map((permission) => permission.name.toLowerCase())
+              .join(", ")}.`
+          : `${changed.name} is a member, with nothing more than any member can do.`,
+        "ok"
+      )}
+      <table class="members members--roles">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Role</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${members.map(memberRow)}
+        </tbody>
+      </table>
 
-      <h2 class="section-title">Invite someone</h2>
-      <form class="form form--inline numbers__add" method="post" action="/invitations">
+      ${list &&
+      list.length > 0 &&
+      html`<h2 class="section-title" id="invited">Invited</h2>
+        <table class="members members--roles numbers">
+          <thead>
+            <tr>
+              <th scope="col"><span class="visually-hidden">Place</span></th>
+              <th scope="col">Name</th>
+              <th scope="col">Role</th>
+              <th scope="col">Reached by</th>
+              <th scope="col">Where they stand</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(invitedRow)}
+          </tbody>
+        </table>
+        <p class="hint numbers__lead">
+          A number and an address are kept sealed, and shown here by their ends; open someone to see or change them. A link
+          not taken up in ${config.inviteDays} days stops working, and whoever it was for is invited again if you choose.
+        </p>`}
+
+      ${admin &&
+      html`<p class="invitations__foot">
+        <a class="link" href="/invitations/texts">Texts</a>
+        <a class="button" href="/invitations/new">Invite</a>
+      </p>`}
+    `,
+  });
+}
+
+/**
+ * Where someone is invited from: who they are, the screen name proposed for
+ * them, how they are reached and what role they are to have. What comes of
+ * it is a link of their own, to be passed on. `blocked` is why nothing to
+ * reach them by can be kept, if nothing can.
+ */
+export function invitePage({ session, roles, blocked, error, values = {} }) {
+  return page({
+    title: "Invite",
+    session,
+    current: "invite",
+    main: html`
+      <p class="rubric"><a href="/invitations">Invitations</a></p>
+      <h1 class="page-title">Invite</h1>
+      <form class="form form--narrow invite" method="post" action="/invitations">
         ${csrfField(session)} ${notice(error)}
-        <div>
-          <label for="name">Their name</label>
-          <input id="name" name="name" value="${values.name || ""}" maxlength="80" autocomplete="off" required />
-        </div>
-        ${!blocked &&
-        html`<div>
-          <label for="number">Their number, if any</label>
-          <input id="number" name="number" value="${values.number || ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
-        </div>`}
-        <div class="numbers__adds">
-          <button class="button" type="submit" name="then" value="link">Make their link</button>
+        <label for="name">Name</label>
+        <input id="name" name="name" value="${values.name || ""}" maxlength="80" autocomplete="off" required autofocus />
+        <label for="screen_name">Screen name</label>
+        <input
+          id="screen_name"
+          name="screen_name"
+          value="${values.screenName || ""}"
+          maxlength="32"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+        />
+        <p class="hint">The one you propose for them. They may keep it or set another as they come in.</p>
+        ${blocked
+          ? html`<p class="hint">${blocked} Until it is, people are invited by a link alone.</p>`
+          : html`<label for="number">Phone number</label>
+              <input id="number" name="number" value="${values.number || ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
+              <label for="email">Email address</label>
+              <input id="email" name="email" type="email" value="${values.email || ""}" maxlength="254" autocomplete="off" spellcheck="false" />
+              <p class="hint">
+                One, both or neither. Each is kept sealed. A number without a country code is taken to be in the United States
+                or Canada.
+              </p>`}
+        <div class="role role--field">${roleField({ id: "role", title: values.title || "", roles, label: "Role", plain: true })}</div>
+        <div class="compose__actions">
+          <button class="button" type="submit" name="then" value="link">Invite</button>
           <button class="button button--quiet" type="submit">Only put them down</button>
+          <a class="compose__cancel" href="/invitations">Cancel</a>
         </div>
       </form>
       <p class="hint">
-        They go to the end of the list, and nothing is sent to them by either button. The name is what the forum will call
-        them; they choose their own sign-in name and password when they come.
-        ${blocked
-          ? html`${blocked} Until it is, people are invited by a link alone.`
-          : "A number is needed only to text them; without a country code it is taken to be in the United States or Canada."}
+        Inviting someone makes a link of their own, good for ${config.inviteDays} days, which you send them yourself; nothing is
+        sent to them from here unless you text it. By it they set their screen name and a password, and are in.
       </p>
+    `,
+  });
+}
 
-      <h2 class="section-title">Those invited</h2>
-      ${list.length > 0
-        ? html`<table class="members numbers">
-            <thead>
-              <tr>
-                <th scope="col"><span class="visually-hidden">Place</span></th>
-                <th scope="col">Name</th>
-                <th scope="col">Number</th>
-                <th scope="col">Where they stand</th>
-                <th scope="col"><span class="visually-hidden">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              ${list.map(row)}
-            </tbody>
-          </table>`
-        : html`<p class="empty empty--notes">Nobody is put down yet.</p>`}
-
-      ${!blocked && unsendable && html`<p class="hint">${unsendable} Until then, people are invited by a link you pass on.</p>`}
+/**
+ * The texts: the sending of the announcement to everyone at once, what each
+ * kind of text says, and the trying of one. `list` is everyone invited;
+ * `blocked` is why no number can be kept, and `unsendable` why no text can
+ * be sent.
+ */
+export function textsPage({ session, list, words, run, blocked, unsendable, failed, said }) {
+  // the announcement goes to those nobody has invited yet: whoever holds a link an admin made is texted one by one, if at all
+  const untold = list.filter((each) => each.told === 0 && canTell(each) && !linkStands(each)).length;
+  const waiting = list.filter((each) => each.told > 0 && canTell(each)).length;
+  const busy = Boolean(run && !run.over);
+  const texting = !blocked && !unsendable;
+  return page({
+    title: "Texts",
+    session,
+    current: "invite",
+    main: html`
+      <p class="rubric"><a href="/invitations">Invitations</a></p>
+      <h1 class="page-title">Texts</h1>
+      ${notice(failed)} ${said && notice(said, "ok")} ${runNotice(run)}
+      <p class="hint numbers__lead">
+        A text goes from the forum’s own number, not from yours. ${blocked || unsendable || ""}
+        ${(blocked || unsendable) && "Until then, people are invited by a link you pass on."}
+      </p>
 
       ${texting &&
       (untold > 0 || waiting > 0) &&
@@ -206,7 +439,7 @@ export function numbersPage({ session, list, last, words, run, blocked, unsendab
           </form>`}
         </div>
         <p class="hint">
-          Each is sent a link of their own, good for ${config.inviteDays} days, by which they choose a password and come in.
+          Each is sent a link of their own, good for ${config.inviteDays} days, by which they set a password and come in.
           Nobody is texted more than ${config.mostTellings === 2 ? "twice" : `${config.mostTellings} times`} about an account
           they have not taken up. The announcement passes over those put down without a number, and those who hold a link
           you made for them, who can be texted one by one.
@@ -225,7 +458,7 @@ export function numbersPage({ session, list, last, words, run, blocked, unsendab
               <textarea id="words-${kind}" name="${kind}" rows="3" maxlength="${MOST_WORDS}" required>${words[kind]}</textarea>`
         )}
         <div class="compose__actions">
-          <button class="button" type="submit">Save the words</button>
+          <button class="button" type="submit">Save</button>
         </div>
       </form>
 
@@ -245,31 +478,55 @@ export function numbersPage({ session, list, last, words, run, blocked, unsendab
 }
 
 /**
- * One of those on the list, with their number in full, to change or take
- * off. `number` is "" for someone who has none and null for one that cannot
- * be read; `keeps` is whether a number can be kept at all.
+ * One of those on the list, with their number and their address in full, to
+ * change or take off. Each of the two is "" for someone who has none and
+ * null for one that cannot be read; `keeps` is whether either can be kept
+ * at all.
  */
-export function numberPage({ session, contact, number, keeps, place, total, error, values = {} }) {
+export function numberPage({ session, contact, number, email, roles, keeps, place, total, error, values = {} }) {
+  const came = Boolean(contact.accepted_at);
+  const kept = number !== "" || email !== "";
+  const unread = "What is kept for them cannot be read: it was sealed with another key. Left empty, it stays as it is; what is typed here takes its place.";
   return page({
     title: contact.name,
     session,
-    current: "members",
+    current: "invite",
     main: html`
       <p class="rubric"><a href="/invitations">Invitations</a></p>
       <h1 class="page-title">${contact.name}</h1>
-      <form class="form form--narrow" method="post" action="/invitations/${contact.id}">
+      <form class="form form--narrow invite" method="post" action="/invitations/${contact.id}">
         ${csrfField(session)} ${notice(error)}
-        <label for="name">Their name</label>
+        <label for="name">Name</label>
         <input id="name" name="name" value="${values.name ?? contact.name}" maxlength="80" autocomplete="off" required />
+        ${!came &&
+        html`<label for="screen_name">Screen name</label>
+          <p class="hint">The one proposed for them. They may keep it or set another as they come in.</p>
+          <input
+            id="screen_name"
+            name="screen_name"
+            value="${values.screenName ?? contact.screen_name ?? ""}"
+            maxlength="32"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+          />`}
         ${keeps
-          ? html`<label for="number">Their number</label>
-              <p class="hint">
-                ${number === null
-                  ? "The number kept for them cannot be read: it was sealed with another key. Left empty, it stays as it is; a number typed here takes its place."
-                  : "Needed only if they are to be texted. Left empty, no number is kept for them, and they are invited by a link."}
-              </p>
-              <input id="number" name="number" value="${values.number ?? number ?? ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />`
-          : number !== "" && html`<p class="hint">Their number is kept sealed, and stays as it is: it cannot be read or changed until NUMBERS_KEY is set on the server.</p>`}
+          ? html`<label for="number">Phone number</label>
+              ${number === null && html`<p class="hint">${unread}</p>`}
+              <input id="number" name="number" value="${values.number ?? number ?? ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
+              <label for="email">Email address</label>
+              ${email === null && html`<p class="hint">${unread}</p>`}
+              <input id="email" name="email" type="email" value="${values.email ?? email ?? ""}" maxlength="254" autocomplete="off" spellcheck="false" />
+              <p class="hint">A number is needed only if they are to be texted. Left empty, neither is kept, and they are invited by a link.</p>`
+          : kept &&
+            html`<p class="hint">
+              What they are reached by is kept sealed, and stays as it is: it cannot be read or changed until NUMBERS_KEY is set on
+              the server.
+            </p>`}
+        ${!came &&
+        html`<div class="role role--field">
+          ${roleField({ id: "role", title: values.title ?? contact.title ?? "", roles, label: "Role", plain: true })}
+        </div>`}
         <label for="place">Their place in the list</label>
         <p class="hint">From 1 to ${total}. When the announcement is texted to everyone, it goes in this order.</p>
         <input id="place" name="place" value="${values.place ?? place}" inputmode="numeric" maxlength="5" required />
@@ -283,11 +540,49 @@ export function numberPage({ session, contact, number, keeps, place, total, erro
         <button
           class="link link--danger"
           type="submit"
-          data-confirm="Take ${contact.name} off the list? ${number !== "" && "Their number is deleted, and a"}${number === "" && "A"} link they were given stops working.${contact.accepted_at &&
+          data-confirm="Take ${contact.name} off the list? ${kept && "What they are reached by is deleted, and a"}${!kept && "A"} link they were given stops working.${came &&
           " Their account stays, and is sent no more texts."}"
         >
           Take them off the list
         </button>
+      </form>
+    `,
+  });
+}
+
+/**
+ * Where an admin changes what a member is called and the screen name they
+ * sign in with. A member changes their own screen name in their
+ * preferences; this is for when it is asked of an admin.
+ */
+export function memberEditPage({ session, member, error, values = {} }) {
+  return page({
+    title: member.name,
+    session,
+    current: "invite",
+    main: html`
+      <p class="rubric"><a href="/invitations">Invitations</a></p>
+      <h1 class="page-title">${member.name}</h1>
+      <form class="form form--narrow" method="post" action="/members/${member.id}/edit">
+        ${csrfField(session)} ${notice(error)}
+        <label for="name">Name</label>
+        <input id="name" name="name" value="${values.name ?? member.name}" maxlength="80" autocomplete="off" required />
+        <label for="username">Screen name</label>
+        <input
+          id="username"
+          name="username"
+          value="${values.username ?? member.username}"
+          maxlength="32"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+        <p class="hint">What they sign in with, and are tagged by. Tell them if you change it.</p>
+        <div class="compose__actions">
+          <button class="button" type="submit">Save</button>
+          <a class="compose__cancel" href="/invitations">Cancel</a>
+        </div>
       </form>
     `,
   });
@@ -320,10 +615,10 @@ export function welcomePage({ found, token, error, values = {} }) {
       <main class="gate__leaf">
         <p class="gate__mark"><a href="${config.landingUrl}">${wordmark}</a></p>
         <h1 class="rubric gate__title">Welcome, ${found.name}</h1>
-        <p class="gate__says">An account is waiting for you. Choose a password to take it up, and you are in.</p>
+        <p class="gate__says">An account is waiting for you. Set your screen name and a password to take it up, and you are in.</p>
         <form class="form gate__form" method="post" action="/welcome/${token}">
           ${notice(error)}
-          <label for="username">Sign-in name</label>
+          <label for="username">Screen name</label>
           <input
             id="username"
             name="username"
@@ -359,9 +654,10 @@ export function welcomePage({ found, token, error, values = {} }) {
 
 /* ------------------------------------------------- a text about a piece */
 
-/** where the main admin sends a text about a piece: `all` and `some` are how many asked for each, not yet sent this one */
-export function pieceTextPage({ session, post, words, all, some, already, unsendable, run, error }) {
+/** where the main admin sends a text about a piece: `due` is how many are to be told of it and have not been */
+export function pieceTextPage({ session, post, words, due, already, unsendable, run, error }) {
   const name = named(post.title, post.body, 80);
+  const work = post.kind === "work";
   return page({
     title: "Text this piece",
     session,
@@ -371,36 +667,25 @@ export function pieceTextPage({ session, post, words, all, some, already, unsend
       <h1 class="page-title">Text this piece</h1>
       ${unsendable && notice(unsendable)} ${notice(error)} ${runNotice(run)}
       <p class="hint">
-        Members who came by an invitation can ask, in their preferences, for a text about everything that is published or about
-        some of it. Which pieces are the “some” is for you to say, here, each time.
+        ${work
+          ? "An antecedent is a change to the corpus, and goes to the members who asked, in their preferences, to be notified of all changes to it."
+          : "A new piece goes to the members who are notified of all new pieces, which is every member who has not said otherwise, and to those notified of all changes to the corpus."}
+        It reaches those with a number here.
         ${already > 0 && `${plural(already, "member")} ${already === 1 ? "has" : "have"} been sent this one already, and will not be sent it again.`}
       </p>
       <p class="numbers__preview" data-typed>${words}</p>
       ${!unsendable &&
-      (all + some > 0
+      (due > 0
         ? html`<form class="form" method="post" action="/p/${post.id}/text">
             ${csrfField(session)}
-            <div class="options grants">
-              <label class="grant"
-                ><input type="checkbox" name="to" value="all" checked ${all === 0 && raw("disabled")} />
-                <span class="grant__name">Those who asked for every piece</span>
-                <span class="grant__says">${plural(all, "member")}.</span></label
-              >
-              <label class="grant"
-                ><input type="checkbox" name="to" value="some" ${some === 0 && raw("disabled")} />
-                <span class="grant__name">And those who asked for some</span>
-                <span class="grant__says">${plural(some, "member")} more.</span></label
-              >
-            </div>
+            <p>${plural(due, "member")} ${due === 1 ? "is" : "are"} to be sent it.</p>
             <div class="compose__actions">
-              <button class="button" type="submit" data-confirm="Send this text? It cannot be taken back.">Send the text</button>
+              <button class="button" type="submit" data-confirm="Send this text? It cannot be taken back.">Send</button>
               <a class="compose__cancel" href="/p/${post.id}">Cancel</a>
             </div>
           </form>`
-        : html`<p class="empty empty--notes">Nobody who has not been sent it has asked for texts.</p>`)}
-      <p class="hint"><a href="/invitations#words">Change what the text says</a></p>
+        : html`<p class="empty empty--notes">Nobody who has not been sent it is to be told of it.</p>`)}
+      <p class="hint"><a href="/invitations/texts#words">Change what the text says</a></p>
     `,
   });
 }
-
-

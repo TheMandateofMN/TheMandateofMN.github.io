@@ -1,50 +1,57 @@
 /*
- * Invitations: the admins' list of who is to be invited, with their numbers;
- * the making of a link to hand someone, and the sending of the announcement
- * by text; the page an invitation is taken up on; the texts a member can
- * ask for about what is published, and the sending of those.
+ * Invitations: the page the members are kept from, and those who are to be
+ * members. It lists the members, each with their role; under them those who
+ * have been invited, with how each is reached; and it leads to the page
+ * someone is invited from, where an admin gives their name, the screen name
+ * proposed for them, their number or their address or both, and has a link
+ * made for them. Here too are the sending of the announcement by text, the
+ * page an invitation is taken up on, what a member asks to be told of, and
+ * the sending of that.
  *
- * The list is for the admins. To a member, or a sub-admin, its pages are
- * not there. Texts about what is published are the main admin's to send.
- *
- * The list is put away for now, and to an admin too its pages are not there
- * until INVITATIONS is on (see config.mjs). A link that was handed out
- * before is still good, and the admin portal invites as it did.
+ * Those invited are the admins' to see. A sub-admin given the members to
+ * manage has the page with the members on it and nothing of who is invited;
+ * to anyone else it is not there. Texts about what is published are the
+ * main admin's to send.
  */
 
 import { createSession, hashPassword, passwordProblem } from "./auth.mjs";
-import { config } from "./config.mjs";
 import { adminLog, posts, users } from "./db.mjs";
-import { admins as anAdmin, field, form, mainAdmin, member, NOT_FOUND, numericId, text } from "./gate.mjs";
-import { HttpError, readForm, redirect, send, sessionCookie } from "./http.mjs";
+import { admins, field, form, isAdmin, mainAdmin, may, member, NOT_FOUND, numericId, text } from "./gate.mjs";
+import { HttpError, readForm, redirect, send, sendJson, sessionCookie, wantsJson } from "./http.mjs";
 import {
   accept,
+  addressed,
   canKeep,
   canLink,
   canTell,
   contacts,
   covered,
+  coveredAddress,
   dialled,
   invitation,
   invite,
   linked,
   linkStands,
   open,
+  SCREEN_NAME,
+  SCREEN_NAME_SAYS,
+  screenNameFor,
   sent,
   settle,
   setWants,
-  signInNameFor,
   TEXT_KEYS,
+  wantsOf,
 } from "./numbers.mjs";
+import { readRole, roles } from "./roles.mjs";
 import * as texts from "./texts.mjs";
-import { numberPage, numbersPage, pieceTextPage, welcomePage } from "./views-numbers.mjs";
+import { invitationsPage, invitePage, numberPage, pieceTextPage, textsPage, welcomePage } from "./views-numbers.mjs";
 
-const NO_KEY = "No number can be kept yet: NUMBERS_KEY is not set on the server, or is shorter than 32 characters.";
+const NO_KEY = "No number or address can be kept yet: NUMBERS_KEY is not set on the server, or is shorter than 32 characters.";
 
-/** a gate: the admins, while the list of those who are to be invited is out; put away, it is there to nobody */
-function admins(ctx) {
-  if (anAdmin(ctx)) return true;
-  if (!config.invitations) throw new HttpError(404, NOT_FOUND);
+/** a gate: whoever keeps the members, an admin or a sub-admin given them to manage; to anyone else the page is not there */
+function keepers(ctx) {
+  if (member(ctx)) return true;
+  if (!may(ctx, "members")) throw new HttpError(404, NOT_FOUND);
 }
 
 /** a gate: there is a key to seal numbers with */
@@ -55,7 +62,7 @@ function sealable() {
 const SAID = {
   added: "They are put down.",
   saved: "Saved.",
-  removed: "They are off the list, and their number is deleted.",
+  removed: "They are off the list, and what was kept to reach them by is deleted.",
   words: "The words are saved.",
   told: "The text is sent.",
   begun: "Sending has begun.",
@@ -63,19 +70,22 @@ const SAID = {
 };
 
 /**
- * Someone's number as it was put down: "" if they have none, and null if it
- * is there but cannot be read, for want of the key or because it was sealed
- * with another.
+ * What was sealed for someone, as it was put down: "" if there is none, and
+ * null if it is there but cannot be read, for want of the key or because it
+ * was sealed with another.
  */
-function numberOf(contact) {
-  if (!contact.number) return "";
+function unsealed(sealed) {
+  if (!sealed) return "";
   if (!canKeep()) return null;
   try {
-    return open(contact.number);
+    return open(sealed);
   } catch {
     return null;
   }
 }
+
+const numberOf = (contact) => unsealed(contact.number);
+const emailOf = (contact) => unsealed(contact.email);
 
 /** the end of someone's number, for the list: no more of it than that is put on the page */
 function endOf(contact) {
@@ -83,13 +93,26 @@ function endOf(contact) {
   return number === "" ? null : number === null ? "sealed" : covered(number);
 }
 
-function listView(ctx, extra = {}) {
-  return numbersPage({
+/** and of their address, its first letter and where it is kept */
+function addressOf(contact) {
+  const email = emailOf(contact);
+  return email === "" ? null : email === null ? "sealed" : coveredAddress(email);
+}
+
+/**
+ * The page the members are kept from. Whoever keeps the members has them;
+ * those who are invited, and everything by which they are reached, are for
+ * the admins alone. `extra` is what is to be said this once.
+ */
+export function invitationsView(ctx, extra = {}) {
+  const admin = isAdmin(ctx);
+  return invitationsPage({
     session: ctx.session,
-    list: contacts.all().map((each) => ({ ...each, shown: endOf(each) })),
-    last: sent.latest(),
-    words: Object.fromEntries(Object.keys(texts.WORDS).map((kind) => [kind, texts.wordsFor(kind)])),
-    run: texts.running(),
+    members: users.all(),
+    roles: roles(),
+    list: admin ? contacts.all().map((each) => ({ ...each, shown: endOf(each), address: addressOf(each) })) : null,
+    last: admin ? sent.latest() : new Map(),
+    run: admin ? texts.running() : null,
     blocked: canKeep() ? null : NO_KEY,
     unsendable: texts.cannotSend(),
     said: SAID[ctx.url.searchParams.get("done")] ?? null,
@@ -97,33 +120,69 @@ function listView(ctx, extra = {}) {
   });
 }
 
+const textsView = (ctx, extra = {}) =>
+  textsPage({
+    session: ctx.session,
+    list: contacts.all(),
+    words: Object.fromEntries(Object.keys(texts.WORDS).map((kind) => [kind, texts.wordsFor(kind)])),
+    run: texts.running(),
+    blocked: canKeep() ? null : NO_KEY,
+    unsendable: texts.cannotSend(),
+    said: SAID[ctx.url.searchParams.get("done")] ?? null,
+    ...extra,
+  });
+
 /**
  * What was typed for someone, and what is the matter with it if anything.
- * A number is not required: `number` is null where none was given.
+ * Neither a number nor an address is required: each is null where none was
+ * given. The screen name is the one proposed for them, which they may
+ * change as they come in; left empty, one is made from their name then.
  */
 function readContact(ctx, except = 0) {
-  const values = { name: field(ctx, "name").replace(/\s+/g, " "), number: field(ctx, "number") };
+  const values = {
+    name: field(ctx, "name").replace(/\s+/g, " "),
+    screenName: field(ctx, "screen_name"),
+    number: field(ctx, "number"),
+    email: field(ctx, "email"),
+  };
   const number = values.number ? dialled(values.number) : null;
+  const email = values.email ? addressed(values.email) : null;
+  const role = readRole((name) => ctx.form.get(name));
   const error =
     !values.name || values.name.length > 80
       ? "Give their name, up to 80 characters."
-      : values.number && !canKeep()
-        ? NO_KEY
-        : values.number && !number
-          ? "That is not a telephone number. Write it with its country code: +1 415 555 0100."
-          : number && contacts.taken(number, except)
-            ? "That number is on the list already."
-            : null;
-  return { values, number, error };
+      : values.screenName && !SCREEN_NAME.test(values.screenName)
+        ? SCREEN_NAME_SAYS
+        : values.screenName && users.byUsername(values.screenName)
+          ? "That screen name is a member’s already. Propose another."
+          : (values.number || values.email) && !canKeep()
+            ? NO_KEY
+            : values.number && !number
+              ? "That is not a telephone number. Write it with its country code: +1 415 555 0100."
+              : number && contacts.taken(number, except)
+                ? "That number is on the list already."
+                : values.email && !email
+                  ? "That is not an email address."
+                  : role.error;
+  return { values: { ...values, title: role.title }, number, email, title: role.title, error };
 }
 
-/** a new link for someone to be handed, in place of any they had; it is shown once and kept nowhere */
+/**
+ * A new link for someone to be handed, in place of any they had; it is shown
+ * once and kept nowhere. With it go their number and their address, if they
+ * are kept and can be read, for the admin who is about to write to them.
+ */
 function linkFor(ctx, contact) {
   const token = invite(contact);
   settle(contact.id, token);
   linked(contact.id);
   adminLog.record({ by: ctx.session.user.id, action: "invite-link", detail: contact.name });
-  return { name: contact.name, link: `${texts.origin()}/welcome/${token}` };
+  return {
+    name: contact.name,
+    link: `${texts.origin()}/welcome/${token}`,
+    number: numberOf(contact) || null,
+    email: emailOf(contact) || null,
+  };
 }
 
 const BUSY = "Texts are being sent just now. Wait until they are done.";
@@ -147,6 +206,8 @@ const editView = (ctx, contact, extra = {}) =>
     session: ctx.session,
     contact,
     number: numberOf(contact),
+    email: emailOf(contact),
+    roles: roles(),
     keeps: canKeep(),
     place: placeOf(contact),
     total: contacts.count(),
@@ -162,17 +223,36 @@ const firstPage = () => {
 export function numberRoutes(router) {
   /* ------------------------------------------------------------- the list */
 
-  router.get("/invitations", admins, (ctx) => send(ctx.res, 200, listView(ctx)));
+  router.get("/invitations", keepers, (ctx) => {
+    // said once, on coming back from choosing what someone may do
+    const changed = isAdmin(ctx) && /^[1-9]\d{0,14}$/.test(ctx.url.searchParams.get("changed") || "")
+      ? users.byId(Number(ctx.url.searchParams.get("changed")))
+      : null;
+    send(ctx.res, 200, invitationsView(ctx, { changed: changed && changed.role !== "admin" ? changed : null }));
+  });
 
-  /** puts someone down, with a number or without; and, if asked, makes the link they are to be handed there and then */
+  const inviteView = (ctx, extra = {}) =>
+    invitePage({ session: ctx.session, roles: roles(), blocked: canKeep() ? null : NO_KEY, ...extra });
+
+  /** where someone is invited from */
+  router.get("/invitations/new", admins, (ctx) => send(ctx.res, 200, inviteView(ctx)));
+
+  /**
+   * Puts someone down, with what they are to be reached by; and, unless it
+   * is asked that they only be put down, makes the link they are to be
+   * handed there and then.
+   */
   router.post("/invitations", admins, form, (ctx) => {
-    const { values, number, error } = readContact(ctx);
-    if (error) return send(ctx.res, 422, listView(ctx, { error, values }));
-    const id = contacts.add({ name: values.name, number });
+    const { values, number, email, title, error } = readContact(ctx);
+    if (error) return send(ctx.res, 422, inviteView(ctx, { error, values }));
+    const id = contacts.add({ name: values.name, number, email, screenName: values.screenName, title });
     adminLog.record({ by: ctx.session.user.id, action: "invite-added", detail: values.name });
     if (field(ctx, "then") !== "link") return redirect(ctx.res, "/invitations?done=added");
-    send(ctx.res, 201, listView(ctx, { issued: linkFor(ctx, contacts.byId(id)) }));
+    send(ctx.res, 201, invitationsView(ctx, { issued: linkFor(ctx, contacts.byId(id)) }));
   });
+
+  /** what the texts say, the sending of them to everyone at once, and the trying of one */
+  router.get("/invitations/texts", admins, (ctx) => send(ctx.res, 200, textsView(ctx)));
 
   router.post("/invitations/words", admins, form, (ctx) => {
     const words = Object.fromEntries(Object.keys(texts.WORDS).map((kind) => [kind, text(ctx, kind).replace(/\s+/g, " ").trim()]));
@@ -181,7 +261,7 @@ export function numberRoutes(router) {
       if (problem) throw new HttpError(422, `${texts.WORDS[kind].name}: ${problem}`);
     }
     for (const [kind, said] of Object.entries(words)) texts.setWords(kind, said);
-    redirect(ctx.res, "/invitations?done=words#words");
+    redirect(ctx.res, "/invitations/texts?done=words#words");
   });
 
   /** sends the announcement to a number of the main admin's own, to see how it reads; the number is not kept */
@@ -190,8 +270,8 @@ export function numberRoutes(router) {
     const number = dialled(field(ctx, "number"));
     if (!number) throw new HttpError(422, "That is not a telephone number. Write it with its country code: +1 415 555 0100.");
     const result = await texts.send(number, texts.wordsFor("invite").replaceAll("{link}", `${texts.origin()}/login`));
-    if (!result.ok) return send(ctx.res, 422, listView(ctx, { failed: `It was not sent. ${result.detail}` }));
-    redirect(ctx.res, "/invitations?done=tried#try");
+    if (!result.ok) return send(ctx.res, 422, textsView(ctx, { failed: `It was not sent. ${result.detail}` }));
+    redirect(ctx.res, "/invitations/texts?done=tried#try");
   });
 
   /** texts everyone who has not been invited, in order; or once more everyone who was texted and has not come */
@@ -217,15 +297,31 @@ export function numberRoutes(router) {
 
   router.post("/invitations/:id", admins, form, (ctx) => {
     const contact = contactFor(ctx);
-    const { values, number, error } = readContact(ctx, contact.id);
+    const { values, number, email, title, error } = readContact(ctx, contact.id);
     const place = field(ctx, "place");
     const problem = error ?? (/^[1-9]\d{0,4}$/.test(place) ? null : "Their place is a number, counting from 1.");
     if (problem) return send(ctx.res, 422, editView(ctx, contact, { error: problem, values: { ...values, place } }));
-    // a number that cannot be read is not shown to be changed: left empty, it stays as it is
-    const untouched = !values.number && numberOf(contact) === null;
-    contacts.change(contact.id, untouched ? { name: values.name } : { name: values.name, number });
+    contacts.change(contact.id, {
+      name: values.name,
+      // what cannot be read is not shown to be changed: left empty, it stays as it is
+      number: !values.number && numberOf(contact) === null ? undefined : number,
+      email: !values.email && emailOf(contact) === null ? undefined : email,
+      // the screen name and the role are a member's own once they have come, and are changed where the members are
+      screenName: contact.accepted_at ? undefined : values.screenName,
+      title: contact.accepted_at ? undefined : title,
+    });
     contacts.move(contact.id, Number(place));
     redirect(ctx.res, "/invitations?done=saved");
+  });
+
+  /** the role someone is to have when they come, chosen from the list as a piece's status is */
+  router.post("/invitations/:id/role", admins, form, (ctx) => {
+    const contact = contactFor(ctx);
+    const { title, error } = readRole((name) => ctx.form.get(name));
+    if (error) throw new HttpError(422, error);
+    contacts.setTitle(contact.id, title);
+    if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { ok: true });
+    redirect(ctx.res, "/invitations");
   });
 
   router.post("/invitations/:id/remove", admins, form, (ctx) => {
@@ -245,7 +341,7 @@ export function numberRoutes(router) {
     if (!canLink(contact)) throw new HttpError(409, "They have taken up their account already.");
     // a text on its way carries a link, which a new one would end before it arrived
     if (sending()) throw new HttpError(409, BUSY);
-    send(ctx.res, 200, listView(ctx, { issued: linkFor(ctx, contact) }));
+    send(ctx.res, 200, invitationsView(ctx, { issued: linkFor(ctx, contact) }));
   });
 
   router.post("/invitations/:id/tell", admins, form, sealable, async (ctx) => {
@@ -254,7 +350,7 @@ export function numberRoutes(router) {
     if (sending()) throw new HttpError(409, BUSY);
     if (!canTell(contact)) throw new HttpError(409, "They are not to be written to again.");
     const result = await texts.tell(contact);
-    if (!result.ok) return send(ctx.res, 422, listView(ctx, { failed: `${contact.name} was not written to. ${result.detail}` }));
+    if (!result.ok) return send(ctx.res, 422, invitationsView(ctx, { failed: `${contact.name} was not written to. ${result.detail}` }));
     adminLog.record({ by: ctx.session.user.id, action: "invite-text", detail: contact.name });
     redirect(ctx.res, "/invitations?done=told");
   });
@@ -268,7 +364,7 @@ export function numberRoutes(router) {
     send(
       ctx.res,
       found ? 200 : 404,
-      welcomePage({ found, token: ctx.params.token, values: found ? { username: signInNameFor(found.name) } : {} })
+      welcomePage({ found, token: ctx.params.token, values: found ? { username: screenNameFor(found) } : {} })
     );
   });
 
@@ -278,10 +374,10 @@ export function numberRoutes(router) {
     if (!found) return send(ctx.res, 404, welcomePage({ found: null }));
     const username = (body.get("username") || "").trim();
     const password = body.get("password") || "";
-    const error = !/^[A-Za-z0-9._-]{2,32}$/.test(username)
-      ? "A sign-in name is 2 to 32 letters, digits, dots, dashes or underscores."
+    const error = !SCREEN_NAME.test(username)
+      ? SCREEN_NAME_SAYS
       : users.byUsername(username)
-        ? "That sign-in name is taken. Choose another."
+        ? "That screen name is taken. Choose another."
         : passwordProblem(password, { username, name: found.name });
     if (error) return send(ctx.res, 422, welcomePage({ found, token: ctx.params.token, error, values: { username } }));
     const passwordHash = await hashPassword(password);
@@ -289,18 +385,18 @@ export function numberRoutes(router) {
     const still = invitation(ctx.params.token);
     if (!still) return send(ctx.res, 404, welcomePage({ found: null }));
     if (users.byUsername(username))
-      return send(ctx.res, 422, welcomePage({ found, token: ctx.params.token, error: "That sign-in name is taken. Choose another.", values: { username } }));
+      return send(ctx.res, 422, welcomePage({ found, token: ctx.params.token, error: "That screen name is taken. Choose another.", values: { username } }));
     const userId = accept(still, { username, passwordHash });
     redirect(ctx.res, firstPage(), { "Set-Cookie": sessionCookie(createSession(userId, ctx.req.headers["user-agent"])) });
   });
 
-  /* ------------------------------------------- what a member asks to be sent */
+  /* ------------------------------------------ what a member asks to be told of */
 
+  /** every member says what they are told of, whether or not there is yet a way to reach them */
   router.post("/account/texts", member, form, (ctx) => {
-    if (!contacts.byUser(ctx.session.user.id)?.number) throw new HttpError(404, NOT_FOUND);
     const wanted = ctx.form.getAll("texts");
     setWants(ctx.session.user.id, TEXT_KEYS.filter((key) => wanted.includes(key)));
-    redirect(ctx.res, "/account?done=texts#texts");
+    redirect(ctx.res, "/account?done=texts#notifications");
   });
 
   /* ---------------------------------------------------- a text about a piece */
@@ -311,23 +407,24 @@ export function numberRoutes(router) {
     return post;
   }
 
-  /** those who asked for texts and have not been sent this piece: for all of it, and for some of it only */
+  /**
+   * Those who are to be told of this piece and have not been: of one written
+   * here, everyone who is told of new pieces or of the corpus; of an
+   * antecedent, which is a change to the corpus, those who asked for that.
+   */
   function askers(post) {
     const had = sent.aboutPost(post.id);
-    const every = contacts.wanting().filter((each) => !had.has(each.id));
-    const everyId = new Set(every.map((each) => each.id));
-    const some = contacts.wanting({ some: true }).filter((each) => !had.has(each.id) && !everyId.has(each.id));
-    return { every, some, already: had.size };
+    const due = contacts.wanting(post.kind === "work" ? "corpus" : "pieces").filter((each) => !had.has(each.id));
+    return { due, already: had.size };
   }
 
   const pieceView = (ctx, post, extra = {}) => {
-    const { every, some, already } = canKeep() ? askers(post) : { every: [], some: [], already: 0 };
+    const { due, already } = canKeep() ? askers(post) : { due: [], already: 0 };
     return pieceTextPage({
       session: ctx.session,
       post,
       words: texts.wordsFor("piece").replaceAll("{title}", post.title || "").replaceAll("{link}", `${texts.origin()}/p/${post.id}`),
-      all: every.length,
-      some: some.length,
+      due: due.length,
       already,
       unsendable: canKeep() ? texts.cannotSend() : NO_KEY,
       run: texts.running(),
@@ -340,15 +437,13 @@ export function numberRoutes(router) {
   router.post("/p/:id/text", mainAdmin, form, sealable, (ctx) => {
     if (texts.cannotSend()) throw new HttpError(409, texts.cannotSend());
     const post = pieceFor(ctx);
-    const to = ctx.form.getAll("to");
-    const { every, some } = askers(post);
-    const due = [...(to.includes("all") ? every : []), ...(to.includes("some") ? some : [])];
-    if (due.length === 0) return send(ctx.res, 422, pieceView(ctx, post, { error: "Choose who it is to go to." }));
+    const { due } = askers(post);
+    if (due.length === 0) return send(ctx.res, 422, pieceView(ctx, post, { error: "There is nobody it is to go to." }));
     if (!texts.sendToMany("The text about this piece", due, (contact) => texts.tellOfPiece(contact, post)))
       throw new HttpError(409, BUSY);
     redirect(ctx.res, `/p/${post.id}/text`);
   });
 }
 
-/** whether a member came by an invitation and has a number here, and so can ask for texts; and what they have asked for */
-export const textsOf = (user) => (canKeep() && contacts.byUser(user.id)?.number ? { wants: String(user.texts ?? "").split(" ") } : null);
+/** what a member has asked to be told of, and whether there is a number here to tell them by */
+export const textsOf = (user) => ({ wants: wantsOf(user), reached: Boolean(canKeep() && contacts.byUser(user.id)?.number) });

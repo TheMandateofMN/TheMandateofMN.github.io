@@ -132,7 +132,7 @@ const issuedBox = (issued, where) =>
   html`<section class="issued" role="status">
     <h2>${issued.fresh ? "Added" : "New password for"} ${issued.name}</h2>
     <dl>
-      <dt>Sign-in name</dt>
+      <dt>Screen name</dt>
       <dd><code>${issued.username}</code></dd>
       <dt>Password</dt>
       <dd><code id="issued-password">${issued.password}</code> <button class="button button--quiet" type="button" data-copy="issued-password">Copy</button></dd>
@@ -550,7 +550,7 @@ export function membersPage({ where, reply, said, issued, values = {} }) {
                 ${csrfField()}
                 <label for="name">Name</label>
                 <input id="name" name="name" value="${values.name ?? ""}" required maxlength="80" placeholder="Mira Okafor" />
-                <label for="username">Sign-in name</label>
+                <label for="username">Screen name</label>
                 <input id="username" name="username" value="${values.username ?? ""}" required pattern="[A-Za-z0-9._\\-]{2,32}" placeholder="mira" autocapitalize="none" spellcheck="false" />
                 <label for="role">As</label>
                 <select id="role" name="role">

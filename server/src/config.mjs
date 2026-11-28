@@ -39,9 +39,9 @@
  *   VERSIONS     "on" to bring back the pages of a piece's
  *                earlier wordings. Each is still kept; with
  *                this off none is shown or put back        (default off)
- *   INVITATIONS  "on" to bring back the admins' list of
- *                those to be invited. A link already handed
- *                out works either way                      (default off)
+ *   MARGINS      "on" to bring back the margin notes and the
+ *                commentaries under what is written here.
+ *                What was said in them is kept              (default off)
  *   NUMBERS_KEY  the secret that the telephone numbers of
  *                those who are invited are sealed with in
  *                the database: any 32 characters or more,
@@ -127,9 +127,9 @@ export const config = {
   // The earlier wordings of a piece are still kept, each as a version, but the pages they were read,
   // compared and put back from are put away: for now a piece is what it says, and nothing is said of what it said.
   versions: (process.env.VERSIONS || "").toLowerCase() === "on",
-  // And so is the list of those who are to be invited, until it is settled how members come to be here.
-  // An invitation that has already been handed out is still taken up.
-  invitations: (process.env.INVITATIONS || "").toLowerCase() === "on",
+  // And so are the margins of what is written here: the notes members made in them, the replies to
+  // those, and the commentaries that answered a piece. For now a piece's page is the piece.
+  margins: (process.env.MARGINS || "").toLowerCase() === "on",
   // what the numbers of those who are invited are sealed with; and the account that texts them
   numbersKey: process.env.NUMBERS_KEY || "",
   sms: {

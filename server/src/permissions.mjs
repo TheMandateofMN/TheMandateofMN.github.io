@@ -18,13 +18,13 @@
 export const PERMISSIONS = [
   {
     key: "write",
-    name: "Scribe",
+    name: "Write",
     says: "Write a new piece or add an antecedent to the corpus, publish it themselves, and answer a piece with a commentary. Without this or the next, a member adds nothing to the corpus.",
   },
   {
     key: "edit",
     name: "Edit what is written",
-    says: "See what is not yet published, and change, publish, take back or delete any piece, the canon included. Say how far along a piece is and put the pieces in order. Say what the corpus says of a piece: its annotation, its colour, whether it is missionaria. Drag the titles of the corpus to where they belong, and choose the essay at its centre.",
+    says: "See what is not yet published, and change, publish, take back or delete any piece, the canon included. Say how far along a piece is and put the pieces in order. Say what the corpus says of a piece: its annotation, whether it shows and tells, whether it is missionaria. Drag the titles of the corpus to where they belong, and choose the essay at its centre.",
   },
   {
     key: "moderate",
@@ -69,11 +69,11 @@ export function can(user, key) {
 }
 
 /**
- * Whether a member has the page the forum is kept from, Scribe, which lists every piece and leads
- * to the members: an admin, or a sub-admin who publishes, edits or manages the members. Everyone
- * else has the corpus, which is theirs to read.
+ * Whether a member has the page the corpus is kept from, Editorial, which lists every piece: an
+ * admin, or a sub-admin who publishes or edits. Everyone else has the corpus, which is theirs to
+ * read. Whoever manages the members has a page for that, Invitations.
  */
-export const scribes = (user) => ["write", "edit", "members"].some((key) => can(user, key));
+export const scribes = (user) => ["write", "edit"].some((key) => can(user, key));
 
 /** a member who is not an admin but has been given some of what an admin may do */
 export const isSubAdmin = (user) => user.role !== "admin" && permissionKeys(user.permissions).length > 0;

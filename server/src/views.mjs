@@ -12,7 +12,7 @@ import { markAddress } from "./mark.mjs";
 import { can, held, isSubAdmin, PERMISSIONS, scribes, standing } from "./permissions.mjs";
 import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, typeset } from "./render.mjs";
 import { statusName, statusOf, STATUSES } from "./status.mjs";
-import { byline, MOST_ANNOTATION, outwardLink, TONES } from "./works.mjs";
+import { byline, MOST_ANNOTATION, outwardLink } from "./works.mjs";
 
 class Markup {
   constructor(value) {
@@ -39,7 +39,7 @@ export function html(strings, ...values) {
 }
 
 /* the stylesheet and scripts are cached hard, so their address changes with them */
-const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "icon-192.png"]
+const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "icon-192.png", "figure.webp", "grain.png"]
   .reduce((hash, file) => hash.update(readFileSync(join(SERVER_ROOT, "public", file))), createHash("sha1"))
   .digest("hex")
   .slice(0, 10);
@@ -66,8 +66,15 @@ const THEMES = { paper: "#e4d9c4", night: "#0b0a08" };
 
 export const csrfField = (session) => html`<input type="hidden" name="_csrf" value="${session.csrf}" />`;
 
-export const wordmark = html`<span class="initial" data-letter="G" aria-hidden="true">G</span
+/* the name as it stands on the page someone signs in at: its first letter a plain capital, with no ornament about it */
+export const wordmark = html`<span class="mark__cap" aria-hidden="true">G</span
   ><span aria-hidden="true">esserit</span><span class="visually-hidden">Gesserit</span>`;
+
+/* at the head of every page inside, the name is its first letter and nothing more */
+const monogram = html`<span class="mark__cap" aria-hidden="true">G</span><span class="visually-hidden">Gesserit</span>`;
+
+/** the address of something the forum serves of its own, which changes when any of it does */
+export const asset = (file) => `/static/${file}?v=${VERSION}`;
 
 export const isAdmin = (session) => session.user.role === "admin";
 
@@ -129,16 +136,20 @@ const GLYPHS = {
 
 /* which of the places in the menu each page belongs to */
 const PLACE = {
-  scribe: "scribe",
-  write: "scribe",
-  search: "scribe",
-  projects: "scribe",
-  members: "scribe",
+  editorial: "editorial",
+  write: "editorial",
+  search: "editorial",
+  projects: "editorial",
   corpus: "corpus",
   post: "corpus",
   canon: "corpus",
   work: "corpus",
   submit: "corpus",
+  stream: "stream",
+  chats: "stream",
+  invitations: "invitations",
+  invite: "invitations",
+  members: "invitations",
   account: "preferences",
 };
 
@@ -150,7 +161,9 @@ const vine = (side) =>
 
 /**
  * A signed-in page. `current` names the page this is, which says which entry
- * of the menu it stands under; `width` is "wide" for tables, "full" for the
+ * of the menu it stands under: Editorial, for those who keep the corpus;
+ * Corpus; Stream, which is the main admin's; Invitations, for those who keep
+ * the members; and Preferences. `width` is "wide" for tables, "full" for the
  * widest of those, "desk" for the page a piece is written on, and "sheet" for
  * the corpus. The formula stylesheet comes with any page that has a formula
  * on it, or with `math`. Every page stands between the leaves of the landing
@@ -185,9 +198,11 @@ export function page({ title, session, main, width = "", current = "", scripts =
     body: html`
       <a class="skip" href="#main">Skip to the page</a>
       <header class="masthead">
-        <a class="masthead__mark" href="${keeps ? "/" : "/corpus"}">${wordmark}</a>
+        <a class="masthead__mark" href="${keeps ? "/" : "/corpus"}">${monogram}</a>
         <nav class="masthead__nav" aria-label="Site">
-          ${keeps && item("scribe", "scribe", "/", "Scribe")} ${item("corpus", "corpus", "/corpus", "Corpus")}
+          ${keeps && item("editorial", "editorial", "/", "Editorial")} ${item("corpus", "corpus", "/corpus", "Corpus")}
+          ${session.main && item("stream", "stream", "/stream", "Stream")}
+          ${may(session, "members") && item("invitations", "invitations", "/invitations", "Invitations")}
           ${item("preferences", "account", "/account", "Preferences")}
         </nav>
         <div class="masthead__you">
@@ -230,7 +245,7 @@ export function signInPage({ error, next, username = "" }) {
         <form class="form gate__form" method="post" action="/login">
           <input type="hidden" name="next" value="${next}" />
           ${notice(error)}
-          <label for="username">Sign-in name</label>
+          <label for="username">Screen name</label>
           <input
             id="username"
             name="username"
@@ -283,7 +298,7 @@ export function discussion(post) {
 /** the box a search is typed in; `wide` on the page of what was found, where it is the thing itself */
 const searchBox = ({ q = "", wide = false } = {}) =>
   html`<form class="search${wide && " search--wide"}" action="/search" method="get" role="search">
-    <label class="visually-hidden" for="q">Search what is written here and its notes</label>
+    <label class="visually-hidden" for="q">Search what is written here</label>
     <input
       id="q"
       name="q"
@@ -355,7 +370,7 @@ export function searchPage({ session, q, found }) {
       ${!found &&
       html`<p class="hint">
         A few words, all of which must be there, in any order. What is written here is searched, with the
-        antecedents and the notes in the margins${config.projects && ", and the pages of the projects you can read"}.
+        antecedents${config.margins && " and the notes in the margins"}${config.projects && ", and the pages of the projects you can read"}.
       </p>`}
       ${found?.short && html`<p class="empty empty--notes">Give at least two letters to look for.</p>`}
       ${found &&
@@ -404,13 +419,14 @@ const LAYERS = [
 ];
 
 /**
- * Scribe: where the corpus is kept from. Every piece there is, in two
+ * Editorial: where the corpus is kept from. Every piece there is, in two
  * tables: the succession, which is what is written here, and the
  * antecedents. Each piece has its status, which its keeper says, and the way
  * to change it; and each table is in the order its keeper has put it in,
- * which those who edit change by dragging a row.
+ * which those who edit change by dragging a row. A title is set in italic in
+ * both, as a work's is.
  */
-export function scribePage({ session, pieces, projects = null, sends = false }) {
+export function scribePage({ session, pieces, projects = null }) {
   const edits = may(session, "edit");
   const writes = may(session, "write");
   const row = (post) => {
@@ -427,7 +443,7 @@ export function scribePage({ session, pieces, projects = null, sends = false }) 
         </button>
       </td>`}
       <td>
-        <strong><a href="/p/${post.id}">${work ? html`<cite>${post.title}</cite>` : titled(post, 80)}</a></strong>
+        <strong><a href="/p/${post.id}"><cite>${work ? post.title : titled(post, 80)}</cite></a></strong>
         ${by && html`<span class="ledger__more">${by}</span>`}
       </td>
       <td class="ledger__status">
@@ -466,22 +482,15 @@ export function scribePage({ session, pieces, projects = null, sends = false }) 
     title: "Editorial",
     session,
     width: "wide",
-    current: "scribe",
+    current: "editorial",
     scripts: ["scribe"],
     main: html`
       <div class="page-head page-head--scribe">
         <h1 class="page-title">Editorial</h1>
         ${searchBox()}
       </div>
-      <div class="page-acts">
-        <p class="page-head__acts">${(writes || edits) && html`<a class="button" href="/write">New Piece</a>`}</p>
-        ${(may(session, "members") || sends) &&
-        html`<p class="views">
-          ${may(session, "members") && html`<a href="/members">Members</a>`}
-          ${config.invitations && isAdmin(session) && html`<a href="/invitations">Invitations</a>`}
-          ${sends && html`<a href="/send">Send</a>`}
-        </p>`}
-      </div>
+      ${(writes || edits) &&
+      html`<p class="page-head__acts page-head__acts--end"><a class="button" href="/write">New Piece</a></p>`}
       ${projects && shelf(projects)}
       ${LAYERS.map(table)}
       ${edits &&
@@ -505,8 +514,8 @@ export function canonPage({ session, keeper, posts }) {
     <a class="index__title" href="/p/${post.id}">${named(post.title, post.body, 90)}</a>
     ${post.title && html`<span class="index__quote">${excerpt(post.body, 200)}</span>`}
     <span class="index__meta">
-      ${post.parent_id && html`A commentary on ${named(post.parent_title, post.parent_opening)} · `}
-      <a href="/p/${post.id}#notes">${discussion(post)}</a>
+      ${post.parent_id && html`A commentary on ${named(post.parent_title, post.parent_opening)}`}
+      ${config.margins && html`${post.parent_id && " · "}<a href="/p/${post.id}#notes">${discussion(post)}</a>`}
     </span>
   </li>`;
   const kinds = [
@@ -703,27 +712,36 @@ function thread(note, n, context) {
  */
 export const annotationOf = (text) => raw(renderPost(text));
 
-const annotated = (post, centre) =>
-  post.annotation &&
+/** `text` is what is said, which is there to be folded only where something has been: the essay at the centre has claims, and every other piece an annotation */
+const annotated = (text, centre = false) =>
+  text?.trim() &&
   html`<details class="fold annotation">
     <summary>${centre ? "Claims" : "Annotation"}</summary>
-    <div class="prose annotation__text">${annotationOf(post.annotation)}</div>
+    <div class="prose annotation__text">${annotationOf(text)}</div>
   </details>`;
 
 /**
- * An antecedent's page, which is all the corpus says of it and nothing more:
- * its title, whose it is and what type of thing, and its annotations. Beside
- * the title, for those who may, the way to change it, and the way to where
- * it stands on the corpus.
+ * What can be done with a piece from its own page, set at the end of the line its title is on:
+ * the way to where it stands on the corpus, and then, for those who may, the way to change it.
  */
-function workArticle({ post, mayEdit }) {
+const pieceActs = ({ post, mayEdit, numbers }) =>
+  [
+    post.status === "published" && html`<a href="/corpus#p${post.id}">Link to Corpus</a>`,
+    mayEdit && html`<a href="/p/${post.id}/edit">Edit</a>`,
+    post.status === "published" && numbers && html`<a href="/p/${post.id}/text">Text it</a>`,
+  ].filter(Boolean);
+
+/**
+ * An antecedent's page, which is all the corpus says of it and nothing more:
+ * its title, whose it is and what type of thing, and its annotation, folded
+ * away under them until it is asked for. Beside the title, the way to where
+ * it stands on the corpus and, for those who may, the way to change it.
+ */
+function workArticle({ post, mayEdit, numbers }) {
   const by = byline(post);
   // where the work itself is to be found, if that was said: its title leads there
   const found = post.link && outwardLink(post.link);
-  const acts = [
-    mayEdit && html`<a href="/p/${post.id}/edit">Edit</a>`,
-    post.status === "published" && html`<a href="/corpus#p${post.id}">Link to corpus</a>`,
-  ].filter(Boolean);
+  const acts = pieceActs({ post, mayEdit, numbers });
   return html`<article class="post post--work">
     <header class="post__head post__head--work">
       <div class="work__top">
@@ -735,8 +753,8 @@ function workArticle({ post, mayEdit }) {
         ${acts.length > 0 && html`<p class="work__acts">${acts}</p>`}
       </div>
       ${by && html`<p class="work__by">${by}</p>`}
+      ${annotated(post.body)}
     </header>
-    ${post.body.trim() && html`<div class="prose">${raw(renderPost(post.body))}</div>`}
   </article>`;
 }
 
@@ -758,12 +776,14 @@ export function postPage({
   const mayEdit = may(session, "edit") || (session.user.id === post.author_id && may(session, "write"));
   const work = post.kind === "work";
   if (work)
-    return page({ title: post.title, session, current: "work", main: workArticle({ post, mayEdit }) });
+    return page({ title: post.title, session, current: "work", main: workArticle({ post, mayEdit, numbers }) });
 
-  const writes = may(session, "write");
+  // the margins of a piece, and the commentaries that answer it, are put away with a switch
+  const margins = config.margins;
+  const writes = margins && may(session, "write");
   const context = { session, post, draftReply, draftEdit, error };
-  // what stands under the title: how far along it is, until it is published, and what can be done with it.
-  // When it was written is not said, of this or of any piece.
+  // what stands under the title: how far along it is, until it is published, and what marks it.
+  // When it was written is not said, of this or of any piece; nor that it stands at the centre of the corpus.
   const meta = [
     draft && html`<span>${statusName(post)}</span>`,
     config.versions &&
@@ -772,13 +792,10 @@ export function postPage({
         ><a href="/p/${post.id}/history">Version ${post.version}</a>, revised
         ${raw(timeTag(post.revised_at))}</span
       >`,
-    mayEdit && html`<a href="/p/${post.id}/edit">Edit</a>`,
-    !draft && html`<a href="/corpus#p${post.id}">Link to corpus</a>`,
-    !draft && numbers && html`<a href="/p/${post.id}/text">Text it</a>`,
-    centre && html`<span class="tag tag--canon">At the centre of the corpus</span>`,
     Boolean(post.canon) && !centre && html`<a class="tag tag--canon" href="/canon">Canon</a>`,
     Boolean(post.missionaria) && may(session, "edit") && html`<span class="tag tag--quiet">Missionaria</span>`,
   ].filter(Boolean);
+  const acts = pieceActs({ post, mayEdit, numbers });
   // an article can be set at the centre of the corpus by those who edit what is written
   const mayCentre = !centre && !draft && post.title && !post.parent_id && may(session, "edit");
   return page({
@@ -789,10 +806,13 @@ export function postPage({
       <article class="post">
         <header class="post__head">
           ${answers(post)}
-          ${post.title &&
-          html`<h1 class="post__title">${post.title}${post.hand && html`<sup class="hand">${post.hand}</sup>`}</h1>`}
+          <div class="work__top">
+            ${post.title &&
+            html`<h1 class="post__title">${post.title}${post.hand && html`<sup class="hand">${post.hand}</sup>`}</h1>`}
+            ${acts.length > 0 && html`<p class="work__acts">${acts}</p>`}
+          </div>
           ${meta.length > 0 && html`<p class="post__meta">${meta}</p>`}
-          ${annotated(post, centre)}
+          ${annotated(post.annotation, centre)}
           ${mayCentre &&
           html`<form class="post__centre" method="post" action="/p/${post.id}/centre">
             ${csrfField(session)}
@@ -804,9 +824,10 @@ export function postPage({
         </div>
       </article>
 
-      ${!draft && html`<div class="flourish" aria-hidden="true"></div>`}
+      ${margins && !draft && html`<div class="flourish" aria-hidden="true"></div>`}
 
-      ${!draft &&
+      ${margins &&
+      !draft &&
       (commentaries.length > 0 || writes) &&
       html`<section class="related" id="commentaries" aria-labelledby="commentaries-title">
         <h2 class="section-title" id="commentaries-title">Commentaries</h2>
@@ -829,7 +850,8 @@ export function postPage({
       </section>`}
 
       ${/* the margin opens once a piece is published. Before that there is nothing in it and it is not shown; what was written in the margin of a piece since taken back is still there to be seen to */ ""}
-      ${(!draft || threads.length > 0) &&
+      ${margins &&
+      (!draft || threads.length > 0) &&
       html`<section class="notes" id="notes" aria-labelledby="notes-title">
         <h2 class="section-title" id="notes-title">Margin notes</h2>
         ${threads.length > 0
@@ -1010,15 +1032,11 @@ export const curationChecks = (v) =>
  * part of a form: `v` is what the form has, and `centre` says that the piece
  * is the essay the corpus is drawn around, of which what opens on the corpus
  * is its claims. The letter after its title is asked for beside the title.
+ * The colour of its title is not asked for: one that shows and tells is the
+ * lighter green.
  */
 export function curationFields({ v, centre = false }) {
   return html`<div class="curation">
-    <div class="curation__tone">
-      <label for="tone">Colour of its title</label>
-      <select id="tone" name="tone">
-        ${TONES.map(({ key, name }) => html`<option value="${key}" ${key === v.tone && raw("selected")}>${name}</option>`)}
-      </select>
-    </div>
     <label for="annotation">${centre ? "Claims" : "Annotation"}</label>
     <textarea id="annotation" name="annotation" rows="${centre ? 10 : 3}" maxlength="${MOST_ANNOTATION}">${v.annotation}</textarea>
     ${curationChecks(v)}
@@ -1028,7 +1046,6 @@ export function curationFields({ v, centre = false }) {
 /** what a piece has had said of it on the corpus, as a form begins with it */
 export const curationOf = (post) => ({
   annotation: post?.annotation || "",
-  tone: post?.tone || "",
   hand: post?.hand || "",
   showTell: Boolean(post?.show_tell),
   missionaria: Boolean(post?.missionaria),
@@ -1347,7 +1364,7 @@ export function memberPage({ session, person, posts, notes, main = false }) {
       <p class="hint">
         ${main
           ? html`Main admin, whose writing is <a href="/canon">the canon</a>`
-          : standing(person)}${!person.active && " · no longer a member"} ·
+          : person.title || standing(person)}${!person.active && " · no longer a member"} ·
         ${self ? "others tag you" : `tag ${person.name}`} by writing <code>@${person.username}</code>
         ${self && html` · <a href="/account">Preferences</a>`}
         ${(posts.length > 0 || notes.length > 0) && html` · <a href="/corpus?around=u${person.id}">In the corpus</a>`}
@@ -1368,149 +1385,20 @@ export function memberPage({ session, person, posts, notes, main = false }) {
           </ul>`
         : html`<p class="empty empty--notes">Nothing published yet.</p>`}
 
-      <h2 class="section-title">Margin notes and replies</h2>
-      ${notes.length > 0
-        ? html`<ul class="index index--notes">
-            ${notes.map(noted)}
-          </ul>`
-        : html`<p class="empty empty--notes">None yet.</p>`}
+      ${config.margins &&
+      html`<h2 class="section-title">Margin notes and replies</h2>
+        ${notes.length > 0
+          ? html`<ul class="index index--notes">
+              ${notes.map(noted)}
+            </ul>`
+          : html`<p class="empty empty--notes">None yet.</p>`}`}
     `,
   });
 }
 
 /* --------------------------------------------------------------- members */
 
-export function membersPage({ session, members, issued, changed }) {
-  const admin = isAdmin(session);
-  // only the main admin can hand that place on to another admin
-  const iAmMain = members.some((member) => member.main && member.id === session.user.id);
-  // a sub-admin who manages the members reaches the members and no further: not an admin, not another sub-admin
-  const within = (member) => admin || (member.role !== "admin" && !isSubAdmin(member));
-  const row = (member) => {
-    const self = member.id === session.user.id;
-    const sub = isSubAdmin(member);
-    return html`<tr class="${member.active ? "" : "is-removed"}">
-      <td>
-        <strong><a href="${memberHref(member.username)}">${member.name}</a></strong
-        >${self && html` <span class="members__you">(you)</span>`}
-        <span class="members__username">${member.username}</span>
-      </td>
-      <td>
-        ${member.main
-          ? html`Main admin <a class="tag tag--canon" href="/canon">Canon</a>`
-          : standing(member)}${!member.active && " · removed"}
-        ${sub &&
-        html`<span class="members__can">
-          ${held(member)
-            .map((permission) => permission.name)
-            .join(" · ")}
-        </span>`}
-        <span class="members__seen">
-          ${member.signed_in_at
-            ? html`Last signed in ${raw(timeTag(member.signed_in_at))}`
-            : "No sign-in on record"}
-        </span>
-      </td>
-      <td class="members__actions">
-        ${iAmMain &&
-        !self &&
-        member.role === "admin" &&
-        Boolean(member.active) &&
-        html`<form method="post" action="/members/${member.id}/main">
-          ${csrfField(session)}
-          <button
-            class="link"
-            type="submit"
-            data-confirm="Make ${member.name} the main admin in your place? The canon becomes what they have written, and only they can hand it on again."
-          >
-            Make main admin
-          </button>
-        </form>`}
-        ${admin &&
-        !self &&
-        member.role !== "admin" &&
-        Boolean(member.active) &&
-        html`<a class="link" href="/members/${member.id}/permissions">${sub ? "Permissions" : "Make sub-admin"}</a>`}
-        ${!self &&
-        !member.main &&
-        within(member) &&
-        html`<form method="post" action="/members/${member.id}/password">
-          ${csrfField(session)}
-          <button
-            class="link"
-            type="submit"
-            data-confirm="Give ${member.name} a new password? Their old one stops working."
-          >
-            New password
-          </button>
-        </form>`}
-        ${!self &&
-        member.role !== "admin" &&
-        within(member) &&
-        html`<form method="post" action="/members/${member.id}/${member.active ? "remove" : "restore"}">
-          ${csrfField(session)}
-          ${member.active
-            ? html`<button
-                class="link link--danger"
-                type="submit"
-                data-confirm="Remove ${member.name}? They are signed out and can no longer sign in. What they have written stays.${sub &&
-                " They stop being a sub-admin, and come back as a member if they are restored."}"
-              >
-                Remove
-              </button>`
-            : html`<button class="link" type="submit">Restore</button>`}
-        </form>`}
-      </td>
-    </tr>`;
-  };
-
-  return page({
-    title: "Members",
-    session,
-    width: "wide",
-    current: "members",
-    main: html`
-      <p class="rubric"><a href="/">Scribe</a></p>
-      <h1 class="page-title">Members</h1>
-      ${issued &&
-      html`<div class="notice notice--ok" role="status">
-        <p>
-          <strong>${issued.name}</strong> can now sign in. Pass these on; the password is shown only this
-          once.
-        </p>
-        <dl class="issued">
-          <dt>Sign-in name</dt>
-          <dd><code>${issued.username}</code></dd>
-          <dt>Password</dt>
-          <dd><code>${issued.password}</code></dd>
-        </dl>
-      </div>`}
-      ${changed &&
-      notice(
-        isSubAdmin(changed)
-          ? `${changed.name} is a sub-admin, and can now: ${held(changed)
-              .map((permission) => permission.name.toLowerCase())
-              .join(", ")}.`
-          : `${changed.name} is a member, with nothing more than any member can do.`,
-        "ok"
-      )}
-      <table class="members">
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Role</th>
-            <th scope="col"><span class="visually-hidden">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          ${members.map(row)}
-        </tbody>
-      </table>
-      ${/* members are added from the server itself. While the list of those who are to be invited is out, it is reached from here */ ""}
-      ${config.invitations && admin && html`<p class="members__more"><a href="/invitations">Invitations</a></p>`}
-    `,
-  });
-}
+/* the members are listed where they are invited from: see views-numbers.mjs */
 
 /** where an admin chooses what a member may do besides what every member may: with anything ticked, a sub-admin */
 export function permissionsPage({ session, member }) {
@@ -1540,7 +1428,7 @@ export function permissionsPage({ session, member }) {
         </fieldset>
         <div class="compose__actions">
           <button class="button" type="submit">Save</button>
-          <a class="compose__cancel" href="/members">Cancel</a>
+          <a class="compose__cancel" href="/invitations">Cancel</a>
         </div>
       </form>
       <p class="hint grants__note">
@@ -1560,14 +1448,20 @@ const LOOKS = [
   { theme: "night", name: "Night" },
 ];
 
-/** a member's preferences: the lighting of the pages, and their password */
+/* what a member can ask to be told of: every new piece, which they are until they say otherwise, and every change to the corpus */
 const TEXTS = [
-  { key: "all", name: "Receive texts for all posts" },
-  { key: "some", name: "Receive texts for some posts" },
+  { key: "pieces", name: "Notified of all new pieces" },
+  { key: "corpus", name: "Notified of all changes to corpus", says: "Antecedents added among them." },
 ];
 
-/** `texts` is what a member who came by an invitation has asked to be sent, or null for a member who did not */
-export function accountPage({ session, error, said, texts = null }) {
+/**
+ * A member's preferences: the lighting of the pages, their screen name,
+ * their password, and what they are told of. `texts` is what they have
+ * asked to be told of, as { wants, reached }: `reached` says there is a
+ * number here to tell them by. `nameError` is what was the matter with a
+ * screen name they asked for, and `username` what they typed.
+ */
+export function accountPage({ session, error, nameError, username, said, texts = { wants: [], reached: false } }) {
   const look = session.user.theme || "paper";
   return page({
     title: "Preferences",
@@ -1595,12 +1489,30 @@ export function accountPage({ session, error, said, texts = null }) {
         )}
       </form>
 
+      <h2 class="section-title" id="screen-name">Screen name</h2>
+      <form class="form form--narrow password" method="post" action="/account/name#screen-name">
+        ${csrfField(session)} ${notice(nameError)}
+        <label class="visually-hidden" for="username">Screen name</label>
+        <input
+          id="username"
+          name="username"
+          value="${username ?? session.user.username}"
+          maxlength="32"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+        <p class="hint">What you sign in with, and what others tag you by. Letters, digits, dots, dashes and underscores.</p>
+        <button class="button" type="submit">Change</button>
+      </form>
+
       <h2 class="section-title" id="password">Change password</h2>
       <form class="form form--narrow password" method="post" action="/account/password#password">
         ${csrfField(session)} ${notice(error)}
-        <label for="current">Current password</label>
+        <label for="current">Current</label>
         <input id="current" name="current" type="password" autocomplete="current-password" required />
-        <label for="new-password">New password</label>
+        <label for="new-password">New</label>
         <input
           id="new-password"
           name="password"
@@ -1610,27 +1522,28 @@ export function accountPage({ session, error, said, texts = null }) {
           maxlength="200"
           required
         />
-        <button class="button" type="submit">Change password</button>
+        <button class="button" type="submit">Change</button>
       </form>
 
-      ${texts &&
-      html`<h2 class="section-title" id="texts">Texts</h2>
-        <form class="form form--narrow" method="post" action="/account/texts">
-          ${csrfField(session)}
-          <div class="options grants">
-            ${TEXTS.map(
-              ({ key, name }) =>
-                html`<label class="grant"
-                  ><input type="checkbox" name="texts" value="${key}" ${texts.wants.includes(key) && raw("checked")} />
-                  <span class="grant__name">${name}</span></label
-                >`
-            )}
-          </div>
-          <p class="hint">
-            Sent to the number you were invited by, when something is published. With neither ticked you are sent nothing.
-          </p>
-          <button class="button" type="submit">Save</button>
-        </form>`}
+      <h2 class="section-title" id="notifications">Notifications</h2>
+      <form class="form form--narrow" method="post" action="/account/texts">
+        ${csrfField(session)}
+        <div class="options grants">
+          ${TEXTS.map(
+            ({ key, name, says }) =>
+              html`<label class="grant"
+                ><input type="checkbox" name="texts" value="${key}" ${texts.wants.includes(key) && raw("checked")} />
+                <span class="grant__name">${name}</span>${says && html` <span class="grant__says">${says}</span>`}</label
+              >`
+          )}
+        </div>
+        <p class="hint">
+          ${texts.reached
+            ? "Sent as a text to the number you were invited by. With neither ticked you are sent nothing."
+            : "There is no number for you here yet, so nothing can be sent; what you choose is kept for when there is."}
+        </p>
+        <button class="button" type="submit">Save</button>
+      </form>
     `,
   });
 }

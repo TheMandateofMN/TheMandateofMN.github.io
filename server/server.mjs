@@ -11,9 +11,12 @@
  *
  * The corpus is added to by those who keep it and by nobody else: the
  * admins, and the sub-admins given that. They have a page of their own for
- * it, Scribe, which lists every piece in two tables, the succession and the
- * antecedents, each in the order its keeper puts it in and each piece with
- * how far along it is, and which leads to the members.
+ * it, Editorial, which lists every piece in two tables, the succession and
+ * the antecedents, each in the order its keeper puts it in and each piece
+ * with how far along it is. The members are kept from another, Invitations
+ * (src/routes-numbers.mjs), where those who are to be members are invited;
+ * and the main admin has a third, Stream (src/routes-relay.mjs), from which
+ * one message goes to several group chats at once.
  *
  * One of the admins is the main admin. What that admin publishes is the
  * canon, which has a page of its own.
@@ -27,16 +30,17 @@
  * project, with the notifications of them on a member's devices; projects
  * (src/routes-projects.mjs), sets of pages that the members chosen for them
  * write together; the earlier wordings of a piece, each of which is still
- * kept as a numbered version but is not shown; and the list of those who are
- * to be invited (src/routes-numbers.mjs).
+ * kept as a numbered version but is not shown; and the margins of what is
+ * written here, the notes in them and the commentaries, which are kept as
+ * they were and not shown.
  *
  * gesserit.org itself is a static page on GitHub Pages. This server is meant
  * to sit beside it on a subdomain (forum.gesserit.org) and holds everything
  * that needs a login. Settings are read from the environment; see
  * src/config.mjs.
  *
- *   npm run add-user -- --admin <sign-in name> "<Full Name>"
- *   npm run add-user -- --main <sign-in name>
+ *   npm run add-user -- --admin <screen name> "<Full Name>"
+ *   npm run add-user -- --main <screen name>
  *   npm start
  */
 
@@ -86,16 +90,17 @@ import { projects } from "./src/projects.mjs";
 import { chatRoutes } from "./src/routes-chat.mjs";
 import { corpusRoutes, editWork, saveWork } from "./src/routes-corpus.mjs";
 import { projectRoutes } from "./src/routes-projects.mjs";
-import { numberRoutes, textsOf } from "./src/routes-numbers.mjs";
+import { invitationsView, numberRoutes, textsOf } from "./src/routes-numbers.mjs";
 import { pushRoutes } from "./src/routes-push.mjs";
 import { relayRoutes } from "./src/routes-relay.mjs";
 import * as relay from "./src/relay.mjs";
 import { markNamed, markNote, markSvg, markWords } from "./src/mark.mjs";
 import { INERT, keep, pictureKept, sendMedia } from "./src/media.mjs";
-import { lapse } from "./src/numbers.mjs";
+import { lapse, SCREEN_NAME, SCREEN_NAME_SAYS } from "./src/numbers.mjs";
 import { paced, sweepPace } from "./src/pace.mjs";
 import { editable, renderPost, typeset } from "./src/render.mjs";
 import { find } from "./src/search.mjs";
+import { readRole } from "./src/roles.mjs";
 import { readStatus } from "./src/status.mjs";
 import { svgOf } from "./src/tex.mjs";
 import {
@@ -105,7 +110,6 @@ import {
   errorPage,
   historyPage,
   memberPage,
-  membersPage,
   permissionsPage,
   picturePage,
   postPage,
@@ -115,6 +119,7 @@ import {
   versionPage,
   writePage,
 } from "./src/views.mjs";
+import { memberEditPage } from "./src/views-numbers.mjs";
 import { indexLinks, noteSaved, postSaved, prepare } from "./src/weave.mjs";
 import { readCuration } from "./src/works.mjs";
 
@@ -141,13 +146,18 @@ function ownPost(ctx) {
   return post;
 }
 
-/** everything a post's page shows besides the post */
+/** everything a post's page shows besides the post: where the margins are put away, nothing of them */
 const aroundPost = (post) => ({
-  threads: notes.threads(post.id),
-  commentaries: posts.commentaries(post.id),
+  threads: config.margins ? notes.threads(post.id) : [],
+  commentaries: config.margins ? posts.commentaries(post.id) : [],
   linkedFrom: posts.linkedFrom(post.id),
   centre: posts.centre()?.id === post.id,
 });
+
+/** a gate: the margins of what is written here are out. Put away, what is done in them is not there to anyone */
+function margins() {
+  if (!config.margins) throw new HttpError(404, NOT_FOUND);
+}
 
 /** an invitation not taken up in its time is let go of, and its link stops working */
 function lapseInvitations() {
@@ -198,7 +208,7 @@ router.post("/logout", member, form, (ctx) => {
   redirect(ctx.res, "/login", { "Set-Cookie": sessionCookie("", { clear: true }) });
 });
 
-/* ----------------------------------------------------------------- scribe */
+/* -------------------------------------------------------------- editorial */
 
 /**
  * Where the corpus is kept from: every piece there is, written here or made
@@ -216,7 +226,6 @@ router.get("/", member, (ctx) => {
       session: ctx.session,
       // what is not published is for those who edit; anyone else here sees their own of it
       pieces: posts.ledger({ own: may(ctx, "edit") ? null : user.id }),
-      sends: isMainAdmin(ctx),
       projects: config.projects ? { mine: projects.of(user.id), open: projects.openTo(user.id).length } : null,
     })
   );
@@ -283,7 +292,7 @@ const noteError = (body, what) =>
       ? `Keep a ${what} under ${config.maxNoteLength} characters.`
       : null;
 
-router.post("/p/:id/notes", member, form, (ctx) => {
+router.post("/p/:id/notes", member, margins, form, (ctx) => {
   const post = visiblePost(ctx);
   if (post.status !== "published") throw new HttpError(403, "Notes open once this is published.");
   // an antecedent's page is what the corpus says of it, and has no margin
@@ -316,7 +325,7 @@ router.post("/p/:id/notes", member, form, (ctx) => {
 });
 
 /** a note is reworded by whoever wrote it, and by no one else; what it said before is kept */
-router.post("/notes/:id/edit", member, form, (ctx) => {
+router.post("/notes/:id/edit", member, margins, form, (ctx) => {
   const note = notes.byId(numericId(ctx.params.id));
   if (!note || note.removed_at) throw new HttpError(404, NOT_FOUND);
   const post = visiblePost(ctx, note.post_id);
@@ -332,7 +341,7 @@ router.post("/notes/:id/edit", member, form, (ctx) => {
   redirect(ctx.res, `/p/${post.id}#note-${note.id}`);
 });
 
-router.post("/notes/:id/remove", member, form, (ctx) => {
+router.post("/notes/:id/remove", member, margins, form, (ctx) => {
   const note = notes.byId(numericId(ctx.params.id));
   if (!note || note.removed_at) throw new HttpError(404, NOT_FOUND);
   const { user } = ctx.session;
@@ -362,8 +371,8 @@ function readPost(ctx, post = null) {
   const written = Boolean(values.body.trim());
   const status = ctx.form.get("status") === "draft" ? "draft" : "published";
   // How far along it is, is for its keeper to say in the list of every piece. Here it is only begun:
-  // a new piece that is published was finished, and one that was not started is in progress once it has words.
-  const stage = !post ? (status === "published" ? "finished" : written ? "in-progress" : "not-started") : post.stage === "not-started" && written ? "in-progress" : null;
+  // a piece is not started until it has words, and in progress once it does.
+  const stage = !post ? (written || status === "published" ? "in-progress" : "not-started") : post.stage === "not-started" && written ? "in-progress" : null;
   const error =
     !written && !values.title
       ? "There is nothing to save yet."
@@ -376,10 +385,12 @@ function readPost(ctx, post = null) {
 /**
  * What a new post answers, if it is a commentary. Those who publish may
  * write one on what is published; anything else a member would add goes to
- * selection as a piece of its own.
+ * selection as a piece of its own. Where the margins are put away, nothing
+ * is answered.
  */
 function answered(ctx, value) {
   if (!value) return null;
+  margins();
   if (!may(ctx, "write")) throw new HttpError(403, "Only those who publish here can answer a piece with a commentary.");
   const post = /^[1-9]\d{0,14}$/.test(value) ? posts.byId(Number(value)) : null;
   if (!post || post.status !== "published")
@@ -612,10 +623,11 @@ router.get("/suggest.json", member, (ctx) => {
 
 /* ---------------------------------------------------------------- members */
 
-const membersView = (ctx, extra = {}) =>
-  membersPage({ session: ctx.session, members: users.all(), ...extra });
-
-/* the members' list is for the admins, and for the sub-admins given the members to manage */
+/*
+ * The members are listed on the page they are invited from, Invitations (src/routes-numbers.mjs).
+ * What is done to one of them is done here. It is for the admins, and for the sub-admins given
+ * the members to manage.
+ */
 const keeper = allowed("members");
 
 /**
@@ -632,12 +644,59 @@ function otherMember(ctx) {
   return target;
 }
 
-router.get("/members", keeper, (ctx) => {
-  // said once, on coming back from choosing what someone may do
-  const changed = isAdmin(ctx) && /^[1-9]\d{0,14}$/.test(ctx.url.searchParams.get("changed") || "")
-    ? users.byId(Number(ctx.url.searchParams.get("changed")))
-    : null;
-  send(ctx.res, 200, membersView(ctx, { changed: changed && changed.role !== "admin" ? changed : null }));
+/** where the members were listed before they were moved to Invitations: an old address still leads to them */
+router.get("/members", keeper, (ctx) => redirect(ctx.res, "/invitations"));
+
+/** the role a member has, chosen from the list as a piece's status is, or typed to make a new one */
+router.post("/members/:id/role", admin, form, (ctx) => {
+  const target = users.byId(numericId(ctx.params.id));
+  if (!target) throw new HttpError(404, "No such member.");
+  const { title, error } = readRole((name) => ctx.form.get(name));
+  if (error) throw new HttpError(422, error);
+  if (title !== (target.title || "")) {
+    users.setTitle(target.id, title);
+    adminLog.record({ by: ctx.session.user.id, action: "role", member: target.id, detail: title || "none" });
+  }
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { ok: true });
+  redirect(ctx.res, "/invitations");
+});
+
+/**
+ * A member whose name and screen name the admin asking may change: any but
+ * the main admin, whose own they are; and themselves.
+ */
+function renamable(ctx) {
+  const target = users.byId(numericId(ctx.params.id));
+  if (!target) throw new HttpError(404, "No such member.");
+  if (target.id !== ctx.session.user.id && users.main()?.id === target.id)
+    throw new HttpError(403, "The main admin’s name is theirs to change.");
+  return target;
+}
+
+/** what is the matter with a screen name someone is to have, if anything; `user` is whose it is to be */
+const screenNameProblem = (username, user) =>
+  !SCREEN_NAME.test(username)
+    ? SCREEN_NAME_SAYS
+    : (users.byUsername(username)?.id ?? user.id) !== user.id
+      ? "That screen name is taken. Choose another."
+      : null;
+
+router.get("/members/:id/edit", admin, (ctx) => send(ctx.res, 200, memberEditPage({ session: ctx.session, member: renamable(ctx) })));
+
+router.post("/members/:id/edit", admin, form, (ctx) => {
+  const target = renamable(ctx);
+  const values = { name: field(ctx, "name").replace(/\s+/g, " "), username: field(ctx, "username") };
+  const error = !values.name || values.name.length > 80 ? "Give their name, up to 80 characters." : screenNameProblem(values.username, target);
+  if (error) return send(ctx.res, 422, memberEditPage({ session: ctx.session, member: target, error, values }));
+  if (values.name !== target.name) {
+    users.setName(target.id, values.name);
+    adminLog.record({ by: ctx.session.user.id, action: "renamed", member: target.id, detail: target.name });
+  }
+  if (values.username !== target.username) {
+    users.setUsername(target.id, values.username);
+    adminLog.record({ by: ctx.session.user.id, action: "screen-name", member: target.id, detail: target.username });
+  }
+  redirect(ctx.res, "/invitations?done=saved");
 });
 
 /** the main admin hands that place on to another admin; nobody else can */
@@ -648,7 +707,7 @@ router.post("/members/:id/main", admin, form, (ctx) => {
   if (target.role !== "admin" || !target.active) throw new HttpError(400, "Only an admin can be made the main admin.");
   users.setMain(target.id);
   adminLog.record({ by: ctx.session.user.id, action: "main", member: target.id });
-  redirect(ctx.res, "/members");
+  redirect(ctx.res, "/invitations");
 });
 
 /**
@@ -674,7 +733,7 @@ router.post("/members/:id/permissions", admin, form, (ctx) => {
   const keys = permissionKeys(ctx.form.getAll("can"));
   users.setPermissions(target.id, keys);
   adminLog.record({ by: ctx.session.user.id, action: "permissions", member: target.id, detail: keys.join(" ") });
-  redirect(ctx.res, `/members?changed=${target.id}`);
+  redirect(ctx.res, `/invitations?changed=${target.id}`);
 });
 
 router.post("/members/:id/password", keeper, form, async (ctx) => {
@@ -686,7 +745,7 @@ router.post("/members/:id/password", keeper, form, async (ctx) => {
   users.setPassword(target.id, await hashPassword(password));
   destroySessionsFor(target.id);
   adminLog.record({ by: ctx.session.user.id, action: "password", member: target.id });
-  send(ctx.res, 200, membersView(ctx, { issued: { name: target.name, username: target.username, password } }));
+  send(ctx.res, 200, invitationsView(ctx, { password: { name: target.name, username: target.username, password } }));
 });
 
 router.post("/members/:id/remove", keeper, form, (ctx) => {
@@ -697,19 +756,19 @@ router.post("/members/:id/remove", keeper, form, (ctx) => {
   users.setPermissions(target.id, []);
   destroySessionsFor(target.id);
   adminLog.record({ by: ctx.session.user.id, action: "removed", member: target.id });
-  redirect(ctx.res, "/members");
+  redirect(ctx.res, "/invitations");
 });
 
 router.post("/members/:id/restore", keeper, form, (ctx) => {
   const target = otherMember(ctx);
   users.setActive(target.id, true);
   adminLog.record({ by: ctx.session.user.id, action: "restored", member: target.id });
-  redirect(ctx.res, "/members");
+  redirect(ctx.res, "/invitations");
 });
 
 /* ---------------------------------------------------------------- account */
 
-/* a member's preferences: the lighting of the pages, and their password */
+/* a member's preferences: the lighting of the pages, their screen name and password, and what they are told of */
 
 const THEMES = ["night", "paper"];
 
@@ -723,11 +782,26 @@ router.get("/account", member, (ctx) =>
       said:
         {
           password: "Your password has been changed, and you have been signed out everywhere else.",
+          name: "Your screen name has been changed. Sign in with it from now on.",
           texts: "Saved.",
         }[ctx.url.searchParams.get("done")] ?? null,
     })
   )
 );
+
+/** a member's screen name is theirs to set: what they sign in with from then on, and are tagged by */
+router.post("/account/name", member, form, (ctx) => {
+  const user = users.byId(ctx.session.user.id);
+  const username = field(ctx, "username");
+  const error = screenNameProblem(username, user);
+  if (error)
+    return send(ctx.res, 422, accountPage({ session: ctx.session, nameError: error, username, texts: textsOf(user) }));
+  if (username !== user.username) {
+    users.setUsername(user.id, username);
+    adminLog.record({ by: user.id, action: "screen-name", member: user.id, detail: user.username });
+  }
+  redirect(ctx.res, "/account?done=name");
+});
 
 router.post("/account/password", member, form, async (ctx) => {
   const current = ctx.form.get("current") || "";
@@ -869,7 +943,7 @@ server.listen(config.port, config.host, () => {
     );
   if (users.count() === 0)
     console.log(
-      'No members yet. Make the first admin with:\n  npm run add-user -- --admin <sign-in name> "<Full Name>"'
+      'No members yet. Make the first admin with:\n  npm run add-user -- --admin <screen name> "<Full Name>"'
     );
 });
 

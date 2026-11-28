@@ -1,7 +1,7 @@
 /*
- * How far along a piece is. Until it is published it is at one of four
- * stages, which its keeper says; published, it is there for every member to
- * read. Only those who keep the corpus see what is not published, so the
+ * How far along a piece is. Until it is published it is at one of two
+ * stages, not started or in progress, which its keeper says; published, it
+ * is there for every member to read. Only those who keep the corpus see what is not published, so the
  * stages are theirs alone to see and to say.
  *
  * The stage is kept in posts.stage, and whether the piece is published in
@@ -13,8 +13,6 @@
 export const STAGES = [
   { key: "not-started", name: "Not Started" },
   { key: "in-progress", name: "In Progress" },
-  { key: "drafted", name: "Drafted" },
-  { key: "finished", name: "Finished" },
 ];
 
 /* everything a piece's status can be: the stages, and then published */

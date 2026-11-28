@@ -2,8 +2,9 @@
  * Works: the books, films and whatever else was made elsewhere that the
  * writing here descends from, the antecedents. A work is a post like any
  * other (see the posts table); this is what is said of one besides. Its
- * title is the work's, and its text is its annotations: what the corpus
- * says of it, which opens under its title there.
+ * title is the work's, and its text is its annotation: what the corpus
+ * says of it, which opens under its title there. When a work was made is
+ * not said, here or of anything else on the site.
  */
 
 /* what type of thing a work can be said to be */
@@ -12,18 +13,20 @@ export const MEDIA = ["Book (whole)", "Book (part)", "Essay", "Paper", "Passage"
 /* what one could be said to be before those were chosen: a work that was called one of these keeps the word until it is given another */
 const OLDER = ["Poem", "Play", "Music", "Talk", "Game", "Other"];
 
-const MOST = { title: 200, creator: 160, year: 24, link: 600, body: 20_000 };
+const MOST = { title: 200, creator: 160, link: 600, body: 20_000 };
 
 /* the most that can be said of a piece written here where it opens on the corpus, and the most letters set after a title */
 export const MOST_ANNOTATION = 3000;
 const MOST_HAND = 2;
 
-/* how a piece written here can be coloured on the corpus: the green they all are, a lighter one, or brown into green */
-export const TONES = [
-  { key: "", name: "Dark green" },
-  { key: "light", name: "Lighter green" },
-  { key: "graft", name: "Brown into green" },
-];
+/**
+ * How a piece written here is coloured on the corpus: "light", the lighter green, for one that
+ * shows and tells; "graft", brown into green, for one that was once said to be so; and otherwise
+ * nothing, which is the green they all are. It is not chosen: marking a piece as showing and
+ * telling is what lightens it. A work made elsewhere keeps its bark whatever is said of it.
+ */
+export const toneOf = (post) =>
+  post.kind === "work" ? "" : post.show_tell ? "light" : post.tone === "graft" ? "graft" : "";
 
 const oneLine = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
@@ -46,7 +49,6 @@ export function readWork(get) {
     title: oneLine(get("title")),
     creator: oneLine(get("creator")),
     medium: [...MEDIA, ...OLDER].includes(get("medium")) ? get("medium") : "",
-    year: oneLine(get("year")),
     link: oneLine(get("link")),
     body: String(get("body") ?? "").replace(/\r\n?/g, "\n").trim(),
   };
@@ -54,7 +56,7 @@ export function readWork(get) {
   const error = !values.title
     ? "A work needs its title."
     : long
-      ? `Keep ${{ body: "the annotations", year: "the date", creator: "the author" }[long] ?? `the ${long}`} under ${MOST[long]} characters.`
+      ? `Keep ${{ body: "the annotation", creator: "the author" }[long] ?? `the ${long}`} under ${MOST[long]} characters.`
       : values.link && !outwardLink(values.link)
         ? "The link should be a web address, beginning with https://"
         : null;
@@ -64,15 +66,14 @@ export function readWork(get) {
 
 /**
  * What a form says of a piece that is for those who keep the corpus to say, set straight:
- * { values, error }. `work` says the piece is one made elsewhere, whose annotations are its text
- * and are read with it; one written here has its own, and alone has a colour and a letter after its title.
+ * { values, error }. `work` says the piece is one made elsewhere, whose annotation is its text
+ * and is read with it; one written here has its own, and alone has a letter after its title.
  */
 export function readCuration(get, { work }) {
   const values = {
     annotation: work ? "" : String(get("annotation") ?? "").replace(/\r\n?/g, "\n").trim(),
     showTell: get("show_tell") === "1",
     missionaria: get("missionaria") === "1",
-    tone: !work && TONES.some((tone) => tone.key === get("tone")) ? get("tone") : "",
     hand: work ? "" : oneLine(get("hand")),
   };
   const error =

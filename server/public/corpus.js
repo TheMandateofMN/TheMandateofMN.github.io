@@ -1,11 +1,14 @@
 /*
- * The corpus. Without this it is a drawing in which every title is a link.
- * With it, the drawing can be zoomed and moved about, and selecting a title
- * says what it is: its name, who made it and what kind of thing it is, and
- * what is said of it on the corpus (a work's annotation, the claims of the
- * essay at the centre), with the way to open it and, for those who may, to
- * change it. Where the drawing has lines, pointing at a title picks out what
- * it touches.
+ * The corpus. Without this it is a drawing in which every title is a link,
+ * under the page's title and over the few things that are done to it. With
+ * it, the drawing is given the whole of the page, so that the essay at its
+ * centre stands at the centre of the page, with the title lying over its
+ * top and the rest over its bottom corner; it can be zoomed and moved
+ * about; and selecting a title says what it is: its name, who made it and
+ * what kind of thing it is, and folded under that what is said of it on the
+ * corpus (a work's annotation, the claims of the essay at the centre), with
+ * the way to open it and, for those who may, to change it. Where the
+ * drawing has lines, pointing at a title picks out what it touches.
  *
  * Those who keep the corpus can also arrange it: the page then comes marked
  * data-arrange, every title can be dragged to where it belongs (or moved with
@@ -19,8 +22,10 @@
   if (!graph) return;
   const sheet = graph.querySelector("svg");
   const frame = graph.parentElement;
+  const page = graph.closest("[data-corpus]");
   const tools = frame.querySelector("[data-graph-tools]");
   const card = frame.querySelector("[data-graph-card]");
+  const footer = document.querySelector(".footer");
 
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   // the corpus is being arranged: its titles are there to be moved, not chosen
@@ -70,12 +75,16 @@
   let view = null;
 
   graph.classList.add("is-live");
+  page?.classList.add("is-live");
   tools.hidden = false;
+
+  /* how much of the frame, top and bottom, what lies over the drawing takes: the whole of it is fitted between */
+  const OVERLAID = 58;
 
   /** the window that shows the whole drawing, centred, in the frame's own proportions */
   function whole() {
     const { width, height } = sheet.getBoundingClientRect();
-    const units = Math.max(fullWidth / width, fullHeight / height);
+    const units = Math.max(fullWidth / width, fullHeight / Math.max(height - 2 * OVERLAID, height / 2));
     const w = width * units;
     const h = height * units;
     return { x: (fullWidth - w) / 2, y: (fullHeight - h) / 2, w, h };
@@ -134,7 +143,10 @@
     const width = graph.clientWidth;
     // nothing can be worked out for a frame with no width; it is settled when it is given one
     if (!width) return;
-    const height = clamp((width * fullHeight) / fullWidth, 320, Math.max(320, window.innerHeight * 0.78));
+    // the drawing takes what is left of the window under the menu and over the foot of the page,
+    // so that its middle is the middle of the page
+    const top = frame.getBoundingClientRect().top + window.scrollY;
+    const height = Math.max(380, window.innerHeight - top - (footer?.offsetHeight ?? 0) - 6);
     sheet.style.height = `${Math.round(height)}px`;
     const all = whole();
     if (before) {
@@ -155,11 +167,18 @@
 
   settle();
   let width = graph.clientWidth;
+  let tall = window.innerHeight;
   new ResizeObserver(() => {
     if (graph.clientWidth === width) return;
     width = graph.clientWidth;
     settle();
   }).observe(graph);
+  // a window made taller or shorter gives the drawing more of the page, or less
+  window.addEventListener("resize", () => {
+    if (window.innerHeight === tall) return;
+    tall = window.innerHeight;
+    settle();
+  });
 
   for (const button of tools.querySelectorAll("[data-zoom]")) {
     button.addEventListener("click", () => {
@@ -272,7 +291,7 @@
    * size of the sheet comes to be.
    */
   const [originX, originY] = (graph.dataset.origin || "0 0").split(" ").map(Number);
-  const arrangeForm = frame.parentElement.querySelector("form[data-arrange-form]");
+  const arrangeForm = frame.querySelector("form[data-arrange-form]");
   let moved = false;
   let carried = null;
 
@@ -397,7 +416,7 @@
     const more = work ? node.dataset.by : (said.startsWith(name) ? said.slice(name.length) : said).replace(/^ [—·] /, "");
     if (more) card.append(element("p", "graph__card-more", more));
 
-    // what is said of it on the corpus, which the page keeps folded away until its title is chosen
+    // what is said of it on the corpus, which the page keeps until its title is chosen, and which opens from under its name
     const kept = [...frame.querySelectorAll("template[data-graph-note]")].find((each) => each.dataset.graphNote === id);
     if (kept) {
       const note = element("div", "graph__card-note");

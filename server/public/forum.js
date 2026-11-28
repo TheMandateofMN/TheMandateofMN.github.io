@@ -68,6 +68,75 @@
     });
   }
 
+  /* -------------------------------------------------------------- roles */
+
+  /*
+   * A role is chosen from a list, as a piece's status is. Without this there is a box beside
+   * the list to type a new one in, and a button; with it the role is saved as it is chosen,
+   * and the box is there only when a new role is asked for, which is saved when it is typed.
+   * A role typed anew comes back with the page, so that every list has it.
+   */
+  for (const select of document.querySelectorAll("select[data-role]")) {
+    const form = select.closest("form");
+    const typed = select.parentElement.querySelector("[data-role-new]");
+    if (!typed) continue;
+    const NEW = "+";
+    const saves = form?.hasAttribute("data-autosave");
+    const button = saves && form.querySelector('button[type="submit"]');
+    if (button) button.hidden = true;
+    let was = select.value;
+    typed.hidden = true;
+
+    select.addEventListener("change", async () => {
+      typed.hidden = select.value !== NEW;
+      if (!typed.hidden) return typed.focus();
+      typed.value = "";
+      if (!saves) return;
+      form.classList.add("is-saving");
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: new URLSearchParams(new FormData(form)),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        was = select.value;
+      } catch {
+        select.value = was;
+        window.alert("That role could not be saved. Try again.");
+      } finally {
+        form.classList.remove("is-saving");
+      }
+    });
+
+    // a new role is given up by leaving its box empty, or with Escape
+    const giveUp = () => {
+      typed.value = "";
+      typed.hidden = true;
+      select.value = was;
+    };
+    typed.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        giveUp();
+        select.focus();
+      } else if (event.key === "Enter" && saves && typed.value.trim()) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    if (saves) {
+      // typed and left, or typed and Enter pressed, it is the role: the page comes back with it in every list
+      let sent = false;
+      form.addEventListener("submit", () => (sent = true));
+      typed.addEventListener("blur", () => {
+        if (typed.hidden || sent) return;
+        if (typed.value.trim()) form.requestSubmit();
+        else giveUp();
+      });
+    }
+  }
+
   /* ----------------------------------------------------------- replies */
 
   // a box for a reply, or for rewording a note, opens ready to be typed in

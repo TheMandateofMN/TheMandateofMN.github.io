@@ -13,7 +13,9 @@
  * A piece of writing or a work is drawn as its title, on as many lines as it
  * needs. About a title there may be more, which is measured with it: the
  * letter that says whose a piece is, the type of thing a work is, the mark
- * of one that shows and tells, and the sign that something opens under it.
+ * of one that shows and tells, the sign that something opens under it, and
+ * over the piece everything set out from, a compass rose. A book's title is
+ * set in spaced capitals, which take more room than the letters they are.
  * Nothing here is random, so the same corpus is always drawn the same way,
  * and the result is plain coordinates: the page is an SVG that needs no
  * script to be read.
@@ -49,6 +51,15 @@ const MAIN_SIZE = 23;
 const LINE = 18;
 const MAIN_LINE = 24;
 const MOST_LINES = 3;
+/* a book's title is set in capitals a little smaller than other titles and spaced apart: its lines are shorter, and each letter wider */
+const CAPS_LINE = 15;
+export const CAPS_SIZE = 0.8;
+const CAPS_WIDE = 1.42;
+/* the room over a title for the compass rose that marks where everything set out from, and how far its points reach */
+export const ROSE = 13;
+const ROSE_ROOM = 2 * ROSE + 5;
+/* how far a line between two titles bows out from straight, as a part of its length */
+const BOW = 0.09;
 
 /*
  * Where the whole corpus finds a place for a title that has not been given one: on arcs about the
@@ -106,8 +117,10 @@ function measured(node) {
   }
   const r = clamp(6 + 2.3 * Math.sqrt(node.weight || 0), 6, 20);
   const size = node.main ? MAIN_SIZE : round1(14.5 + (r - 6) * 0.4);
-  const lines = broken(node.label, node.main ? MAIN_LINE : LINE);
+  const lines = broken(node.label, node.main ? MAIN_LINE : node.caps ? CAPS_LINE : LINE);
   const lead = round1(size * 1.14);
+  // spaced capitals, set smaller, still come out wider than the letters they are
+  const wide = node.caps ? CAPS_SIZE * CAPS_WIDE : 1;
   // what is set about the title, in letters of the title's own size: the mark before its first line and the
   // letter after its last, and under that the type of a work, which is a line of its own. The sign that
   // something opens comes last, on whichever line that is.
@@ -115,7 +128,7 @@ function measured(node) {
   const last = lines.length - 1;
   const widths = lines.map(
     (line, i) =>
-      line.length +
+      line.length * wide +
       (i === 0 && node.showTell ? STAR : 0) +
       (i === last && node.hand ? 0.3 + 0.62 * node.hand.length : 0) +
       (i === last && !node.extent ? fold : 0)
@@ -131,7 +144,8 @@ function measured(node) {
     lead,
     first: round1((-(rows - 1) * lead) / 2),
     hw: (Math.max(...widths) * CHARACTER * size) / LABEL_SIZE / 2 + 9,
-    up: high,
+    // the rose stands over the title, and is part of what the piece takes up
+    up: high + (node.origin ? ROSE_ROOM : 0),
     down: high,
   };
 }
@@ -255,7 +269,11 @@ function part(set, keepIn, held = () => false) {
   }
 }
 
-/** the lines between nodes that have been given places, each running from rim to rim */
+/**
+ * The lines between nodes that have been given places, each running from rim
+ * to rim, and not quite straight: (cx, cy) is the point it bows toward, to
+ * one side of its middle, the same side for the same pair of ends.
+ */
 function lines(edges, set) {
   const at = new Map(set.map((node) => [node.id, node]));
   const drawn = [];
@@ -270,12 +288,17 @@ function lines(edges, set) {
     const uy = dy / distance;
     const start = Math.min(rim(a, ux, uy), distance / 2);
     const end = Math.min(rim(b, -ux, -uy), distance / 2);
+    const [x1, y1, x2, y2] = [a.x + ux * start, a.y + uy * start, b.x - ux * end, b.y - uy * end];
+    // bowed to the left of the way it runs or to the right, by turns down the list
+    const bow = BOW * Math.hypot(x2 - x1, y2 - y1) * (drawn.length % 2 === 0 ? 1 : -1);
     drawn.push({
       ...edge,
-      x1: round1(a.x + ux * start),
-      y1: round1(a.y + uy * start),
-      x2: round1(b.x - ux * end),
-      y2: round1(b.y - uy * end),
+      x1: round1(x1),
+      y1: round1(y1),
+      x2: round1(x2),
+      y2: round1(y2),
+      cx: round1((x1 + x2) / 2 - uy * bow),
+      cy: round1((y1 + y2) / 2 + ux * bow),
     });
   }
   return drawn;
@@ -296,7 +319,8 @@ const finished = (set) =>
  * Gives every node a place, freely. Takes `nodes` ({ id, kind, label, weight,
  * ... }) and `edges` ({ from, to, kind, ... }) and returns them with
  * coordinates: nodes gain x, y, r, text and the box they are drawn in; edges
- * gain x1, y1, x2, y2; and the whole fits in `width` by `height`.
+ * gain x1, y1, x2, y2 and the point they bow toward, cx, cy; and the whole
+ * fits in `width` by `height`.
  */
 export function layout(nodes, edges) {
   const count = nodes.length;
@@ -347,12 +371,14 @@ export function layout(nodes, edges) {
  * kind "work" are found places to the left of the middle and whatever else
  * was written to the right, in the order of their `order`, on arcs about the
  * middle, and eased clear of each other and of what has been placed.
- * Members are not drawn in the whole corpus, and neither are the edges.
+ * Members are not drawn in the whole corpus. Of the edges, those that run
+ * from one piece to another it links to or answers are drawn; the line from
+ * every work in to the centre is not, since where a work stands says it.
  *
- * Returns what layout() does, with no edges, and `origin`: where on the
- * sheet the middle is, which is what a place is measured from.
+ * Returns what layout() does, and `origin`: where on the sheet the middle
+ * is, which is what a place is measured from.
  */
-export function scatter(nodes) {
+export function scatter(nodes, edges = []) {
   const all = nodes.filter((node) => node.kind !== "person").map(measured);
   const main = all.find((node) => node.main) ?? null;
   const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
@@ -415,7 +441,10 @@ export function scatter(nodes) {
     width: Math.round(2 * halfWidth),
     height: Math.round(2 * halfHeight),
     nodes: finished(set),
-    edges: [],
+    edges: lines(
+      edges.filter((edge) => edge.kind === "link" || edge.kind === "commentary"),
+      set
+    ),
     origin: { x: round1(halfWidth), y: round1(halfHeight) },
   };
 }

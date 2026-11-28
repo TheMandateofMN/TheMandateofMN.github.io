@@ -46,6 +46,8 @@ export function member(ctx) {
     ctx.session.unread = config.messages ? rooms.unread(ctx.session.user.id) : 0;
     // and whether this sign-in has notifications turned on, which the script that asks for them goes by
     ctx.session.pushed = config.notifications && subscriptions.on(ctx.session.tokenHash);
+    // the main admin has a place in the menu that nobody else has
+    ctx.session.main = users.main()?.id === ctx.session.user.id;
     return;
   }
   // the page's own script is told plainly, so it can say so and keep what was being written
@@ -66,8 +68,8 @@ export const isMainAdmin = (ctx) => users.main()?.id === ctx.session.user.id;
 
 /**
  * A gate: the main admin, and nobody else. What stands behind it is the main
- * admin's own (the chats sent to from here, the texts about what is
- * published), and to anyone else, an admin included, it is not there.
+ * admin's own (Stream, from which the chats are sent to, and the texts about
+ * what is published), and to anyone else, an admin included, it is not there.
  */
 export function mainAdmin(ctx) {
   if (member(ctx)) return true;

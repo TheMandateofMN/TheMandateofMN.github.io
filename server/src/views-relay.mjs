@@ -35,14 +35,14 @@ function sentOne(session, sent) {
             <span class="sent__on">${nameOf(each.platform)}</span>
             <span class="sent__state" data-says>${STATES[each.state]}</span>
             <span class="sent__why" data-why>${each.state === "failed" && each.detail}</span>
-            <form method="post" action="/send/deliveries/${each.id}/again" data-again ${each.state !== "failed" && raw("hidden")}>
+            <form method="post" action="/stream/deliveries/${each.id}/again" data-again ${each.state !== "failed" && raw("hidden")}>
               ${csrfField(session)}
               <button class="link" type="submit">Send it again</button>
             </form>
           </li>`
       )}
     </ul>
-    <form class="sent__forget" method="post" action="/send/${sent.id}/forget" data-forget ${!settled && raw("hidden")}>
+    <form class="sent__forget" method="post" action="/stream/${sent.id}/forget" data-forget ${!settled && raw("hidden")}>
       ${csrfField(session)}
       <button
         class="link"
@@ -56,7 +56,7 @@ function sentOne(session, sent) {
 }
 
 /**
- * Where something is written and sent. `chats` are the chats there are,
+ * Stream: where something is written and sent. `chats` are the chats there are,
  * `states` how each service's account stands, `sent` what was lately sent.
  * `values` is what was being sent when something was the matter with it,
  * and `just` what has only now been sent, said again at the top.
@@ -65,13 +65,12 @@ export function sendPage({ session, chats, states, sent, just = null, error, val
   const ready = (chat) => Boolean(states[chat.platform]?.linked);
   const chosen = (chat) => (values ? values.to.includes(chat.id) : true);
   return page({
-    title: "Send",
+    title: "Stream",
     session,
-    current: "members",
+    current: "stream",
     scripts: ["relay"],
     main: html`
-      <p class="rubric"><a href="/">Scribe</a></p>
-      <h1 class="page-title">Send</h1>
+      <h1 class="page-title">Stream</h1>
       ${just &&
       html`<div class="notice notice--ok send__just" role="status">
         <ul class="sent__to">
@@ -87,9 +86,9 @@ export function sendPage({ session, chats, states, sent, just = null, error, val
       </div>`}
       ${chats.length === 0
         ? html`<p class="notice notice--ok" role="status">
-            No chat is set up to send to yet. <a href="/send/chats">Link an account and choose its chats</a>
+            No chat is set up to send to yet. <a href="/stream/chats">Link an account and choose its chats</a>
           </p>`
-        : html`<form class="form send" method="post" action="/send" data-send data-most="${config.maxSendFiles}">
+        : html`<form class="form send" method="post" action="/stream" data-send data-most="${config.maxSendFiles}">
             ${csrfField(session)} ${notice(error)}
             <label class="visually-hidden" for="send-body">What to send</label>
             <textarea
@@ -144,7 +143,7 @@ ${values?.body ?? ""}</textarea
               <span class="send__progress" data-progress role="status"></span>
             </div>
           </form>`}
-      <p class="views send__chats"><a href="/send/chats">The chats and their accounts</a></p>
+      <p class="views send__chats"><a href="/stream/chats">The chats and their accounts</a></p>
 
       <h2 class="section-title" id="sent">Sent</h2>
       ${sent.length > 0
@@ -182,7 +181,7 @@ function account(session, key, state, groups, problem, error) {
           ${problem && notice(problem)}
           ${groups &&
           (groups.length > 0
-            ? html`<form class="form form--inline form--one" method="post" action="/send/chats">
+            ? html`<form class="form form--inline form--one" method="post" action="/stream/chats">
                 ${csrfField(session)}
                 <input type="hidden" name="platform" value="${key}" />
                 <div>
@@ -195,9 +194,9 @@ function account(session, key, state, groups, problem, error) {
               </form>`
             : html`<p class="hint">Every group this account is in is on the list already, or it is in none.</p>`)}
           <p class="account__more">
-            <a class="link" href="/send/chats?look=${key}#${key}">Look for its groups again</a>
+            <a class="link" href="/stream/chats?look=${key}#${key}">Look for its groups again</a>
           </p>
-          <form class="account__unlink" method="post" action="/send/accounts/${key}/unlink">
+          <form class="account__unlink" method="post" action="/stream/accounts/${key}/unlink">
             ${csrfField(session)}
             <button
               class="link link--danger"
@@ -220,7 +219,7 @@ function account(session, key, state, groups, problem, error) {
                     <div class="account__qr">${raw(qrSvg(linking.qr, `The code that links ${name}`))}</div>`
                 : html`<p class="hint">Asking ${name} for a code…</p>`}
             <p class="hint">This page looks again by itself, and says when it is linked. The code is good for a few minutes.</p>
-            <form class="account__unlink" method="post" action="/send/accounts/${key}/unlink">
+            <form class="account__unlink" method="post" action="/stream/accounts/${key}/unlink">
               ${csrfField(session)}
               <button class="link" type="submit">Stop</button>
             </form>
@@ -228,12 +227,12 @@ function account(session, key, state, groups, problem, error) {
         : !state.problem || !/not installed/.test(state.problem)
           ? html`<p class="account__stands"><span class="tag tag--quiet">Not linked</span></p>
               <div class="account__ways">
-                <form method="post" action="/send/accounts/${key}/link">
+                <form method="post" action="/stream/accounts/${key}/link">
                   ${csrfField(session)}
                   <button class="button" type="submit">Link by scanning a code</button>
                 </form>
                 ${key === "whatsapp" &&
-                html`<form class="form form--inline form--one" method="post" action="/send/accounts/${key}/link">
+                html`<form class="form form--inline form--one" method="post" action="/stream/accounts/${key}/link">
                   ${csrfField(session)}
                   <div>
                     <label for="phone-${key}">Or by a code to type: the account’s number</label>
@@ -257,10 +256,10 @@ export function chatsPage({ session, chats, states, groups, problems, stamp, sai
   return page({
     title: "The chats",
     session,
-    current: "members",
+    current: "chats",
     scripts: ["relay"],
     main: html`
-      <p class="rubric"><a href="/send">Send</a></p>
+      <p class="rubric"><a href="/stream">Stream</a></p>
       <h1 class="page-title">The chats</h1>
       ${said && notice(said, "ok")}
       <div data-accounts="${stamp}" ${busy && raw("data-watch")}>
@@ -280,7 +279,7 @@ export function chatsPage({ session, chats, states, groups, problems, stamp, sai
                       <td><strong>${chat.name}</strong></td>
                       <td>${nameOf(chat.platform)}${!states[chat.platform]?.linked && html` <span class="tag tag--quiet">Not linked</span>`}</td>
                       <td class="members__actions">
-                        <form method="post" action="/send/chats/${chat.id}/remove">
+                        <form method="post" action="/stream/chats/${chat.id}/remove">
                           ${csrfField(session)}
                           <button
                             class="link link--danger"
