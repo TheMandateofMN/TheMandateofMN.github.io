@@ -25,8 +25,8 @@
   // set at once, before the page is drawn, so that the plain layout is never seen first
   root.classList.add("js");
 
-  /* What a letter is while it is neither there nor gone: Greek and figures, which the page's own typeface has. */
-  const CIPHER = "αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩ0123456789";
+  /* What a letter is while it is neither there nor gone: Cyrillic and figures, which the page's own typeface has. */
+  const CIPHER = "БГДЖЗИЛПФЦЧШЩЭЮЯбгджзилпфцчшщэюя0123456789";
   /* the colour a phone's browser draws itself in, by day and by night: --paper and --night in styles.css */
   const PAPER = "#f3ecdc";
   const NIGHT = "#0b0a08";
@@ -48,6 +48,9 @@
   const FADE = 360;
   /* how far a layer is carried by the scrolling, as a part of the window's height */
   const PULL = 0.06;
+  /* how many letters long a passage may be and still be set as a line in the middle of the page, and as a larger one still */
+  const BRIEF = 170;
+  const LINE = 70;
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const make = (tag, name) => {
@@ -164,6 +167,10 @@
       const from = stops[i].el;
       const kind = from.classList.contains("step--tenet") ? "tenet" : from.classList.contains("step--quote") ? "quote" : "text";
       const el = make("div", `layer peel layer--${kind}`);
+      // a short passage is not set as a paragraph under the heading but as a line in the middle of the page, larger the shorter it is
+      const length = from.textContent.trim().replace(/\s+/g, " ").length;
+      if (kind === "text" && length <= BRIEF) el.classList.add("layer--brief");
+      if (kind === "text" && length <= LINE) el.classList.add("layer--line");
       if (from.matches("p")) {
         const copy = from.cloneNode(true);
         copy.removeAttribute("class");
@@ -677,8 +684,11 @@
 
     /* ---- setting out ---- */
 
-    // the ciphers are Greek, which the page has not needed until now: fetched before the first turn wants them
-    if (document.fonts && document.fonts.load) document.fonts.load('1em "EB Garamond"', "αΩ").catch(() => {});
+    // the ciphers are Cyrillic, which the page has not needed until now: fetched before the first turn wants them
+    if (document.fonts && document.fonts.load) {
+      document.fonts.load('500 1em "Cormorant Garamond"', "Жя").catch(() => {});
+      document.fonts.load('italic 500 1em "Cormorant Garamond"', "a").catch(() => {});
+    }
 
     // The browser may yet move the page: to where it was before a reload, or to the section the address
     // names. Until it has, the step is simply placed, in its colours, with nothing seen to change.

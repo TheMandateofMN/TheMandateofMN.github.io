@@ -7,7 +7,7 @@ Two things live in this repository and are published from it:
 | **Landing page** | `index.html`, `styles.css`, `assets/` | GitHub Pages, at [www.gesserit.org](https://www.gesserit.org). Published by `git push`. |
 | **Members' forum** | `server/` | A Node server at `forum.gesserit.org`: on [Fly.io](https://fly.io), published by `fly deploy`, or on a machine of your own. |
 
-They share `assets/`: the typeface and the colour palette. The forum serves those files straight out of that folder, so **the forum needs the whole repository beside it, not only `server/`**.
+They share `assets/`: the typefaces (Cormorant Garamond for the landing page, EB Garamond for the forum) and the colour palette. The forum serves those files straight out of that folder, so **the forum needs the whole repository beside it, not only `server/`**.
 
 ## Run it on your own machine
 
@@ -369,5 +369,5 @@ sudo systemctl start gesserit-forum
 
 - **Colours.** `assets/palette.css` is the one place they are named; `styles.css` and `server/public/forum.css` say what each is used for. The vines in the margins are SVGs and cannot read it, so after changing a colour copy it into the list at the head of `tools/build-ornament.mjs` and run `node tools/build-ornament.mjs`.
 - **Links.** The landing page's "Sign in" goes to the forum's address on Fly.io, `https://gesserit-forum.fly.dev/` (in `index.html`), which is where the forum answers now; the forum leads back through `LANDING_URL`. Once `forum.gesserit.org` points at the forum, change the link to that. Have the forum answering before you push a landing page that points at it.
-- **Fresh files.** `index.html` and `styles.css` load their files with a stamp, like `styles.css?v=31` or `assets/manifesto.js?v=1`. Raise the number when you change the file, so browsers fetch it again. The forum stamps its own.
+- **Fresh files.** `index.html` and `styles.css` load their files with a stamp, like `styles.css?v=32` or `assets/manifesto.js?v=1`. Raise the number when you change the file, so browsers fetch it again. The forum stamps its own.
 - **Checked for you.** `npm test` includes `server/test/site.test.mjs`, which fails if either page reads a colour the palette lacks, if the vines are out of date, if a shared file has gone missing, if the database is no longer kept out of git and out of the image sent to Fly.io, or if `fly.toml` and the `Dockerfile` stop agreeing about the port and where the data is.
