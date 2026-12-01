@@ -12,17 +12,17 @@
       content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="same-origin" />
-    <link rel="preload" href="assets/fonts/EBGaramond-Roman-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="assets/fonts/eb-garamond.css?v=1" />
+    <link rel="preload" href="assets/fonts/CormorantGaramond-Roman-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=31" />
+    <link rel="stylesheet" href="styles.css?v=32" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       paragraph at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=1"></script>
+    <script src="assets/manifesto.js?v=2"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -50,8 +50,9 @@
       </header>
     </div>
 
-    <!-- a bare arrow at the foot of the page: it leads down into the manifesto, a step at a time -->
-    <a class="descend" href="#manifesto" aria-label="Read on">
+    <!-- at the foot of the page, the name of what is below and a bare arrow beside it: it leads down into the manifesto, a step at a time -->
+    <a class="descend" href="#manifesto" aria-label="Manifesto: read on">
+      <span class="descend__label">Manifesto</span>
       <svg viewBox="0 0 24 12" width="24" height="12" aria-hidden="true" focusable="false">
         <path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
