@@ -11,7 +11,8 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const auth = await import("../src/auth.mjs");
 const { users } = await import("../src/db.mjs");
-const { localPath, Router } = await import("../src/http.mjs");
+const { clientAddress, localPath, Router, sameOrigin } = await import("../src/http.mjs");
+const { hostsOf, proxyHeader } = await import("../src/config.mjs");
 
 test("a password verifies against its own hash and no other", async () => {
   const hash = await auth.hashPassword("correct horse");
@@ -28,7 +29,7 @@ test("generated passwords are three groups of four", () => {
 
 test("a session lasts until it is destroyed or its member is removed", async () => {
   const id = users.create({ username: "Mira", name: "Mira", passwordHash: await auth.hashPassword("x") });
-  assert.equal(users.byUsername("mira").id, id, "sign-in names ignore case");
+  assert.equal(users.byUsername("mira").id, id, "screen names ignore case");
 
   const token = auth.createSession(id);
   const session = auth.findSession(token);
@@ -133,6 +134,60 @@ test("failed sign-ins are counted against the pair, the address and the name", (
   assert.equal(auth.signInCounts("192.0.2.1", "zan").some(([key, most]) => auth.signInBlocked(key, most)), true);
 });
 
+test("behind a proxy the visitor's address is the one the proxy gives, and never one the visitor made up", () => {
+  const from = (headers, header) => clientAddress({ headers, socket: { remoteAddress: "10.0.0.7" } }, header);
+
+  // no proxy: whatever a visitor claims in a header, they are who the connection says
+  assert.equal(proxyHeader(undefined), "");
+  assert.equal(proxyHeader("0"), "");
+  assert.equal(from({ "x-forwarded-for": "203.0.113.9", "fly-client-ip": "203.0.113.9" }, ""), "10.0.0.7");
+
+  // Caddy and nginx add the address they saw to the end of X-Forwarded-For
+  assert.equal(proxyHeader("1"), "x-forwarded-for");
+  assert.equal(from({ "x-forwarded-for": "198.51.100.1, 203.0.113.9" }, "x-forwarded-for"), "203.0.113.9");
+
+  // Fly.io ends that list with its own address, the same for everyone, and gives the visitor's in a header of its own
+  assert.equal(proxyHeader("Fly-Client-IP"), "fly-client-ip");
+  assert.equal(
+    from({ "x-forwarded-for": "203.0.113.9, 66.241.124.5", "fly-client-ip": "203.0.113.9" }, "fly-client-ip"),
+    "203.0.113.9"
+  );
+  assert.equal(from({ "fly-client-ip": "2001:db8::1" }, "fly-client-ip"), "2001:db8::1");
+  assert.equal(from({}, "fly-client-ip"), "10.0.0.7", "without the header, the connection's own");
+
+  // a setting that is neither is a mistake worth stopping for
+  assert.throws(() => proxyHeader("fly client ip"), /TRUST_PROXY/);
+  assert.throws(() => proxyHeader("203.0.113.9"), /TRUST_PROXY/);
+});
+
+test("forms are taken only from the forum's own address, or addresses where it has more than one", () => {
+  const post = (origin, hosts, host = "10.0.0.7:8080") => sameOrigin({ headers: { origin, host } }, hosts);
+
+  // told nothing, as on your own machine: the address the request came to
+  assert.deepEqual(hostsOf("", ""), []);
+  assert.equal(post("http://127.0.0.1:8787", [], "127.0.0.1:8787"), true);
+  assert.equal(post("http://evil.example", [], "127.0.0.1:8787"), false);
+
+  // told one: that one, whatever the request says it came to
+  const one = hostsOf("https://forum.gesserit.org");
+  assert.deepEqual(one, ["forum.gesserit.org"]);
+  assert.equal(post("https://forum.gesserit.org", one), true);
+  assert.equal(post("https://evil.example", one, "evil.example"), false);
+  assert.equal(post("https://gesserit-forum.fly.dev", one), false);
+
+  // on Fly.io: the name of its own and the fly.dev one it was born with, and still nothing else
+  const two = hostsOf("https://forum.gesserit.org", "https://gesserit-forum.fly.dev");
+  assert.equal(post("https://forum.gesserit.org", two), true);
+  assert.equal(post("https://gesserit-forum.fly.dev", two), true);
+  assert.equal(post("https://other-app.fly.dev", two), false);
+  assert.equal(post("https://forum.gesserit.org.evil.example", two), false);
+  assert.equal(post("not an address", two), false);
+  assert.deepEqual(hostsOf("https://a.fly.dev", "https://a.fly.dev"), ["a.fly.dev"], "the same address twice is one");
+
+  // and a browser that says the post came from another site is believed
+  assert.equal(sameOrigin({ headers: { origin: "https://forum.gesserit.org", "sec-fetch-site": "cross-site" } }, two), false);
+});
+
 test("a browser is named in a few words, and nothing else of what it says is kept", async () => {
   const names = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1": "Safari on iPhone",
@@ -149,7 +204,7 @@ test("a browser is named in a few words, and nothing else of what it says is kep
 
   const id = users.create({ username: "noor", name: "Noor", passwordHash: await auth.hashPassword("x") });
   assert.equal(users.byId(id).signed_in_at, null);
-  assert.equal(users.byId(id).theme, "night");
+  assert.equal(users.byId(id).theme, "paper");
   const first = auth.createSession(id, Object.keys(names)[0]);
   const second = auth.createSession(id, "x".repeat(5000));
   assert.match(users.byId(id).signed_in_at, /^\d{4}-\d\d-\d\dT/);
@@ -158,7 +213,7 @@ test("a browser is named in a few words, and nothing else of what it says is kep
   assert.deepEqual(Object.keys(listed[0]).sort(), ["agent", "created_at", "id", "seen_at"], "no token, nor anything made from one");
 
   const mine = auth.findSession(first);
-  assert.equal(mine.user.theme, "night");
+  assert.equal(mine.user.theme, "paper");
   assert.equal(auth.destroySessionOf(id + 1000, mine.id), false, "only the member whose session it is can end it");
   assert.notEqual(auth.findSession(first), null);
   assert.equal(auth.destroySessionOf(id, mine.id), true);

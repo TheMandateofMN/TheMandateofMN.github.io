@@ -9,9 +9,11 @@ import { extname, resolve, sep } from "node:path";
 import { config } from "./config.mjs";
 
 export class HttpError extends Error {
-  constructor(status, message) {
+  /** `headers` go with the answer, such as how long to wait before asking again */
+  constructor(status, message, headers = {}) {
     super(message);
     this.status = status;
+    this.headers = headers;
   }
 }
 
@@ -95,25 +97,32 @@ export const wantsJson = (req) => String(req.headers.accept || "").includes("app
  * recognisable. Requests without the header (scripts, old browsers) still need
  * the session's CSRF token.
  */
-export function sameOrigin(req) {
+export function sameOrigin(req, ownHosts = config.ownHosts) {
   // browsers also say outright where a request was made from; a page on another site, or on
   // another part of this one's domain, has no business posting here
   const from = req.headers["sec-fetch-site"];
   if (from && from !== "same-origin" && from !== "none") return false;
   const origin = req.headers.origin;
   if (!origin) return true;
-  const expected = config.publicUrl ? new URL(config.publicUrl).host : req.headers.host;
+  // where the forum has been told its address, only that will do; otherwise the one the request came to
+  const expected = ownHosts.length ? ownHosts : [req.headers.host];
   try {
-    return new URL(origin).host === expected;
+    return expected.includes(new URL(origin).host);
   } catch {
     return false;
   }
 }
 
-export function clientAddress(req) {
-  if (config.trustProxy) {
-    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",").pop().trim();
-    if (forwarded) return forwarded;
+/**
+ * The address a request came from. Behind a proxy that is the proxy's own,
+ * so there the visitor's is read from the header the proxy is trusted to set
+ * (config.trustProxy). Of a list, the last entry is taken: it is the one the
+ * proxy itself wrote, where those before it are whatever the visitor sent.
+ */
+export function clientAddress(req, header = config.trustProxy) {
+  if (header) {
+    const said = String(req.headers[header] || "").split(",").pop().trim();
+    if (said) return said;
   }
   return req.socket.remoteAddress || "";
 }
@@ -222,9 +231,17 @@ const TYPES = {
   ".woff": "font/woff",
   ".ttf": "font/ttf",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".txt": "text/plain; charset=utf-8",
 };
+
+/** sends something made here that is not a page, such as the site's manifest */
+export function sendAs(res, type, body, cache = "no-store") {
+  const buffer = Buffer.from(String(body));
+  res.writeHead(200, { "Content-Type": type, "Content-Length": buffer.length, "Cache-Control": cache, ...COMMON_HEADERS });
+  res.end(res.req.method === "HEAD" ? undefined : buffer);
+}
 
 export async function sendFile(res, root, relative, cache = "public, max-age=86400") {
   const path = resolve(root, `.${sep}${relative}`);

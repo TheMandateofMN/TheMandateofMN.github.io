@@ -1,27 +1,24 @@
 /*
- * EB Garamond Initials (Georg Duffner, SIL OFL 1.1 — see assets/fonts/OFL.txt).
- * The decorative initials come in two layers: F1 draws the ornament and F2 the
- * letter, so they can be coloured separately and superimposed.
+ * The landing page: the wordmark between its vines, and under it the manifesto.
+ * All of it is set in EB Garamond (Georg Duffner, SIL OFL 1.1 — see
+ * assets/fonts/OFL.txt), which the page loads from assets/fonts/eb-garamond.css.
+ *
+ * The page is written to be read by scrolling. Where assets/manifesto.js runs it
+ * sets the class "js" on <html>, and the second half of this file then lays the
+ * same page out as a cover with the manifesto shown over it a step at a time.
  */
-@font-face {
-  font-family: "EB Garamond Initials Ornament";
-  src: url("assets/fonts/EBGaramond-InitialsF1.otf") format("opentype");
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "EB Garamond Initials Letter";
-  src: url("assets/fonts/EBGaramond-InitialsF2.otf") format("opentype");
-  font-display: swap;
-}
 
 :root {
   /* the page, its text and the wordmark keep colours of their own */
   --paper: #f3ecdc;
   --ink: #3f2e1f;
   --ink-soft: #6f6759;
-  /* the ornament under the wordmark's initial */
-  --gold: #b8922a;
+  /* and by night, once the manifesto is being read: the forum's night page, black with its text in pale gold */
+  --night: #0b0a08;
+  --night-ink: #d6c391;
+  --night-bright: #ecdcaa;
+  --night-soft: #a3926c;
+  --night-gold: #c9a84c;
   /* everything else is coloured from the palette (assets/palette.css), as the vines are:
      hairlines from its base, what can be pressed from its core, and a streak of jewel
      for where the keyboard is */
@@ -29,6 +26,13 @@
   --line: var(--copper-rust);
   --solid: var(--espresso);
   --focus: var(--peacock-teal);
+  --night-rule: color-mix(in srgb, var(--chestnut) 62%, var(--night));
+  --night-line: var(--terracotta);
+  /* what a letter is lettered in while it is being taken apart or put together: the palette's
+     greens, dark on paper and lit on black */
+  --code: var(--malachite-green);
+  --code-lead: var(--peacock-teal);
+  --code-glow: color-mix(in srgb, var(--malachite-green) 30%, transparent);
   --border-width: 136px;
   /* the tile is 140x560 and the flourish 140x150, both drawn to the margin's
      width; the stem repeats every half tile, which is the unit the vine's
@@ -37,15 +41,26 @@
   --flourish: calc(var(--border-width) * 15 / 14);
   --wordmark: clamp(3rem, 9vw, 6.6rem);
   /* on wide pages the vines are drawn in toward the word, to this distance from
-     its edge (the word is about 3.84 wordmarks across), rather than left out at
+     its edge (the word is about 3.5 wordmarks across), rather than left out at
      the edges of the window */
   --vine-gap: clamp(9rem, 15vw, 17rem);
   --vine-edge: clamp(0.4rem, 2.4vw, 3rem);
   --vine-inset: max(
     var(--vine-edge),
-    calc(50% - var(--wordmark) * 1.92 - var(--vine-gap) - var(--border-width))
+    calc(50% - var(--wordmark) * 1.75 - var(--vine-gap) - var(--border-width))
   );
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  /* the room between the two vines, which is where the manifesto is read: the same sum as
+     --vine-inset, written against the window so that it means the same wherever it is used */
+  --between: calc(100vw - 2 * max(var(--vine-edge) + var(--border-width), 50vw - var(--wordmark) * 1.75 - var(--vine-gap)));
+  /* the measure a paragraph is read to, and the wider one the three tenets may take */
+  --column: min(36rem, calc(var(--between) - 2.5rem));
+  --wide: min(46rem, calc(var(--between) - 1rem));
+  /* Garamond is small on its body, so what is read runs large */
+  --text: clamp(1.2rem, 0.98rem + 0.72vw, 1.5rem);
+  /* the contents down the right-hand edge: how far in it stands, the room it takes, and the height of one of its ticks */
+  --rail-edge: clamp(0.35rem, 1.3vw, 1.4rem);
+  --rail: 0rem;
+  --tick: clamp(0.5rem, 2.1vh, 0.85rem);
 }
 
 * {
@@ -57,6 +72,11 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -82,6 +102,7 @@ body {
 .page {
   position: relative;
   min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   padding: clamp(1.25rem, 3.5vw, 2.5rem) 0 clamp(2rem, 4vw, 3rem);
@@ -164,32 +185,13 @@ body {
   font-weight: 400;
 }
 
-/* the two initial layers are stacked, so the box is sized by the first and
-   the second is pulled back over it */
+/* the word's first letter: a plain capital of the same face, larger than the rest, with no ornament about it */
 .initial {
-  position: relative;
-  display: inline-block;
+  font-family: "EB Garamond", Garamond, serif;
+  font-weight: 400;
   font-size: calc(var(--wordmark) * 1.42);
   line-height: 1;
   margin-right: calc(var(--wordmark) * -0.015);
-}
-
-.initial__ornament,
-.initial__letter {
-  display: block;
-  font-weight: 400;
-}
-
-.initial__ornament {
-  font-family: "EB Garamond Initials Ornament", "EB Garamond", serif;
-  color: var(--gold);
-}
-
-.initial__letter {
-  position: absolute;
-  left: 0;
-  top: 0;
-  font-family: "EB Garamond Initials Letter", "EB Garamond", serif;
   color: var(--ink);
 }
 
@@ -201,35 +203,25 @@ body {
   color: var(--ink);
 }
 
-/* the foot of the page --------------------------------------------------- */
+/* the way in --------------------------------------------------------------- */
 
-.colophon {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0 calc(var(--border-width) + clamp(0.9rem, 3vw, 3.5rem));
-  text-align: center;
-}
-
-.colophon__rule {
-  width: 4.5rem;
-  height: 1px;
-  margin-bottom: 0.35rem;
-  background: linear-gradient(90deg, transparent, var(--rule) 22%, var(--rule) 78%, transparent);
-}
-
-/* the way in for members: a small copper-ruled button at the foot of the page */
-.colophon__door {
+/* for members: a copper-ruled button half the size it was at the foot of the page, in the
+   top left corner where it is out of the way of what is read */
+.door {
+  position: absolute;
+  z-index: 5;
+  top: clamp(0.5rem, 1.4vw, 0.9rem);
+  left: clamp(0.5rem, 1.4vw, 0.9rem);
   display: inline-block;
   /* the tracking leaves a gap after the last letter; the left padding balances it */
-  padding: 0.42rem 1.1rem 0.42rem calc(1.1rem + 0.16em);
+  padding: 0.1rem 0.27rem 0.1rem calc(0.27rem + 0.16em);
   border: 1px solid var(--line);
   border-radius: 2px;
+  /* it may lie over the head of a vine, so it is given a little of the page to be read against */
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
   font-family: "EB Garamond", Garamond, serif;
-  font-size: 0.9rem;
+  /* the button is half as wide and half as tall as it was; its letters are not quite halved, or they could not be read */
+  font-size: 0.56rem;
   line-height: 1.4;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -238,16 +230,695 @@ body {
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
-.colophon__door:hover,
-.colophon__door:focus-visible {
+/* as small as it is, it can still be pressed by a finger a little wide of it */
+.door::after {
+  content: "";
+  position: absolute;
+  inset: -0.7rem;
+}
+
+.door:hover,
+.door:focus-visible {
   border-color: var(--solid);
   background: var(--solid);
   color: var(--paper);
 }
 
-.colophon__door:focus-visible {
+.door:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
+}
+
+/* the way down ------------------------------------------------------------- */
+
+/* a bare arrow at the foot of the first page, with nothing drawn around it */
+.descend {
+  position: absolute;
+  z-index: 4;
+  top: calc(100vh - 3.6rem);
+  top: calc(100svh - 3.6rem);
+  left: 50%;
+  display: block;
+  margin-left: -1.6rem;
+  padding: 0.8rem 1rem;
+  line-height: 0;
+  color: var(--line);
+  opacity: 0.85;
+  transition: color 300ms ease, opacity 300ms ease;
+}
+
+.descend svg {
+  display: block;
+  width: 1.2rem;
+  height: 0.6rem;
+  overflow: visible;
+  animation: beckon 2.4s ease-in-out infinite;
+}
+
+.descend:hover,
+.descend:focus-visible {
+  color: var(--solid);
+  opacity: 1;
+}
+
+/* nothing is drawn around it even where the keyboard is: there it is lit instead */
+.descend:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 0.3rem var(--focus)) drop-shadow(0 0 0.1rem var(--focus));
+}
+
+@keyframes beckon {
+  0%,
+  100% {
+    transform: translateY(-0.18rem);
+  }
+  50% {
+    transform: translateY(0.24rem);
+  }
+}
+
+/* the manifesto, as a page to scroll through --------------------------------- */
+
+.manifesto {
+  max-width: calc(36rem + 2.8rem);
+  margin: 0 auto;
+  padding: clamp(2.5rem, 8vw, 5rem) 1.4rem clamp(4rem, 12vw, 8rem);
+  font-size: var(--text);
+  line-height: 1.62;
+}
+
+.manifesto p {
+  margin: 0;
+}
+
+.manifesto .step {
+  margin: 0 0 1.25em;
+}
+
+/* the cover's own step is only for the script: without it the cover is the page above this text */
+.manifesto .step--cover {
+  display: none;
+}
+
+.chapter {
+  margin: 0 0 3.5em;
+}
+
+.chapter__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin: 0 0 1.1em;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--rule);
+  font-size: 1em;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.chapter__number {
+  font-size: 1.7em;
+  color: var(--line);
+}
+
+.chapter__name {
+  font-size: 0.86em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.step--quote {
+  padding: 0 1.2em;
+  font-style: italic;
+  text-align: center;
+}
+
+.step--quote footer {
+  margin-top: 0.9em;
+  font-size: 0.8em;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* the three tenets, with roman numerals: the largest thing on the page after the wordmark, each centred */
+.manifesto .step--tenet {
+  margin: 3em 0;
+  text-align: center;
+}
+
+.tenet__title {
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.tenet__number {
+  display: block;
+  margin-bottom: 0.35em;
+  font-size: 1.5em;
+  letter-spacing: 0.08em;
+  color: var(--line);
+}
+
+.tenet__name {
+  display: block;
+  font-size: clamp(2.2rem, 9vw, 3.6rem);
+  letter-spacing: 0.05em;
+}
+
+.manifesto .tenet__charge {
+  margin-top: 1.1em;
+}
+
+/* each of a tenet's charges on a line of its own */
+.tenet__charge > span {
+  display: block;
+}
+
+/*
+ * Where the script runs --------------------------------------------------------
+ *
+ * The cover stays where it is, behind everything. The manifesto is still on the
+ * page and still scrolled through, a window's height to each step, but unseen:
+ * what is seen is the stage in front of it, where the script letters the section
+ * being read at the head and under it the one step the scrolling has reached.
+ */
+
+html.js {
+  scroll-behavior: auto;
+  scroll-snap-type: y mandatory;
+  /* the contents at the right-hand edge say how far down one is, and lead there */
+  scrollbar-width: none;
+}
+
+html.js::-webkit-scrollbar {
+  display: none;
+}
+
+html.js body {
+  transition: background-color 1100ms ease;
+}
+
+html.js .page {
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  transition: background-color 1100ms ease;
+}
+
+html.js .border {
+  transition: opacity 1100ms ease;
+}
+
+html.js .door,
+html.js .descend {
+  position: fixed;
+}
+
+html.js .descend {
+  top: auto;
+  bottom: clamp(0.5rem, 3vh, 1.6rem);
+  transition: color 600ms ease, opacity 600ms ease, visibility 0s;
+}
+
+html.js .manifesto {
+  position: relative;
+  z-index: 1;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html.js .chapter {
+  margin: 0;
+}
+
+html.js .manifesto .step {
+  display: block;
+  height: 100vh;
+  height: 100svh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* still a heading to whatever reads the page aloud; the stage shows it to the eye */
+html.js .chapter__head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* night: the first step down turns the page dark, and the first step back up turns it light again */
+html.is-reading {
+  color-scheme: dark;
+  --code: color-mix(in srgb, var(--persian-turquoise) 55%, var(--malachite-green));
+  --code-lead: color-mix(in srgb, var(--persian-turquoise) 45%, var(--oat-cream));
+  --code-glow: color-mix(in srgb, var(--persian-turquoise) 55%, transparent);
+  --focus: var(--persian-turquoise);
+}
+
+html.is-reading body,
+html.is-reading .page {
+  background-color: var(--night);
+}
+
+/* the vines stay in the margins, by candlelight */
+html.is-reading .border {
+  opacity: 0.42;
+}
+
+html.is-reading .door {
+  border-color: var(--night-rule);
+  background: color-mix(in srgb, var(--night) 70%, transparent);
+  color: var(--night-soft);
+}
+
+html.is-reading .door:hover,
+html.is-reading .door:focus-visible {
+  border-color: var(--night-gold);
+  background: var(--night-gold);
+  color: var(--night);
+}
+
+html.is-reading .descend {
+  color: var(--night-soft);
+  opacity: 0.7;
+}
+
+html.is-reading .descend:hover,
+html.is-reading .descend:focus-visible {
+  color: var(--night-bright);
+  opacity: 1;
+}
+
+/* nothing is below the last step */
+html.is-last .descend {
+  opacity: 0;
+  visibility: hidden;
+  transition: color 600ms ease, opacity 600ms ease, visibility 0s 600ms;
+}
+
+/* while the page is first being put where the reader left it, nothing is seen to move */
+html.is-arriving *,
+html.is-arriving *::before,
+html.is-arriving *::after {
+  transition: none !important;
+}
+
+/* the stage ---------------------------------------------------------------- */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding-right: var(--rail);
+  pointer-events: none;
+}
+
+.stage__column {
+  display: flex;
+  flex-direction: column;
+  width: var(--column);
+  padding: clamp(3.4rem, 15vh, 10rem) 0 clamp(3.4rem, 13vh, 8rem);
+}
+
+/* the section being read, at the head of what is read */
+.stage__head {
+  position: relative;
+  flex: 0 0 auto;
+  height: 3rem;
+  margin-bottom: clamp(0.9rem, 3.2vh, 2rem);
+}
+
+.stage__head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--night-gold), var(--night-rule) 34%, transparent);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+html.is-reading .stage__head::after {
+  opacity: 0.85;
+}
+
+.stage__body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/*
+ * A layer is one thing lettered on the stage: a step, or the heading over it. It comes up
+ * from beneath, smaller and out of focus, and leaves by passing the reader, a little larger.
+ * The script moves the letters themselves; these are only where the whole layer stands.
+ */
+.peel {
+  transition: scale 1100ms cubic-bezier(0.16, 0.8, 0.24, 1), translate 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 800ms ease, opacity 340ms ease;
+}
+
+.peel.is-above {
+  scale: 1.07;
+  transition-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4), cubic-bezier(0.2, 0.7, 0.2, 1), ease, ease;
+}
+
+.peel.is-below {
+  scale: 0.95;
+  filter: blur(5px);
+  transition: none;
+}
+
+/* as it lies, so that its letters can be measured where they will come to rest */
+.peel.is-set {
+  scale: none;
+  filter: none;
+  transition: none;
+}
+
+.peel.is-faint {
+  opacity: 0;
+}
+
+.peel.is-gone {
+  visibility: hidden;
+}
+
+.layer {
+  --fit: 1;
+  position: absolute;
+  inset: 0;
+  font-size: calc(var(--text) * var(--fit));
+  line-height: 1.62;
+  color: var(--night-ink);
+  pointer-events: auto;
+}
+
+.layer p,
+.layer blockquote,
+.layer h3 {
+  margin: 0;
+}
+
+.layer p {
+  text-wrap: pretty;
+}
+
+.layer--head {
+  top: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+  font-size: 1rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--night-soft);
+  pointer-events: none;
+}
+
+.layer--head .chapter__number {
+  font-size: 2.3rem;
+  color: var(--night-gold);
+}
+
+.layer--head .chapter__name {
+  font-size: 1rem;
+  letter-spacing: 0.18em;
+  color: var(--night-soft);
+}
+
+.layer--quote,
+.layer--tenet {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /* centred on the window rather than on what is left of it under the heading */
+  padding-bottom: clamp(1.5rem, 9vh, 5.5rem);
+  text-align: center;
+}
+
+.layer--quote p {
+  font-size: 1.14em;
+  font-style: italic;
+  line-height: 1.5;
+  text-wrap: balance;
+  color: var(--night-bright);
+}
+
+.layer--quote footer {
+  margin-top: 1.3em;
+  font-size: 0.76em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--night-soft);
+}
+
+/* a tenet may be wider than a paragraph is read to: as wide as the vines leave */
+.layer--tenet {
+  left: calc((var(--column) - var(--wide)) / 2);
+  right: calc((var(--column) - var(--wide)) / 2);
+}
+
+.layer--tenet .tenet__number {
+  font-size: calc(clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem) * var(--fit));
+  color: var(--night-gold);
+}
+
+.layer--tenet .tenet__name {
+  /* the longest of the three is sixteen capitals, which at this size is as wide as the layer; on a
+     narrow page it stops at a size worth reading and takes a second line */
+  font-size: calc(clamp(2.2rem, var(--wide) / 11.6, 4.5rem) * var(--fit));
+  color: var(--night-bright);
+}
+
+.layer--tenet .tenet__charge {
+  margin-top: 1.5em;
+  font-size: 1.06em;
+  color: var(--night-ink);
+}
+
+/* a word keeps its place in the line while its letters are taken out of it and moved one by one */
+.w {
+  position: relative;
+  display: inline-block;
+}
+
+.w__ghost {
+  visibility: hidden;
+}
+
+.ch {
+  position: absolute;
+  top: 0;
+  text-align: center;
+  white-space: pre;
+  transition: color 300ms linear, text-shadow 300ms linear;
+}
+
+.ch--code {
+  color: var(--code);
+  text-shadow: 0 0 0.45em var(--code-glow);
+  font-style: normal;
+}
+
+.ch--lead {
+  color: var(--code-lead);
+}
+
+/* the contents ---------------------------------------------------------------- */
+
+/* down the right-hand edge: a line with a numeral where each section begins, a tick for each
+   step, and as much of it lit as has been read. Any of them can be pressed to go there. */
+.toc {
+  position: fixed;
+  z-index: 3;
+  top: 50%;
+  right: var(--rail-edge);
+  translate: 0 -50%;
+  font-size: 0.86rem;
+  line-height: 1;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 600ms ease, visibility 0s 600ms;
+}
+
+html.is-reading .toc {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 900ms ease 500ms, visibility 0s;
+}
+
+.toc__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc__item {
+  display: flex;
+  justify-content: flex-end;
+  border-right: 1px solid var(--night-rule);
+  transition: border-color 500ms ease;
+}
+
+.toc__item.is-past {
+  border-right-color: var(--night-soft);
+}
+
+.toc__link {
+  position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 1.7rem;
+  height: var(--tick);
+  padding: 0 0.85rem 0 0.4rem;
+  color: var(--night-rule);
+  text-decoration: none;
+  /* the labels may lie over a vine */
+  text-shadow: 0 0 0.4em var(--night), 0 0 0.15em var(--night);
+  pointer-events: auto;
+  transition: color 400ms ease;
+}
+
+/* the tick itself, drawn out from the line */
+.toc__link::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 0.34rem;
+  height: 1px;
+  background: currentColor;
+  transition: width 300ms ease;
+}
+
+.toc__item.is-past .toc__link {
+  color: var(--night-soft);
+}
+
+.toc__link:hover,
+.toc__link:focus-visible,
+.toc__item.is-here .toc__link {
+  color: var(--night-gold);
+}
+
+.toc__link:hover::before,
+.toc__link:focus-visible::before,
+.toc__item.is-here .toc__link::before {
+  width: 0.7rem;
+}
+
+.toc__link:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.toc__item--chapter .toc__link,
+.toc__item--home .toc__link {
+  height: calc(var(--tick) * 2.3);
+  color: var(--night-soft);
+}
+
+.toc__item--tenet .toc__link {
+  height: calc(var(--tick) * 1.45);
+}
+
+/* where a section begins the line carries a lozenge, filled once it is reached */
+.toc__item--chapter .toc__link::before {
+  right: calc(-0.2rem - 0.5px);
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-top: -0.2rem;
+  border: 1px solid currentColor;
+  background: var(--night);
+  rotate: 45deg;
+  transition: background-color 400ms ease;
+}
+
+.toc__item--chapter .toc__link:hover::before,
+.toc__item--chapter .toc__link:focus-visible::before,
+.toc__item--chapter.is-here .toc__link::before {
+  width: 0.4rem;
+}
+
+.toc__item--chapter.is-past .toc__link::before {
+  background: currentColor;
+}
+
+.toc__item--chapter.is-current .toc__link {
+  color: var(--night-gold);
+}
+
+.toc__number {
+  font-size: 1.12em;
+}
+
+.toc__item--tenet .toc__number {
+  font-size: 0.8em;
+  letter-spacing: 0.06em;
+}
+
+/* the three tenets are places to go to as the sections are, so their numerals are never the faintest thing on the line */
+.toc__item--tenet .toc__link {
+  color: color-mix(in srgb, var(--night-soft) 62%, var(--night));
+}
+
+.toc__item--home .toc__number {
+  font-size: 1.2em;
+}
+
+/* a section's name is shown beside its numeral where there is room, and otherwise when the contents are pointed at */
+.toc__name {
+  display: none;
+  font-size: 0.8em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: surface 260ms ease both;
+}
+
+.toc:hover .toc__name,
+.toc:has(.toc__link:focus-visible) .toc__name {
+  display: inline;
+}
+
+@keyframes surface {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 1560px) {
+  .toc__name {
+    display: inline;
+    animation: none;
+  }
 }
 
 /* narrower pages --------------------------------------------------------- */
@@ -263,21 +934,85 @@ body {
     --border-width: 54px;
     /* keep the word on one line: a stacked G reads as a separate letter */
     --wordmark: clamp(1.85rem, 10vw, 3.1rem);
+    /* there is no room between the vines to read in, so what is read takes the page's width,
+       less the contents at its right-hand edge, and the vines go out as the page darkens */
+    --rail: 1.9rem;
+    --column: calc(100vw - var(--rail) - 2.4rem);
+    --wide: calc(100vw - var(--rail) - 1.6rem);
   }
 
   :root {
     --vine-edge: 0.15rem;
   }
 
-  .folio,
-  .colophon {
+  .folio {
     padding-left: calc(var(--border-width) + 0.7rem);
     padding-right: calc(var(--border-width) + 0.7rem);
   }
+
+  html.is-reading .border {
+    opacity: 0;
+  }
+
+  .stage__column {
+    padding-top: clamp(3rem, 10vh, 5rem);
+    padding-bottom: clamp(3rem, 10vh, 5rem);
+  }
+
+  .toc {
+    font-size: 0.78rem;
+  }
+
+  /* the names would lie over what is read, and the section's is at the head of it already */
+  .toc .toc__name,
+  .toc:hover .toc__name,
+  .toc:has(.toc__link:focus-visible) .toc__name {
+    display: none;
+  }
 }
 
+/* a window too short for a heading and a paragraph under it at their ease */
+@media (max-height: 520px) {
+  .stage__column {
+    padding-top: 2rem;
+    padding-bottom: 2.6rem;
+  }
+
+  .stage__head {
+    height: 2.2rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .layer--head .chapter__number {
+    font-size: 1.7rem;
+  }
+}
+
+/* for a reader who has asked for stillness: the script lets one step fade into the next and moves nothing */
 @media (prefers-reduced-motion: reduce) {
-  .colophon__door {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .door,
+  .descend,
+  html.js body,
+  html.js .page,
+  html.js .border {
     transition: none;
+  }
+
+  .descend svg {
+    animation: none;
+  }
+
+  .peel {
+    transition: opacity 340ms ease;
+  }
+
+  .peel.is-above,
+  .peel.is-below {
+    scale: none;
+    filter: none;
   }
 }

@@ -3,8 +3,9 @@
  * post and margin notes are still listed with the passages they quote. With
  * it, quoted passages are found and marked in the text, a selection can be
  * turned into a note, members and articles are offered by name while writing,
- * and dates are shown in the reader's own time. The editor and the graph have
- * scripts of their own, editor.js and graph.js.
+ * dates are shown in the reader's own time, and the vines beside a page end
+ * where what is on it does. The editor and the corpus have
+ * scripts of their own, editor.js and corpus.js.
  */
 
 (() => {
@@ -23,12 +24,163 @@
         : date.toLocaleDateString("en-GB", DAY);
   }
 
+  /* ------------------------------------------------ the reader's mark */
+
+  // The page comes with its reader's mark laid over it (see .mark in forum.css). Should it be
+  // taken off, or changed so as not to show, it is put back as it came.
+  const mark = document.querySelector("body > .mark");
+  if (mark) {
+    const came = mark.cloneNode(false);
+    let current = mark;
+    const whole = () =>
+      current.parentNode === document.body &&
+      ["class", "style", "hidden"].every((name) => current.getAttribute(name) === came.getAttribute(name));
+    new MutationObserver(() => {
+      if (whole()) return;
+      current.remove();
+      current = came.cloneNode(false);
+      document.body.append(current);
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden"] });
+  }
+
+  /* -------------------------------------------------------------- vines */
+
+  // The vines either side of a page end where what is on the page ends: no further down than its
+  // last line, and no shorter. A vine is two flourishes and a stem of whole half tiles, all drawn
+  // to its width, so it is made to fit by choosing how many half tiles there are and then drawing
+  // it a little wider or narrower than it would be (see .vines.is-fitted in forum.css). The corpus
+  // is a drawing with no last line, and keeps its vines as they are.
+  const leaf = document.querySelector(".leaf:not(.leaf--sheet)");
+  const vines = leaf?.querySelector(":scope > .vines");
+  const column = leaf?.querySelector(":scope > .column");
+  if (vines?.firstElementChild && column && "ResizeObserver" in window) {
+    // what a vine is drawn to when nothing is asked of it, and how far from that it may be taken
+    const WIDTH = 104;
+    const MOST = 0.125;
+    // of its width: a half tile is twice it, and each flourish fifteen fourteenths
+    const ENDS = 15 / 7;
+    const fit = () => {
+      // where the window has no room for them the vines are not there, and there is nothing to fit
+      if (getComputedStyle(vines).display === "none") return;
+      const top = vines.firstElementChild.offsetTop;
+      // how far down the last thing on the page reaches, measured as the vine is from the top of the leaf: the column
+      // itself is stretched to the foot of the window, so it is what stands in it that is measured
+      const from = leaf.getBoundingClientRect().top;
+      let foot = 0;
+      for (const child of column.children) {
+        if (child.classList.contains("visually-hidden") || child.offsetParent === null) continue;
+        foot = Math.max(foot, child.getBoundingClientRect().bottom - from);
+      }
+      const room = foot - top;
+      if (!(room > 0)) return;
+      const tiles = Math.max(1, Math.round((room / WIDTH - ENDS) / 2));
+      const width = Math.min(WIDTH * (1 + MOST), Math.max(WIDTH * (1 - MOST), room / (2 * tiles + ENDS)));
+      leaf.style.setProperty("--vine-tiles", String(tiles));
+      leaf.style.setProperty("--vine-width", `${width.toFixed(2)}px`);
+      vines.classList.add("is-fitted");
+    };
+    // what is on the page grows as its letters and pictures arrive, and whenever the window is made wider or narrower
+    const watch = new ResizeObserver(fit);
+    watch.observe(column);
+    for (const child of column.children) watch.observe(child);
+    window.addEventListener("resize", fit);
+    fit();
+  }
+
   /* ----------------------------------------------------- confirmations */
 
   document.addEventListener("submit", (event) => {
     const message = event.submitter?.dataset.confirm;
     if (message && !window.confirm(message)) event.preventDefault();
   });
+
+  /* ------------------------------------------------------------ copying */
+
+  // what was just issued and is shown once, such as a link to pass on, copied whole
+  for (const button of document.querySelectorAll("[data-copy]")) {
+    const from = document.getElementById(button.dataset.copy);
+    if (!from || !navigator.clipboard) continue;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(from.textContent.trim());
+        button.textContent = "Copied";
+      } catch {
+        // the browser would not: it is selected instead, to be copied by hand
+        window.getSelection()?.selectAllChildren(from);
+        button.hidden = true;
+      }
+    });
+  }
+
+  /* -------------------------------------------------------------- roles */
+
+  /*
+   * A role is chosen from a list, as a piece's status is. Without this there is a box beside
+   * the list to type a new one in, and a button; with it the role is saved as it is chosen,
+   * and the box is there only when a new role is asked for, which is saved when it is typed.
+   * A role typed anew comes back with the page, so that every list has it.
+   */
+  for (const select of document.querySelectorAll("select[data-role]")) {
+    const form = select.closest("form");
+    const typed = select.parentElement.querySelector("[data-role-new]");
+    if (!typed) continue;
+    const NEW = "+";
+    const saves = form?.hasAttribute("data-autosave");
+    const button = saves && form.querySelector('button[type="submit"]');
+    if (button) button.hidden = true;
+    let was = select.value;
+    typed.hidden = true;
+
+    select.addEventListener("change", async () => {
+      typed.hidden = select.value !== NEW;
+      if (!typed.hidden) return typed.focus();
+      typed.value = "";
+      if (!saves) return;
+      form.classList.add("is-saving");
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: new URLSearchParams(new FormData(form)),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        was = select.value;
+      } catch {
+        select.value = was;
+        window.alert("That role could not be saved. Try again.");
+      } finally {
+        form.classList.remove("is-saving");
+      }
+    });
+
+    // a new role is given up by leaving its box empty, or with Escape
+    const giveUp = () => {
+      typed.value = "";
+      typed.hidden = true;
+      select.value = was;
+    };
+    typed.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        giveUp();
+        select.focus();
+      } else if (event.key === "Enter" && saves && typed.value.trim()) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    if (saves) {
+      // typed and left, or typed and Enter pressed, it is the role: the page comes back with it in every list
+      let sent = false;
+      form.addEventListener("submit", () => (sent = true));
+      typed.addEventListener("blur", () => {
+        if (typed.hidden || sent) return;
+        if (typed.value.trim()) form.requestSubmit();
+        else giveUp();
+      });
+    }
+  }
 
   /* ----------------------------------------------------------- replies */
 
@@ -54,32 +206,6 @@
     }
   }
 
-  /* ----------------------------------------------- opening a text file */
-
-  const picker = document.querySelector("input[type=file][data-load-into]");
-  if (picker) {
-    const body = document.getElementById(picker.dataset.loadInto);
-    const title = document.getElementById(picker.dataset.titleInto);
-    picker.addEventListener("change", async () => {
-      const file = picker.files[0];
-      picker.value = "";
-      if (!file) return;
-      if (file.size > 900 * 1024) return window.alert("That file is too large to open here.");
-      if (body.value.trim() && !window.confirm("Replace what is in the box with this file?")) return;
-      let text = (await file.text()).replace(/\r\n?/g, "\n").replace(/^\uFEFF/, "");
-      // a file that opens on a top-level heading brings its own title
-      const heading = /^\s*# +(.+?)\s*#*\n+/.exec(text);
-      if (heading && title && !title.value.trim()) {
-        title.value = heading[1];
-        text = text.slice(heading[0].length);
-      }
-      body.value = text;
-      // the editor counts, previews and keeps a copy on hearing of a change
-      body.dispatchEvent(new Event("input", { bubbles: true }));
-      body.focus();
-    });
-  }
-
   /* ------------------------------- tagging members and naming articles */
 
   /*
@@ -87,8 +213,7 @@
    * "[[" offers the articles; choosing one writes "@name" or "[[Title]]".
    * Either can also simply be typed out.
    */
-  const boxes = document.querySelectorAll("textarea[data-suggest]");
-  if (boxes.length > 0) {
+  {
     const nothing = { people: [], articles: [] };
     let known;
     const load = () =>
@@ -228,12 +353,17 @@
     // keep the caret in the box when the list is pressed
     list.addEventListener("pointerdown", (event) => event.preventDefault());
 
-    for (const box of boxes) {
-      box.addEventListener("input", () => offer(box));
-      box.addEventListener("click", () => offer(box));
-      box.addEventListener("blur", close);
-      box.addEventListener("keydown", (event) => {
-        if (!open || open.box !== box) return;
+    // Boxes are listened for from the page as a whole, since one may arrive after it was made
+    // (a conversation opened beside it). The keys are heard on the way down, so that while the
+    // list is open they are its own before they are the box's.
+    const boxOf = (event) => (event.target instanceof HTMLTextAreaElement && event.target.dataset.suggest ? event.target : null);
+    document.addEventListener("input", (event) => boxOf(event) && offer(event.target));
+    document.addEventListener("click", (event) => boxOf(event) && offer(event.target));
+    document.addEventListener("focusout", (event) => boxOf(event) && close());
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (!open || open.box !== event.target) return;
         const last = open.items.length - 1;
         if (event.key === "ArrowDown") mark(open.index === last ? 0 : open.index + 1);
         else if (event.key === "ArrowUp") mark(open.index === 0 ? last : open.index - 1);
@@ -241,8 +371,9 @@
         else if (event.key === "Escape") close();
         else return;
         event.preventDefault();
-      });
-    }
+      },
+      true
+    );
   }
 
   /* ------------------------------------------------------ margin notes */

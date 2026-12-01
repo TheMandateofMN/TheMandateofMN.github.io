@@ -1,6 +1,6 @@
 /*
- * Finding things: what is published in the journal, the notes in its
- * margins, and the pages of the projects a member may read.
+ * Finding things: what is published here, the notes in its margins, and
+ * where there are projects, the pages of those a member may read.
  *
  * A search is a few words, all of which must be there, in any order and
  * whatever their capitals. Only what the member asking could open anyway is
@@ -105,11 +105,12 @@ export function find(query, user) {
     return rows.sort((a, b) => Number(b.inTitle) - Number(a.inTitle));
   };
 
-  const inPosts = every(words, ["COALESCE(posts.title, '')", "posts.body"]);
+  // a work is found by whose it is as well
+  const inPosts = every(words, ["COALESCE(posts.title, '')", "posts.body", "COALESCE(posts.creator, '')"]);
   const posts = titled(
     db
       .prepare(
-        `SELECT posts.id, posts.title, posts.body, posts.published_at, posts.parent_id,
+        `SELECT posts.id, posts.title, posts.body, posts.published_at, posts.parent_id, posts.kind, posts.creator,
                 users.name AS author_name, users.username AS author_username
          FROM posts JOIN users ON users.id = posts.author_id
          WHERE posts.status = 'published' AND ${inPosts.sql}
@@ -118,8 +119,9 @@ export function find(query, user) {
       .all(...inPosts.values, MOST_FOUND)
   );
 
+  // where the margins are put away, nothing written in them is found
   const inNotes = every(words, ["notes.body"]);
-  const notes = db
+  const notes = !config.margins ? [] : db
     .prepare(
       `SELECT notes.id, notes.post_id, notes.parent_id, notes.body, notes.created_at,
               users.name AS author_name, posts.title AS post_title, substr(posts.body, 1, 240) AS post_opening
@@ -137,7 +139,7 @@ export function find(query, user) {
 
   // a project's pages are for those working on it, for every member if it is open, and for whoever oversees the projects
   const inPages = every(words, ["pages.title", "pages.body"]);
-  const pages = titled(
+  const pages = !config.projects ? [] : titled(
     db
       .prepare(
         `SELECT pages.id, pages.title, pages.body, pages.updated_at,

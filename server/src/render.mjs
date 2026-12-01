@@ -13,7 +13,7 @@
  *
  * Margin notes are plain text: paragraphs, line breaks and bare links.
  *
- * Two things are understood in both. `@name`, with a member's sign-in name,
+ * Two things are understood in both. `@name`, with a member's screen name,
  * tags that member and becomes a link to their page. In posts, `[[Title]]`
  * (or `[[Title|other words]]`) becomes a link to the published article of
  * that name. Which members and articles exist, and what a diagram looks like
@@ -22,7 +22,7 @@
  */
 
 import katex from "katex";
-import { Marked } from "marked";
+import { Marked, Renderer } from "marked";
 
 let lookup = { post: () => null, member: () => null, drawing: () => null, origin: "" };
 
@@ -46,7 +46,7 @@ const SAFE_LINK = /^(https?:\/\/|mailto:|\/(?!\/)|#)/i;
 const SAFE_IMAGE = /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+$)/i;
 const isExternal = (href) => /^https?:\/\//i.test(href);
 
-/* a sign-in name as it may be typed after an @; what follows it may be the sentence's own full stop */
+/* a screen name as it may be typed after an @; what follows it may be the sentence's own full stop */
 const HANDLE = /^[A-Za-z0-9._-]{2,}/;
 const NAME_CHARACTER = /[A-Za-z0-9._@-]$/;
 
@@ -69,6 +69,22 @@ const mentionLink = (member) =>
 
 /* while an excerpt is being made, formulas stay as typed and pictures and diagrams are left out */
 let plain = false;
+
+/*
+ * While a text is being set out for the editor's page, whatever is more than
+ * words is held whole: a formula, a diagram, a picture, a table, a tag, a link
+ * to an article. Each is wrapped in an element that cannot be typed in and
+ * that carries, as data-md, exactly what was written to make it, so that the
+ * page can be turned back into the text without any of it being guessed at.
+ */
+let editing = false;
+
+function held(source, markup, kind, { block = false } = {}) {
+  if (!editing) return markup;
+  const tag = block ? "div" : "span";
+  const md = block ? source.replace(/^\n+|\s+$/g, "") : source;
+  return `<${tag} class="held held--${kind}" contenteditable="false" data-md="${escapeHtml(md)}">${markup}</${tag}>${block ? "\n" : ""}`;
+}
 
 /* a formula in the line: "$" hard against what it encloses, so that "$5 and $10" is left alone */
 const FORMULA = /^\$\$([^\n$]+?)\$\$|^\$(?![\s$])((?:\\[^\n]|[^\\$\n])+?)(?<!\s)\$(?!\d)/;
@@ -135,7 +151,7 @@ marked.use({
         if (!match?.[1].trim()) return;
         return { type: "formulaBlock", raw: match[0], tex: match[1].trim() };
       },
-      renderer: ({ tex }) => formula(tex, { display: true, block: true }),
+      renderer: ({ tex, raw }) => held(raw, formula(tex, { display: true, block: true }), "formula", { block: true }),
     },
     {
       name: "formula",
@@ -146,7 +162,7 @@ marked.use({
         if (!match) return;
         return { type: "formula", raw: match[0], tex: match[1] ?? match[2], display: match[1] !== undefined };
       },
-      renderer: ({ tex, display }) => formula(tex, { display }),
+      renderer: ({ tex, display, raw }) => held(raw, formula(tex, { display }), "formula"),
     },
   ],
   hooks: {
@@ -169,11 +185,12 @@ marked.use({
         if (!ref) return;
         return { type: "wikilink", raw: match[0], ref, label: match[2]?.trim() || "" };
       },
-      renderer({ ref, label }) {
+      renderer({ ref, label, raw }) {
         const target = lookup.post(ref);
-        if (!target)
-          return `<span class="wikilink wikilink--missing" title="There is no article by this name yet">${escapeHtml(label || ref)}</span>`;
-        return `<a class="wikilink" href="/p/${target.id}">${escapeHtml(label || target.title)}</a>`;
+        const shown = target
+          ? `<a class="wikilink" href="/p/${target.id}">${escapeHtml(label || target.title)}</a>`
+          : `<span class="wikilink wikilink--missing" title="There is no article by this name yet">${escapeHtml(label || ref)}</span>`;
+        return held(raw, shown, "article");
       },
     },
     {
@@ -189,15 +206,15 @@ marked.use({
         if (!found) return;
         return { type: "mention", raw: src.slice(0, found.length + 1), member: found.member };
       },
-      renderer: ({ member }) => mentionLink(member),
+      renderer: ({ member, raw }) => held(raw, mentionLink(member), "member"),
     },
   ],
 });
 
 marked.use({
   renderer: {
-    html({ text, block }) {
-      return block ? `<p>${escapeHtml(text.trim())}</p>\n` : escapeHtml(text);
+    html({ text, block, raw }) {
+      return block ? held(raw, `<p>${escapeHtml(text.trim())}</p>\n`, "source", { block: true }) : escapeHtml(text);
     },
     // the page's h1 is the post's title, so headings in the text start at h2
     heading({ tokens, depth }) {
@@ -214,19 +231,25 @@ marked.use({
     },
     image(token) {
       if (!SAFE_IMAGE.test(token.href || "")) return escapeHtml(token.text);
-      return plain ? "" : picture(token);
+      return plain ? "" : held(token.raw, picture(token), "picture");
     },
     // a picture in a paragraph of its own is a figure, and its title the caption
     paragraph({ tokens }) {
       const only = tokens.length === 1 && tokens[0].type === "image" ? tokens[0] : null;
       if (!only || !SAFE_IMAGE.test(only.href || "")) return false;
-      return plain ? "" : `<figure class="figure">${picture(only)}${caption(only.title)}</figure>\n`;
+      if (plain) return "";
+      return held(only.raw, `<figure class="figure">${picture(only)}${caption(only.title)}</figure>\n`, "picture", { block: true });
     },
-    code({ text, lang }) {
+    code({ text, lang, raw }) {
       const { kind, caption: words } = fence(lang);
-      if (kind === "math") return formula(text, { display: true, block: true });
-      if (DIAGRAM.has(kind)) return diagram(text, words);
+      if (kind === "math") return held(raw, formula(text, { display: true, block: true }), "formula", { block: true });
+      if (DIAGRAM.has(kind)) return held(raw, diagram(text, words), "diagram", { block: true });
       return false;
+    },
+    // a table is set out as it will be read, and changed where it was written
+    table(token) {
+      if (!editing) return false;
+      return held(token.raw, Renderer.prototype.table.call(this, token), "table", { block: true });
     },
   },
 });
@@ -279,6 +302,38 @@ export function renderPost(body, { initial = false } = {}) {
       ? `<p class="opens"><span class="initial" data-letter="${letter}">${letter}</span>`
       : `<p class="opens"><span class="versal">${letter}</span>`
   );
+}
+
+/**
+ * A text set out for the editor's page: one piece of markup for each thing
+ * that stands by itself in it (a paragraph, a heading, a list, a figure),
+ * with the words that made it (`src`) and the blank lines that followed
+ * (`gap`), so that what is not touched on the page goes back exactly as it
+ * was written. `gap` is null where what followed cannot simply be put back.
+ * The definitions that reference-style links point at are shown nowhere, and
+ * are handed over apart (`defs`). Nothing here is typeset: the page shows the
+ * marks as they were typed, since it is what was typed that it hands back.
+ */
+export function editable(body) {
+  const blocks = [];
+  const defs = [];
+  editing = true;
+  try {
+    for (const token of marked.lexer(normalise(body))) {
+      const last = blocks.at(-1);
+      if (token.type === "space") {
+        if (last && last.gap !== null) last.gap += token.raw;
+      } else if (token.type === "def") {
+        defs.push(token.raw.trim());
+        if (last) last.gap = null;
+      } else {
+        blocks.push({ src: token.raw, gap: "", html: marked.parser([token]) });
+      }
+    }
+  } finally {
+    editing = false;
+  }
+  return { blocks, defs };
 }
 
 const UNESCAPES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
