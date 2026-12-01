@@ -3,7 +3,8 @@
  * post and margin notes are still listed with the passages they quote. With
  * it, quoted passages are found and marked in the text, a selection can be
  * turned into a note, members and articles are offered by name while writing,
- * and dates are shown in the reader's own time. The editor and the corpus have
+ * dates are shown in the reader's own time, and the vines beside a page end
+ * where what is on it does. The editor and the corpus have
  * scripts of their own, editor.js and corpus.js.
  */
 
@@ -40,6 +41,50 @@
       current = came.cloneNode(false);
       document.body.append(current);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden"] });
+  }
+
+  /* -------------------------------------------------------------- vines */
+
+  // The vines either side of a page end where what is on the page ends: no further down than its
+  // last line, and no shorter. A vine is two flourishes and a stem of whole half tiles, all drawn
+  // to its width, so it is made to fit by choosing how many half tiles there are and then drawing
+  // it a little wider or narrower than it would be (see .vines.is-fitted in forum.css). The corpus
+  // is a drawing with no last line, and keeps its vines as they are.
+  const leaf = document.querySelector(".leaf:not(.leaf--sheet)");
+  const vines = leaf?.querySelector(":scope > .vines");
+  const column = leaf?.querySelector(":scope > .column");
+  if (vines?.firstElementChild && column && "ResizeObserver" in window) {
+    // what a vine is drawn to when nothing is asked of it, and how far from that it may be taken
+    const WIDTH = 104;
+    const MOST = 0.125;
+    // of its width: a half tile is twice it, and each flourish fifteen fourteenths
+    const ENDS = 15 / 7;
+    const fit = () => {
+      // where the window has no room for them the vines are not there, and there is nothing to fit
+      if (getComputedStyle(vines).display === "none") return;
+      const top = vines.firstElementChild.offsetTop;
+      // how far down the last thing on the page reaches, measured as the vine is from the top of the leaf: the column
+      // itself is stretched to the foot of the window, so it is what stands in it that is measured
+      const from = leaf.getBoundingClientRect().top;
+      let foot = 0;
+      for (const child of column.children) {
+        if (child.classList.contains("visually-hidden") || child.offsetParent === null) continue;
+        foot = Math.max(foot, child.getBoundingClientRect().bottom - from);
+      }
+      const room = foot - top;
+      if (!(room > 0)) return;
+      const tiles = Math.max(1, Math.round((room / WIDTH - ENDS) / 2));
+      const width = Math.min(WIDTH * (1 + MOST), Math.max(WIDTH * (1 - MOST), room / (2 * tiles + ENDS)));
+      leaf.style.setProperty("--vine-tiles", String(tiles));
+      leaf.style.setProperty("--vine-width", `${width.toFixed(2)}px`);
+      vines.classList.add("is-fitted");
+    };
+    // what is on the page grows as its letters and pictures arrive, and whenever the window is made wider or narrower
+    const watch = new ResizeObserver(fit);
+    watch.observe(column);
+    for (const child of column.children) watch.observe(child);
+    window.addEventListener("resize", fit);
+    fit();
   }
 
   /* ----------------------------------------------------- confirmations */

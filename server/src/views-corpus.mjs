@@ -5,7 +5,7 @@
  * map.mjs); and the form an antecedent is added or changed with.
  */
 
-import { CAPS_SIZE, ROSE } from "./graph.mjs";
+import { CAPS_SIZE } from "./graph.mjs";
 import { contours, region, rose } from "./map.mjs";
 import { annotationOf, asset, csrfField, curationChecks, curationOf, html, may, notice, page, raw } from "./views.mjs";
 import { MEDIA } from "./works.mjs";
@@ -93,7 +93,7 @@ const lit = (each) =>
 /* the size the figure behind the essay at the centre is drawn, in the units of the sheet: it is 560 by 1015 as it is kept */
 const FIGURE = { width: 248, height: 450 };
 
-/* the compass rose that stands beside the page's title */
+/* the compass rose that stands beside the page's title, turned a little off true as one drawn by hand is */
 const COMPASS = html`<svg class="page-title__compass rose" viewBox="-16 -16 32 32" width="32" height="32" aria-hidden="true" focusable="false">
   ${raw(rose(15))}
 </svg>`;
@@ -150,8 +150,6 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
       ${/* the essay at the centre, while it waits for its title, is marked out with a dashed line as a place yet to be surveyed */ ""}
       ${each.placeholder &&
       html`<rect class="node__cartouche" x="${round1(-each.hw - 8)}" y="${round1(-each.up - 5)}" width="${round1(2 * each.hw + 16)}" height="${round1(each.up + each.down + 10)}" rx="7" />`}
-      ${/* where everything written here set out from, a compass rose stands over the title */ ""}
-      ${each.origin && html`<g class="node__rose rose" transform="translate(0 ${round1(-each.up + ROSE + 1)})">${raw(rose(ROSE))}</g>`}
       <text y="${round1(each.first + each.size * 0.32)}" text-anchor="middle" font-size="${each.size}" ${lit(each)}>${words(each, marked)}</text>
     </a>`;
   };
@@ -218,8 +216,8 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
           </div>
           ${publishes &&
           html`<p class="page-head__acts">
-            <a class="button" href="/write">New Piece</a>
-            <a class="button button--quiet" href="/submit">Antecedent</a>
+            <a class="button button--small" href="/write">New Piece</a>
+            <a class="button button--quiet button--small" href="/submit">Antecedent</a>
           </p>`}
         </div>
         ${missing && notice("That is not in the corpus: it has nothing published to its name yet. Here is all of it.", "ok")}
@@ -381,7 +379,7 @@ export function workPage({ session, post = null, creators = [], values, error })
         ${curationChecks(v)}
 
         <div class="compose__actions">
-          <button class="button" type="submit">${post?.status === "published" ? "Save" : "Publish"}</button>
+          <button class="button button--small" type="submit">${post?.status === "published" ? "Save" : "Publish"}</button>
           <a class="compose__cancel" href="${editing ? `/p/${post.id}` : "/corpus"}">Cancel</a>
         </div>
       </form>

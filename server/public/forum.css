@@ -28,13 +28,15 @@
   /*
    * The page and what is written on it. These are not the palette's to
    * choose: the paper a page is made of, the ink and the reds and golds its
-   * words are lettered in, and the gold under the wordmark's initial.
+   * words are lettered in, and the gold under the wordmark's initial. The
+   * paper is the cream the pieces were first written on, and the rest of
+   * the page's own colours are taken a little lighter or deeper than it.
    */
-  --paper: #e4d9c4;
-  --paper-light: #ece3d1;
-  --paper-deep: #d9cdb5;
-  --field: #f3ecdd;
-  --veil: rgba(236, 227, 209, 0.94);
+  --paper: #efe3cc;
+  --paper-light: #f4ebd9;
+  --paper-deep: #e5d8bd;
+  --field: #f8f2e4;
+  --veil: rgba(244, 235, 217, 0.94);
   --ink: #3f2e28;
   --ink-soft: #6b5a50;
   --gold: #b8922a;
@@ -46,6 +48,8 @@
   --hover: var(--madder);
   --heading: var(--ink);
   --bright: var(--ink);
+  /* the ink a piece is read in: the espresso its words were first written in, a shade darker than the page's own */
+  --reading-ink: #33211a;
 
   /*
    * Everything else is coloured from the palette, each kind of thing from the
@@ -123,7 +127,9 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* the sizes text is set in: Garamond is small on its body, so these run large */
   --text: 1.25rem;
-  --text-reading: 1.375rem;
+  /* a piece is read at the size and to the measure it was written at: lines of the same length, in letters, as the sheet it was first set on, which is 468 points across in 11 point type */
+  --text-reading: 1.0625rem;
+  --measure-reading: calc(var(--text-reading) * 468 / 11);
   --text-small: 1.05rem;
   --text-caps: 0.9rem;
   --tracking: 0.14em;
@@ -148,6 +154,7 @@
   --paper-light: #14120d;
   --paper-deep: #1d1a12;
   --field: #100e0a;
+  --reading-ink: var(--ink);
   --veil: rgba(20, 18, 13, 0.94);
   --ink: #d6c391;
   --ink-soft: #a3926c;
@@ -495,10 +502,15 @@ code {
   color: inherit;
 }
 
-/* the name's first letter is a capital of the page's own face, set larger than the rest: there is no ornament about it */
+/* where someone signs in, the name's first letter is a capital of the page's own face, set larger than the rest: there is no ornament about it */
 .mark__cap {
   font-size: 1.42em;
   margin-right: -0.015em;
+}
+
+/* at the head of a page inside, the name is the illuminated initial alone, as it first was */
+.masthead__mark .initial {
+  font-size: 1.42em;
 }
 
 /* the three places to go, and then two small signs: messages, and the way out */
@@ -627,6 +639,8 @@ code {
   --vine-tip: none;
   --column: calc(var(--measure) + 2 * var(--gutter));
   --vine-width: 104px;
+  /* how many half tiles long the stem is, where the page's script has fitted the vine to what is on the page */
+  --vine-tiles: 1;
   /* the tile is 140 by 560 and the flourish 140 by 150, both drawn to the vine's width; the stem
      repeats every half tile, which is what its height is kept to, so that it is never cut mid-leaf */
   --half-tile: calc(var(--vine-width) * 2);
@@ -650,6 +664,16 @@ code {
 
 .leaf--desk {
   --column: calc(8.5in + 2 * var(--gutter));
+}
+
+/* the list of every piece has a column for each thing that is said of one, and is given the room for them */
+.leaf--ledger {
+  --column: calc(58rem + 2 * var(--gutter));
+}
+
+/* a piece is given the measure it is read at, which is wider than a page of anything else */
+.leaf--piece {
+  --column: calc(var(--measure-reading) + 2 * var(--gutter));
 }
 
 /* the corpus is given the whole window, and the vines stand at its edges, let fall back so that the drawing is what is looked at */
@@ -694,6 +718,23 @@ code {
   background: var(--vine) center top / var(--vine-width) auto repeat-y;
 }
 
+/*
+ * Left to itself a vine runs to the foot of the page, which on a short page is well below what
+ * is on it, and its stem, rounded down, stops short of where a long one ends. So the page's
+ * script (forum.js) measures how far down what is on the page reaches and fits the vine to it:
+ * it says how many half tiles the stem is, `--vine-tiles`, and draws the whole vine a little
+ * wider or narrower, `--vine-width`, so that those and the two flourishes come to exactly that
+ * length. The vine is scaled whole, never stretched, and by no more than an eighth either way:
+ * where that is not enough, on a page with next to nothing on it, it ends a little past it.
+ */
+.vines.is-fitted .vines__side {
+  bottom: auto;
+}
+
+.vines.is-fitted .vines__stem {
+  height: calc(var(--vine-tiles) * var(--half-tile));
+}
+
 .vines__tip {
   flex: 0 0 auto;
   height: var(--flourish);
@@ -707,20 +748,27 @@ code {
 
 /* the vines are there once the window is wide enough for them beside the page: each kind of page by its own width */
 @media (min-width: 58rem) {
-  .leaf:not(.leaf--wide, .leaf--full, .leaf--desk, .leaf--sheet) > .vines {
+  .leaf:not(.leaf--wide, .leaf--full, .leaf--desk, .leaf--sheet, .leaf--piece, .leaf--ledger) > .vines {
     display: block;
   }
 }
 
 @media (min-width: 68rem) {
   .leaf--wide > .vines,
-  .leaf--sheet > .vines {
+  .leaf--sheet > .vines,
+  .leaf--piece > .vines {
     display: block;
   }
 }
 
 @media (min-width: 72rem) {
   .leaf--desk > .vines {
+    display: block;
+  }
+}
+
+@media (min-width: 80rem) {
+  .leaf--ledger > .vines {
     display: block;
   }
 }
@@ -762,9 +810,10 @@ code {
   color: var(--ink-soft);
 }
 
+/* a page's title is one size on every page: no larger than says where one is */
 .page-title {
   margin: 0 0 1.5rem;
-  font-size: clamp(2.1rem, 6vw, 2.7rem);
+  font-size: clamp(1.7rem, 4.6vw, 2.05rem);
   font-weight: 400;
   line-height: 1.15;
 }
@@ -772,7 +821,11 @@ code {
 /* over a form the title is a size smaller: it says what the form is, and the form is the page */
 .page-title--form {
   margin-bottom: 2rem;
-  font-size: clamp(1.8rem, 5vw, 2.2rem);
+  font-size: clamp(1.55rem, 4vw, 1.8rem);
+}
+
+.page-title--search {
+  margin-bottom: 1.1rem;
 }
 
 .page-title--preferences {
@@ -1160,11 +1213,12 @@ code {
   margin-bottom: 1.9rem;
 }
 
+/* a piece's title stands to its text as the title of the sheet it was written on did: 26 points over 11 */
 .post__title {
   margin: 0.4rem 0 0;
-  font-size: clamp(2.3rem, 7vw, 3.2rem);
+  font-size: clamp(1.9rem, 5vw, calc(var(--text-reading) * 26 / 11));
   font-weight: 400;
-  line-height: 1.1;
+  line-height: 1.15;
   letter-spacing: -0.005em;
   text-wrap: balance;
 }
@@ -1178,9 +1232,41 @@ code {
   color: var(--ink-soft);
 }
 
+/*
+ * The text of a piece is set as it was written: at the reading size, in espresso, its lines as
+ * far apart as the sheet's were (1.15 of the type's own line, which for this face is one and a
+ * half of its size), and a line left empty between one paragraph and the next.
+ */
 .post .prose {
   font-size: var(--text-reading);
-  line-height: 1.55;
+  line-height: 1.5;
+  color: var(--reading-ink);
+}
+
+.post .prose p,
+.post .prose ul,
+.post .prose ol {
+  margin-bottom: 1.5em;
+}
+
+.post .prose > :last-child {
+  margin-bottom: 0;
+}
+
+/* the lines keep the length they were written to, and are not shortened to spare a last word */
+.post .prose p,
+.post .prose li {
+  text-wrap: wrap;
+}
+
+/* the capital a piece opens on is two lines deep and no more */
+.post .prose .opens .initial {
+  margin: 0.06em 0.12em 0 -0.03em;
+  font-size: 2.85em;
+}
+
+.post .prose .opens .versal {
+  font-size: 3.7em;
 }
 
 /* a saffron rule with a bezant at its centre, closing a text or a form */
@@ -1536,11 +1622,12 @@ code {
   margin-bottom: 0.5rem;
 }
 
-/* the compass rose before the page's title, as tall as its capital */
+/* the compass rose before the page's title, as tall as its capital, and tilted: its north leans to the west of the page's */
 .page-title__compass {
   flex: none;
   width: 0.78em;
   height: 0.78em;
+  transform: rotate(-24deg);
 }
 
 .corpus__head .page-head__acts {
@@ -1977,8 +2064,8 @@ code {
 }
 
 /*
- * The compass rose, beside the page's title and over the piece that everything written here set
- * out from: a ring, its points in the ink it is given, and the point to the north in red.
+ * The compass rose beside the page's title: a ring, its points in the ink it is given, and the
+ * point to the north in red.
  */
 .rose {
   color: var(--ink-soft);
@@ -2001,10 +2088,6 @@ code {
 
 .rose__north {
   fill: var(--accent);
-}
-
-.node__rose {
-  color: var(--edge-strong);
 }
 
 /* the lie of the land: contour lines closing about the middle, faint enough that the titles are what is read */
@@ -2258,6 +2341,12 @@ textarea {
   color: var(--ink);
 }
 
+/* a button that is one of several things on a page and not what the page is for: smaller in its letters and in the room about them */
+.button--small {
+  padding: 0.36rem 0.85rem 0.36rem calc(0.85rem + var(--tracking));
+  font-size: 0.74rem;
+}
+
 .button--quiet:hover {
   border-color: var(--solid);
   background: var(--solid);
@@ -2315,6 +2404,47 @@ textarea {
 
 .form--narrow {
   max-width: 24rem;
+}
+
+/* a form of small things: its boxes are as tall as their words and little more, and its labels smaller with them */
+.form--small {
+  max-width: 19rem;
+}
+
+.form--small input:not([type="hidden"], [type="file"], [type="checkbox"], [type="radio"]) {
+  padding: 0.3rem 0.6rem 0.34rem;
+  font-size: var(--text-small);
+}
+
+.form--small label {
+  font-size: 0.8rem;
+}
+
+.form--small .hint {
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+/* what ends a form, at its bottom right */
+.form__end {
+  display: flex;
+  justify-content: flex-end;
+  margin: 1.4rem 0 0;
+}
+
+.form__end .button {
+  margin: 0;
+}
+
+/* what leads away from a page, at its bottom right */
+.page-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin: 3rem 0 0;
+}
+
+.page-foot .button {
+  margin: 0;
 }
 
 /* writing */
@@ -4626,7 +4756,7 @@ input[type="radio"] {
 /* what is begun from a page, at the right-hand end of a line of its own */
 .page-head__acts--end {
   justify-content: flex-end;
-  margin: 0 0 2rem;
+  margin: 0 0 1.6rem;
 }
 
 /* what the corpus says of a piece, folded away under its title until it is asked for */
@@ -4710,23 +4840,60 @@ input[type="radio"] {
 }
 
 .ledger th {
-  padding: 0 1.75rem 0.9rem 0;
+  padding: 0 1.25rem 0.9rem 0;
 }
 
 /* a row is as tall as its words and little more */
 .ledger td {
-  padding: 0.14rem 1.75rem 0.18rem 0;
+  padding: 0.14rem 1.25rem 0.18rem 0;
   vertical-align: middle;
 }
 
-.ledger th:nth-last-child(2),
+/* the first row of a table stands clear of the rule under its heading */
+.ledger tbody:first-of-type > tr:first-child > td {
+  padding-top: 0.85rem;
+}
+
+.ledger th:nth-child(3),
 .ledger .ledger__status {
-  width: 11.5rem;
+  width: 9rem;
+}
+
+/* a box to tick, under the word that says what it is: at the middle of its column */
+.ledger th.ledger__tick,
+.ledger td.ledger__tick {
+  width: 7.6rem;
+  padding-inline: 0.5rem;
+  text-align: center;
+}
+
+.ledger__tick form {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.ledger__tick input[type="checkbox"] {
+  margin: 0;
+  cursor: pointer;
+}
+
+.ledger__tick .is-saving input {
+  opacity: 0.5;
+}
+
+.ledger__tick .link {
+  font-size: 0.85rem;
+}
+
+.ledger__yes {
+  color: var(--ink-soft);
 }
 
 .ledger th:last-child,
 .ledger .members__actions {
-  width: 4rem;
+  width: 6.5rem;
   padding-right: 0;
 }
 
@@ -4736,16 +4903,48 @@ input[type="radio"] {
   padding-right: 0.4rem;
 }
 
-/* what else there is to say of a piece, after its title on the same line */
+/* a title is set upright, as the rest of the page is, and is the largest thing in its row */
+.ledger__title {
+  overflow-wrap: anywhere;
+}
+
+/* a piece that has not been given a title is listed as that, in softer ink */
+.ledger__untitled {
+  color: var(--ink-soft);
+}
+
+/* what else there is to say of a piece, after its title on the same line: whose a work is and what kind of thing, small */
 .ledger__more {
-  margin-left: 0.55rem;
-  font-size: 0.95rem;
+  margin-left: 0.5rem;
+  font-size: 0.8rem;
   line-height: 1.35;
   color: var(--ink-soft);
 }
 
-.ledger cite {
-  font-style: italic;
+/*
+ * The piece that is pinned stands first, in a body of its own that the order of the rest does not
+ * reach, with a pin where the others have a handle; a firmer rule under it sets it off from them.
+ */
+.ledger__pinned + tbody > tr:first-child > td {
+  padding-top: 0.3rem;
+}
+
+.ledger__pinned > tr > td {
+  border-bottom-color: var(--rule-strong);
+  padding-bottom: 0.45rem;
+}
+
+.ledger__pin {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.5rem;
+  color: var(--accent);
+}
+
+.ledger__pin .masthead__glyph {
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 /* how far along a piece is: the word alone, in the ink of the page, with nothing round it until it is pointed at */
@@ -4767,6 +4966,12 @@ input[type="radio"] {
   cursor: pointer;
 }
 
+/* how far along a piece is, is said smaller than its title, in the list it is chosen from and where it is only read */
+.ledger .ledger__status,
+.ledger__status select {
+  font-size: 0.95rem;
+}
+
 .ledger__status select:hover,
 .role select:hover {
   border-color: var(--rule);
@@ -4785,7 +4990,7 @@ input[type="radio"] {
 }
 
 .ledger__status .link {
-  font-size: var(--text-small);
+  font-size: 0.85rem;
 }
 
 /* the handle a row is moved by: dragged, or with the arrow keys */
@@ -4855,7 +5060,7 @@ input[type="radio"] {
 
 /* changing a password: each thing asked for stands clear of the last */
 .password label {
-  margin-top: 1.9rem;
+  margin-top: 1.3rem;
 }
 
 .password label:first-of-type {
@@ -4863,7 +5068,7 @@ input[type="radio"] {
 }
 
 .password .button {
-  margin-top: 1.9rem;
+  margin-top: 1.2rem;
 }
 
 /* what can be done on a page, and the ways of looking at what is listed on it */
@@ -4989,8 +5194,8 @@ input[type="radio"] {
 
 /* whose it is and what, standing clear of the title over it */
 .work__by {
-  margin: 1.5rem 0 0;
-  font-size: 1.3rem;
+  margin: 1.2rem 0 0;
+  font-size: 1.15rem;
   color: var(--ink-soft);
 }
 
@@ -5000,11 +5205,7 @@ input[type="radio"] {
 
 .post--work .annotation__text {
   font-size: var(--text-reading);
-  line-height: 1.55;
-}
-
-.post__centre {
-  margin: 0.9rem 0 0;
+  line-height: 1.5;
 }
 
 .index cite {
@@ -5043,18 +5244,19 @@ input[type="radio"] {
   -webkit-appearance: none;
 }
 
-/* where what was found is listed, the box is the thing itself */
+/* where what was found is listed, the box is the thing itself: a line to write on of no great height, and its button the same */
 .search--wide {
   align-items: stretch;
+  max-width: 30rem;
   margin: 0 0 1.25rem;
-  font-size: var(--text);
+  font-size: var(--text-small);
 }
 
 .search--wide input[type="search"] {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
-  padding: 0.55rem 0.85rem 0.6rem;
+  padding: 0.3rem 0.65rem 0.34rem;
   border-width: 1px;
   border-radius: 2px;
   background: var(--field);
@@ -5091,10 +5293,10 @@ input[type="radio"] {
 /* the account: how the pages look, and where one is signed in ------------- */
 
 .looks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
-  gap: 0.9rem;
-  margin: 0 0 4.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 0 0 3rem;
 }
 
 /* the first heading of the page follows its title, and the next stands well clear of what is over it */
@@ -5110,9 +5312,10 @@ input[type="radio"] {
 .look {
   display: grid;
   grid-template-columns: auto 1fr;
-  column-gap: 0.95rem;
+  column-gap: 0.7rem;
   align-items: center;
-  padding: 0.7rem 0.9rem 0.75rem 0.7rem;
+  min-width: 8.5rem;
+  padding: 0.4rem 0.9rem 0.42rem 0.45rem;
   border: 1px solid var(--rule);
   border-radius: 3px;
   background: none;
@@ -5133,11 +5336,11 @@ input[type="radio"] {
 .look__leaf {
   display: grid;
   place-items: center;
-  width: 3.3rem;
-  height: 4.1rem;
+  width: 1.9rem;
+  height: 2.35rem;
   border: 1px solid;
   border-radius: 2px;
-  font-size: 1.5rem;
+  font-size: 0.95rem;
   line-height: 1;
 }
 
@@ -5150,12 +5353,13 @@ input[type="radio"] {
 
 .look--paper .look__leaf {
   border-color: var(--warm-camel);
-  background: #e4d9c4;
+  background: #efe3cc;
   color: #3f2e28;
 }
 
 /* its name stands at the middle of the room beside the leaf */
 .look__name {
+  font-size: var(--text-small);
   line-height: 1.3;
   text-align: center;
 }
@@ -5444,9 +5648,10 @@ input[type="radio"] {
 }
 
 .role select {
-  /* room for the longest role there is beside the mark that says the list opens */
-  padding-right: 1rem;
-  font-size: inherit;
+  /* room for the longest role there is beside the mark that says the list opens: the list is as wide as its longest word, and is not cut short */
+  min-width: 12.5rem;
+  padding-right: 1.6rem;
+  font-size: 0.95rem;
 }
 
 .role .role__new,
@@ -5490,6 +5695,24 @@ input[type="radio"] {
   width: 15rem;
 }
 
+/* the log: each of the things it keeps of someone has a column, and a screen name stands in its own as a name does */
+.members--log td {
+  font-size: var(--text-small);
+}
+
+.members--log td:first-child {
+  font-size: var(--text);
+}
+
+.members--log td.members__username {
+  display: table-cell;
+  font-size: 0.82rem;
+}
+
+.members--log .members__actions {
+  font-size: 0.95rem;
+}
+
 .members--roles td {
   vertical-align: middle;
 }
@@ -5524,7 +5747,6 @@ input[type="radio"] {
 
 .invitations__foot .button {
   margin: 0;
-  font-size: var(--text);
 }
 
 .invite {

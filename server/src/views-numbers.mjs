@@ -1,10 +1,11 @@
 /*
- * The pages of the invitations: the page the members are kept from, with
- * under them those who have been invited; the page someone is invited from;
- * the one where what is kept of them is changed; the texts, their words and
- * the sending of them to many; the page someone comes to by their link,
- * where they take up their account; and the page a text about a piece is
- * sent from.
+ * The pages of the member log: the page the members are kept from, each
+ * with their name, screen name, number and role, with under them those who
+ * have been invited and have not come; the page someone is invited from;
+ * the ones where what is kept of them is changed; the page someone comes to
+ * by their link, where they take up their account; and, put away for now
+ * (TEXTS), the texts, their words and the sending of them to many, and the
+ * page a text about a piece is sent from.
  */
 
 import { config } from "./config.mjs";
@@ -112,23 +113,46 @@ const roleForm = ({ session, action, id, title, roles, label }) =>
   </form>`;
 
 /**
- * Invitations: the members, each with their role, and for the admins those
- * who have been invited and the way to invite another. `members` is
- * everyone; `list` is everyone invited, each with `shown`, their number
- * covered but for its end, and `address`, their address covered likewise,
- * or null for whoever is not an admin; `last` is what last happened with
- * each; `unsendable` is why no text can be sent. `issued` is a link just
- * made, `password` a password just issued, `changed` a member whose
- * permissions were just chosen.
+ * The member log: the members, each with their name, their screen name,
+ * their number and their role, and for the admins those who have been
+ * invited and have not come, with the same of each, and the way to invite
+ * another. `members` is everyone; `list` is everyone on the list people are
+ * invited from, each with `shown`, their number covered but for its end, and
+ * `address`, their address covered likewise, or null for whoever is not an
+ * admin; `reach` is the same by member, for those who have come; `last` is
+ * what last happened with each; `unsendable` is why no text can be sent.
+ * `issued` is a link just made, `password` a password just issued,
+ * `changed` a member whose permissions were just chosen.
  */
-export function invitationsPage({ session, members, roles, list, last, run, unsendable, blocked, failed, said, issued, password, changed }) {
+export function invitationsPage({
+  session,
+  members,
+  roles,
+  list,
+  reach = new Map(),
+  last,
+  run,
+  unsendable,
+  blocked,
+  failed,
+  said,
+  issued,
+  password,
+  changed,
+}) {
   const admin = isAdmin(session);
   // only the main admin can hand that place on to another admin
   const iAmMain = members.some((member) => member.main && member.id === session.user.id);
   // a sub-admin who manages the members reaches the members and no further: not an admin, not another sub-admin
   const within = (member) => admin || (member.role !== "admin" && !isSubAdmin(member));
   const busy = Boolean(run && !run.over);
-  const texting = !blocked && !unsendable;
+  const texting = config.texts && !blocked && !unsendable;
+  const none = html`<span class="members__none">—</span>`;
+  /* what someone is reached by, as the log shows it: the end of their number, and under it their address covered */
+  const reached = (contact) =>
+    contact?.shown || contact?.address
+      ? html`${contact.shown ?? none}${contact.address && html`<span class="numbers__address">${contact.address}</span>`}`
+      : none;
 
   const memberRow = (member) => {
     const self = member.id === session.user.id;
@@ -143,12 +167,13 @@ export function invitationsPage({ session, members, roles, list, last, run, unse
       <td>
         <strong><a href="${memberHref(member.username)}">${member.name}</a></strong
         >${self && html` <span class="members__you">(you)</span>`}
-        <span class="members__username">${member.username}</span>
       </td>
+      <td class="members__username">${member.username}</td>
+      ${admin && html`<td class="numbers__number">${reached(reach.get(member.id))}</td>`}
       <td class="members__role">
         ${admin
           ? roleForm({ session, action: `/members/${member.id}/role`, id: `role-m${member.id}`, title: member.title || "", roles, label: `Role of ${member.name}` })
-          : member.title || html`<span class="members__none">—</span>`}
+          : member.title || none}
         ${more.length > 0 && html`<span class="members__can">${more.join(" · ")}</span>`}
       </td>
       <td class="members__actions">
@@ -205,20 +230,12 @@ export function invitationsPage({ session, members, roles, list, last, run, unse
     </tr>`;
   };
 
-  const invitedRow = (contact, i) => html`<tr>
-    <td class="numbers__place">${i + 1}</td>
-    <td>
-      <strong>${contact.name}</strong>
-      ${!contact.accepted_at && contact.screen_name && html`<span class="members__username">${contact.screen_name}</span>`}
-    </td>
+  const invitedRow = (contact) => html`<tr>
+    <td><strong>${contact.name}</strong></td>
+    <td class="members__username">${contact.screen_name || none}</td>
+    <td class="numbers__number">${reached(contact)}</td>
     <td class="members__role">
-      ${contact.accepted_at
-        ? html`<span class="visually-hidden">Theirs, among the members</span>`
-        : roleForm({ session, action: `/invitations/${contact.id}/role`, id: `role-c${contact.id}`, title: contact.title || "", roles, label: `Role of ${contact.name}` })}
-    </td>
-    <td class="numbers__number">
-      ${contact.shown ?? html`<span class="visually-hidden">No number</span>`}${contact.address &&
-      html`<span class="numbers__address">${contact.address}</span>`}
+      ${roleForm({ session, action: `/invitations/${contact.id}/role`, id: `role-c${contact.id}`, title: contact.title || "", roles, label: `Role of ${contact.name}` })}
     </td>
     <td>${stands(contact, last.get(contact.id))}</td>
     <td class="members__actions">
@@ -253,14 +270,17 @@ export function invitationsPage({ session, members, roles, list, last, run, unse
     </td>
   </tr>`;
 
+  // whoever has come in is among the members above, with the number they were invited by: under them are those still to come
+  const invited = (list ?? []).filter((contact) => !(contact.accepted_at && contact.user_id));
+
   return page({
-    title: "Invitations",
+    title: "Member Log",
     session,
-    width: "wide",
+    width: "full",
     current: "invitations",
     main: html`
-      <h1 class="page-title">Invitations</h1>
-      ${notice(failed)} ${said && notice(said, "ok")} ${issuedLink(issued)} ${runNotice(run)}
+      <h1 class="page-title">Member Log</h1>
+      ${notice(failed)} ${said && notice(said, "ok")} ${issuedLink(issued)} ${config.texts && runNotice(run)}
       ${password &&
       html`<div class="notice notice--ok" role="status">
         <p>
@@ -283,10 +303,12 @@ export function invitationsPage({ session, members, roles, list, last, run, unse
           : `${changed.name} is a member, with nothing more than any member can do.`,
         "ok"
       )}
-      <table class="members members--roles">
+      <table class="members members--roles members--log">
         <thead>
           <tr>
             <th scope="col">Name</th>
+            <th scope="col">Screen name</th>
+            ${admin && html`<th scope="col">Phone</th>`}
             <th scope="col">Role</th>
             <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
@@ -296,22 +318,21 @@ export function invitationsPage({ session, members, roles, list, last, run, unse
         </tbody>
       </table>
 
-      ${list &&
-      list.length > 0 &&
+      ${invited.length > 0 &&
       html`<h2 class="section-title" id="invited">Invited</h2>
-        <table class="members members--roles numbers">
+        <table class="members members--roles members--log numbers">
           <thead>
             <tr>
-              <th scope="col"><span class="visually-hidden">Place</span></th>
               <th scope="col">Name</th>
+              <th scope="col">Screen name</th>
+              <th scope="col">Phone</th>
               <th scope="col">Role</th>
-              <th scope="col">Reached by</th>
               <th scope="col">Where they stand</th>
               <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody>
-            ${list.map(invitedRow)}
+            ${invited.map(invitedRow)}
           </tbody>
         </table>
         <p class="hint numbers__lead">
@@ -321,8 +342,8 @@ export function invitationsPage({ session, members, roles, list, last, run, unse
 
       ${admin &&
       html`<p class="invitations__foot">
-        <a class="link" href="/invitations/texts">Texts</a>
-        <a class="button" href="/invitations/new">Invite</a>
+        ${config.texts && html`<a class="link" href="/invitations/texts">Texts</a>`}
+        <a class="button button--small" href="/invitations/new">Invite</a>
       </p>`}
     `,
   });
@@ -340,7 +361,7 @@ export function invitePage({ session, roles, blocked, error, values = {} }) {
     session,
     current: "invite",
     main: html`
-      <p class="rubric"><a href="/invitations">Invitations</a></p>
+      <p class="rubric"><a href="/invitations">Member Log</a></p>
       <h1 class="page-title">Invite</h1>
       <form class="form form--narrow invite" method="post" action="/invitations">
         ${csrfField(session)} ${notice(error)}
@@ -369,14 +390,14 @@ export function invitePage({ session, roles, blocked, error, values = {} }) {
               </p>`}
         <div class="role role--field">${roleField({ id: "role", title: values.title || "", roles, label: "Role", plain: true })}</div>
         <div class="compose__actions">
-          <button class="button" type="submit" name="then" value="link">Invite</button>
-          <button class="button button--quiet" type="submit">Only put them down</button>
+          <button class="button button--small" type="submit" name="then" value="link">Invite</button>
+          <button class="button button--quiet button--small" type="submit">Only put them down</button>
           <a class="compose__cancel" href="/invitations">Cancel</a>
         </div>
       </form>
       <p class="hint">
         Inviting someone makes a link of their own, good for ${config.inviteDays} days, which you send them yourself; nothing is
-        sent to them from here unless you text it. By it they set their screen name and a password, and are in.
+        sent to them from here${config.texts && " unless you text it"}. By it they set their screen name and a password, and are in.
       </p>
     `,
   });
@@ -399,7 +420,7 @@ export function textsPage({ session, list, words, run, blocked, unsendable, fail
     session,
     current: "invite",
     main: html`
-      <p class="rubric"><a href="/invitations">Invitations</a></p>
+      <p class="rubric"><a href="/invitations">Member Log</a></p>
       <h1 class="page-title">Texts</h1>
       ${notice(failed)} ${said && notice(said, "ok")} ${runNotice(run)}
       <p class="hint numbers__lead">
@@ -492,7 +513,7 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
     session,
     current: "invite",
     main: html`
-      <p class="rubric"><a href="/invitations">Invitations</a></p>
+      <p class="rubric"><a href="/invitations">Member Log</a></p>
       <h1 class="page-title">${contact.name}</h1>
       <form class="form form--narrow invite" method="post" action="/invitations/${contact.id}">
         ${csrfField(session)} ${notice(error)}
@@ -517,7 +538,7 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
               <label for="email">Email address</label>
               ${email === null && html`<p class="hint">${unread}</p>`}
               <input id="email" name="email" type="email" value="${values.email ?? email ?? ""}" maxlength="254" autocomplete="off" spellcheck="false" />
-              <p class="hint">A number is needed only if they are to be texted. Left empty, neither is kept, and they are invited by a link.</p>`
+              <p class="hint">Either may be left empty: neither is needed for the link they are invited by.</p>`
           : kept &&
             html`<p class="hint">
               What they are reached by is kept sealed, and stays as it is: it cannot be read or changed until NUMBERS_KEY is set on
@@ -527,11 +548,13 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
         html`<div class="role role--field">
           ${roleField({ id: "role", title: values.title ?? contact.title ?? "", roles, label: "Role", plain: true })}
         </div>`}
-        <label for="place">Their place in the list</label>
-        <p class="hint">From 1 to ${total}. When the announcement is texted to everyone, it goes in this order.</p>
-        <input id="place" name="place" value="${values.place ?? place}" inputmode="numeric" maxlength="5" required />
+        ${config.texts
+          ? html`<label for="place">Their place in the list</label>
+              <p class="hint">From 1 to ${total}. When the announcement is texted to everyone, it goes in this order.</p>
+              <input id="place" name="place" value="${values.place ?? place}" inputmode="numeric" maxlength="5" required />`
+          : html`<input type="hidden" name="place" value="${values.place ?? place}" />`}
         <div class="compose__actions">
-          <button class="button" type="submit">Save</button>
+          <button class="button button--small" type="submit">Save</button>
           <a class="compose__cancel" href="/invitations">Cancel</a>
         </div>
       </form>
@@ -551,17 +574,19 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
 }
 
 /**
- * Where an admin changes what a member is called and the screen name they
- * sign in with. A member changes their own screen name in their
- * preferences; this is for when it is asked of an admin.
+ * Where an admin changes what a member is called, the screen name they sign
+ * in with, and the number the log has for them. A member changes their own
+ * screen name in their preferences; this is for when it is asked of an
+ * admin. `number` is their number in full, "" if there is none and null if
+ * there is one that cannot be read; `keeps` is whether one can be kept.
  */
-export function memberEditPage({ session, member, error, values = {} }) {
+export function memberEditPage({ session, member, number = "", keeps = false, error, values = {} }) {
   return page({
     title: member.name,
     session,
     current: "invite",
     main: html`
-      <p class="rubric"><a href="/invitations">Invitations</a></p>
+      <p class="rubric"><a href="/invitations">Member Log</a></p>
       <h1 class="page-title">${member.name}</h1>
       <form class="form form--narrow" method="post" action="/members/${member.id}/edit">
         ${csrfField(session)} ${notice(error)}
@@ -579,8 +604,17 @@ export function memberEditPage({ session, member, error, values = {} }) {
           required
         />
         <p class="hint">What they sign in with, and are tagged by. Tell them if you change it.</p>
+        ${keeps
+          ? html`<label for="number">Phone number</label>
+              <input id="number" name="number" value="${values.number ?? number ?? ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
+              <p class="hint">
+                ${number === null
+                  ? "The number kept for them cannot be read: it was sealed with another key. Left empty, it stays as it is; what is typed here takes its place."
+                  : "Kept sealed, and shown in the log by its end. Left empty, no number is kept for them."}
+              </p>`
+          : html`<p class="hint">A number cannot be kept or changed until NUMBERS_KEY is set on the server.</p>`}
         <div class="compose__actions">
-          <button class="button" type="submit">Save</button>
+          <button class="button button--small" type="submit">Save</button>
           <a class="compose__cancel" href="/invitations">Cancel</a>
         </div>
       </form>

@@ -13,10 +13,13 @@
  * admins, and the sub-admins given that. They have a page of their own for
  * it, Editorial, which lists every piece in two tables, the succession and
  * the antecedents, each in the order its keeper puts it in and each piece
- * with how far along it is. The members are kept from another, Invitations
- * (src/routes-numbers.mjs), where those who are to be members are invited;
- * and the main admin has a third, Stream (src/routes-relay.mjs), from which
- * one message goes to several group chats at once.
+ * with how far along it is, whether it is published and whether it is for
+ * the wider public. One piece of the succession is pinned there, and is the
+ * one the corpus is drawn around. The members are kept from another, the
+ * Member Log (src/routes-numbers.mjs), where those who are to be members
+ * are invited; and the main admin has a third, Stream
+ * (src/routes-relay.mjs), from which one message goes to several group
+ * chats at once.
  *
  * One of the admins is the main admin. What that admin publishes is the
  * canon, which has a page of its own.
@@ -30,9 +33,10 @@
  * project, with the notifications of them on a member's devices; projects
  * (src/routes-projects.mjs), sets of pages that the members chosen for them
  * write together; the earlier wordings of a piece, each of which is still
- * kept as a numbered version but is not shown; and the margins of what is
+ * kept as a numbered version but is not shown; the margins of what is
  * written here, the notes in them and the commentaries, which are kept as
- * they were and not shown.
+ * they were and not shown; and the texts the forum sends from a number of
+ * its own, in place of which an admin sends each invitation by hand.
  *
  * gesserit.org itself is a static page on GitHub Pages. This server is meant
  * to sit beside it on a subdomain (forum.gesserit.org) and holds everything
@@ -90,7 +94,7 @@ import { projects } from "./src/projects.mjs";
 import { chatRoutes } from "./src/routes-chat.mjs";
 import { corpusRoutes, editWork, saveWork } from "./src/routes-corpus.mjs";
 import { projectRoutes } from "./src/routes-projects.mjs";
-import { invitationsView, numberRoutes, textsOf } from "./src/routes-numbers.mjs";
+import { invitationsView, keepMemberNumber, memberNumber, numberRoutes, textsOf } from "./src/routes-numbers.mjs";
 import { pushRoutes } from "./src/routes-push.mjs";
 import { relayRoutes } from "./src/routes-relay.mjs";
 import * as relay from "./src/relay.mjs";
@@ -101,7 +105,7 @@ import { paced, sweepPace } from "./src/pace.mjs";
 import { editable, renderPost, typeset } from "./src/render.mjs";
 import { find } from "./src/search.mjs";
 import { readRole } from "./src/roles.mjs";
-import { readStatus } from "./src/status.mjs";
+import { readStage } from "./src/status.mjs";
 import { svgOf } from "./src/tex.mjs";
 import {
   accountPage,
@@ -226,23 +230,71 @@ router.get("/", member, (ctx) => {
       session: ctx.session,
       // what is not published is for those who edit; anyone else here sees their own of it
       pieces: posts.ledger({ own: may(ctx, "edit") ? null : user.id }),
+      pinned: posts.pinned()?.id ?? null,
       projects: config.projects ? { mine: projects.of(user.id), open: projects.openTo(user.id).length } : null,
     })
   );
 });
 
-/** says how far along a piece is, or publishes it, from the list of every piece */
+/** what a box in the list of every piece was left as: ticked or not. The form sends "0" with it, so that an empty box is still an answer */
+const ticked = (ctx, name) => ctx.form.getAll(name).includes("1");
+
+/** the list of every piece, or for the script that saves as it is chosen, that it was saved */
+const backToList = (ctx) => (wantsJson(ctx.req) ? sendJson(ctx.res, 200, { ok: true }) : redirect(ctx.res, "/"));
+
+/** publishes a piece, which puts it on the corpus, or takes it back from there */
+function publish(ctx, post, published) {
+  if (published === (post.status === "published")) return;
+  posts.setPublished(post.id, published);
+  // publishing it, or taking it back, changes what links to it and whom it tags
+  postSaved(post.id, { by: ctx.session.user.id });
+}
+
+/** says how far along a piece is, from the list of every piece */
 router.post("/p/:id/status", member, form, (ctx) => {
   const post = ownPost(ctx);
-  const chosen = readStatus(field(ctx, "status"));
-  if (!chosen) throw new HttpError(400, "There is no such status.");
-  if (chosen.status !== post.status || (chosen.stage && chosen.stage !== post.stage)) {
-    posts.setStatus(post.id, chosen);
-    // publishing it, or taking it back, changes what links to it and whom it tags
-    if (chosen.status !== post.status) postSaved(post.id, { by: ctx.session.user.id });
+  const chosen = field(ctx, "status");
+  // a page left open from when Published was one of the statuses may still choose it
+  if (chosen === "published") publish(ctx, post, true);
+  else {
+    const stage = readStage(chosen);
+    if (!stage) throw new HttpError(400, "There is no such status.");
+    if (stage !== post.stage) posts.setStage(post.id, stage);
   }
-  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { ok: true });
-  redirect(ctx.res, "/");
+  backToList(ctx);
+});
+
+/** the box beside a piece's status that says whether it is published: ticked, the piece is on the corpus */
+router.post("/p/:id/published", member, form, (ctx) => {
+  publish(ctx, ownPost(ctx), ticked(ctx, "published"));
+  backToList(ctx);
+});
+
+/** the box that says whether a piece is for the wider public, which those who edit say */
+router.post("/p/:id/missionaria", allowed("edit"), form, (ctx) => {
+  const post = posts.byId(numericId(ctx.params.id));
+  if (!post) throw new HttpError(404, NOT_FOUND);
+  posts.curate(post.id, { missionaria: ticked(ctx, "missionaria") });
+  backToList(ctx);
+});
+
+/**
+ * Pins a piece to the head of the succession, in place of whichever was
+ * pinned; or with `off`, pins none. The piece that is pinned is the one the
+ * corpus is drawn around once it is published: the two are the same thing.
+ * Only a piece written here that has a title can be, and no commentary.
+ */
+router.post("/p/:id/pin", allowed("edit"), form, (ctx) => {
+  const post = posts.byId(numericId(ctx.params.id));
+  if (!post) throw new HttpError(404, NOT_FOUND);
+  if (field(ctx, "off")) {
+    if (posts.pinned()?.id === post.id) posts.pin(null);
+  } else {
+    if (post.kind !== "writing" || post.parent_id || !post.title)
+      throw new HttpError(422, "Only a piece of the succession that has a title can be pinned.");
+    posts.pin(post.id);
+  }
+  backToList(ctx);
 });
 
 /** puts the pieces of one of the two tables in the order given: `ids`, the first first */
@@ -360,7 +412,7 @@ router.post("/notes/:id/remove", member, margins, form, (ctx) => {
  * only a title is one that has not been started.
  */
 function readPost(ctx, post = null) {
-  const curation = may(ctx, "edit") ? readCuration((name) => ctx.form.get(name), { work: false }) : null;
+  const curation = may(ctx, "edit") ? readCuration((name) => ctx.form.get(name), { work: false, centre: atCentre(post) }) : null;
   const values = {
     title: field(ctx, "title").replace(/\s+/g, " "),
     // browsers send a form's line breaks as CR LF; kept plain, so one wording compares with the next
@@ -370,9 +422,11 @@ function readPost(ctx, post = null) {
   };
   const written = Boolean(values.body.trim());
   const status = ctx.form.get("status") === "draft" ? "draft" : "published";
-  // How far along it is, is for its keeper to say in the list of every piece. Here it is only begun:
-  // a piece is not started until it has words, and in progress once it does.
-  const stage = !post ? (written || status === "published" ? "in-progress" : "not-started") : post.stage === "not-started" && written ? "in-progress" : null;
+  // How far along it is, is for its keeper to say in the list of every piece. Here it is only begun
+  // and ended: a piece is not started until it has words, and in progress once it does; and one that
+  // is published from here is taken to be completed, until its keeper says otherwise.
+  const publishing = status === "published" && post?.status !== "published";
+  const stage = publishing ? "finished" : !post ? (written ? "in-progress" : "not-started") : post.stage === "not-started" && written ? "in-progress" : null;
   const error =
     !written && !values.title
       ? "There is nothing to save yet."
@@ -399,7 +453,9 @@ function answered(ctx, value) {
 }
 
 /** whether a piece stands at the centre of the corpus, where what is said of it is its claims */
-const atCentre = (post) => Boolean(post) && posts.centre()?.id === post.id;
+function atCentre(post) {
+  return Boolean(post) && posts.centre()?.id === post.id;
+}
 
 router.get("/write", publisher, (ctx) => {
   const on = answered(ctx, ctx.url.searchParams.get("on") || "");
@@ -624,7 +680,7 @@ router.get("/suggest.json", member, (ctx) => {
 /* ---------------------------------------------------------------- members */
 
 /*
- * The members are listed on the page they are invited from, Invitations (src/routes-numbers.mjs).
+ * The members are listed on the page they are invited from, the Member Log (src/routes-numbers.mjs).
  * What is done to one of them is done here. It is for the admins, and for the sub-admins given
  * the members to manage.
  */
@@ -644,7 +700,7 @@ function otherMember(ctx) {
   return target;
 }
 
-/** where the members were listed before they were moved to Invitations: an old address still leads to them */
+/** where the members were listed before they were moved to the Member Log: an old address still leads to them */
 router.get("/members", keeper, (ctx) => redirect(ctx.res, "/invitations"));
 
 /** the role a member has, chosen from the list as a piece's status is, or typed to make a new one */
@@ -681,13 +737,20 @@ const screenNameProblem = (username, user) =>
       ? "That screen name is taken. Choose another."
       : null;
 
-router.get("/members/:id/edit", admin, (ctx) => send(ctx.res, 200, memberEditPage({ session: ctx.session, member: renamable(ctx) })));
+router.get("/members/:id/edit", admin, (ctx) => {
+  const target = renamable(ctx);
+  send(ctx.res, 200, memberEditPage({ session: ctx.session, member: target, ...memberNumber(target) }));
+});
 
 router.post("/members/:id/edit", admin, form, (ctx) => {
   const target = renamable(ctx);
-  const values = { name: field(ctx, "name").replace(/\s+/g, " "), username: field(ctx, "username") };
+  const values = { name: field(ctx, "name").replace(/\s+/g, " "), username: field(ctx, "username"), number: field(ctx, "number") };
+  const again = (error) => send(ctx.res, 422, memberEditPage({ session: ctx.session, member: target, ...memberNumber(target), error, values }));
   const error = !values.name || values.name.length > 80 ? "Give their name, up to 80 characters." : screenNameProblem(values.username, target);
-  if (error) return send(ctx.res, 422, memberEditPage({ session: ctx.session, member: target, error, values }));
+  if (error) return again(error);
+  // their number is kept with the list they were invited from; a form that did not ask for it changes nothing of it
+  const problem = ctx.form.has("number") ? keepMemberNumber(target, values.number) : null;
+  if (problem) return again(problem);
   if (values.name !== target.name) {
     users.setName(target.id, values.name);
     adminLog.record({ by: ctx.session.user.id, action: "renamed", member: target.id, detail: target.name });

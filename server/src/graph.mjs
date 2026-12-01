@@ -55,9 +55,6 @@ const MOST_LINES = 3;
 const CAPS_LINE = 15;
 export const CAPS_SIZE = 0.8;
 const CAPS_WIDE = 1.42;
-/* the room over a title for the compass rose that marks where everything set out from, and how far its points reach */
-export const ROSE = 13;
-const ROSE_ROOM = 2 * ROSE + 5;
 /* how far a line between two titles bows out from straight, as a part of its length */
 const BOW = 0.09;
 
@@ -144,8 +141,7 @@ function measured(node) {
     lead,
     first: round1((-(rows - 1) * lead) / 2),
     hw: (Math.max(...widths) * CHARACTER * size) / LABEL_SIZE / 2 + 9,
-    // the rose stands over the title, and is part of what the piece takes up
-    up: high + (node.origin ? ROSE_ROOM : 0),
+    up: high,
     down: high,
   };
 }

@@ -27,7 +27,7 @@ The first time, make yourself an admin. The password is printed once:
 npm run add-user -- --admin zan "Zan Huang"
 ```
 
-After that, members are added with the same command without `--admin`, from the [admin portal](#the-admin-portal), which does that and more from one place, or by inviting them: [Invitations](#invitations), a tab of the forum that admins have, lists who is a member and who has been invited. There an admin gives each a role, changes a name or a screen name, makes someone a sub-admin and chooses what they may do, gives a new password, and removes or restores someone.
+After that, members are added with the same command without `--admin`, from the [admin portal](#the-admin-portal), which does that and more from one place, or by inviting them: the [Member Log](#member-log), a tab of the forum that admins have, lists who is a member and who has been invited. There an admin gives each a role, changes a name or a screen name, makes someone a sub-admin and chooses what they may do, gives a new password, and removes or restores someone.
 
 | Command (in `server/`) | What it does |
 |---|---|
@@ -38,6 +38,7 @@ After that, members are added with the same command without `--admin`, from the 
 | `npm run add-user -- --reset <screen name>` | Gives someone a new password. |
 | `npm run add-user -- --rename <screen name> "<New Name>"` | Changes the name someone is shown by. They sign in as before. |
 | `npm run add-user -- --main <screen name>` | Names the main admin, whose writing is the canon. |
+| `npm run outer` | Shows what would be sent to the landing page, and sends nothing. See [From the forum to the landing page](#from-the-forum-to-the-landing-page). |
 
 To look at the landing page, open `index.html` in a browser, or serve the folder:
 
@@ -48,6 +49,8 @@ python3 -m http.server 8000     # then http://127.0.0.1:8000
 ### Where the forum keeps things
 
 Everything members write, their password hashes and their pictures are in `server/data/`. Git ignores that folder; it never leaves the machine the forum runs on. The database brings itself up to date when the forum starts after an update.
+
+**An update never erases what the forum holds.** A step that brings the database up to date only adds to it or rewords it, a part of the forum that is retired is put away behind a setting with everything that was in it kept, and nothing is tried out on the real data: `npm test` and any experiment use a scratch folder (`DATA_DIR`). That is a standing rule for whoever changes this repository, a person or an agent: `AGENTS.md` states it and `.cursor/rules/preserve-site-data.mdc` sets it out in full. `server/test/migrate.test.mjs` holds the latest step to it.
 
 Three folders beside the database belong to [Stream](#stream-one-box-for-both-chats): `signal/` and `whatsapp/` hold the keys that make the forum a device of the main admin's accounts there, and `outbox/` holds files on their way to the chats, deleted once they have gone. Treat the two key folders as you would the telephone they were linked from.
 
@@ -66,7 +69,8 @@ None are needed on your own machine. On Fly.io they are already set, in `fly.tom
 | `PUSH_CONTACT` | `LANDING_URL` | An address (`mailto:` or `https:`) that a notification service can write to about what the forum sends through it. |
 | `PUSH_HOSTS` | none | Further notification services to send through, as host names separated by commas. Apple's, Google's, Mozilla's and Microsoft's are already allowed, and nothing is sent anywhere else. |
 | `PUSH_DELAY_MS` | `5000` | How long the forum waits before notifying of a message, so that whoever is reading the conversation is not told of it. |
-| `NUMBERS_KEY` | none | The secret that telephone numbers and email addresses are sealed with in the database: any 32 characters or more. Without it neither can be kept. See [Invitations](#invitations). |
+| `NUMBERS_KEY` | none | The secret that telephone numbers and email addresses are sealed with in the database: any 32 characters or more. Without it neither can be kept. See the [Member Log](#member-log). |
+| `TEXTS` | off | `on` brings back the texts the forum sends from a number of its own: the Texts page, texting someone their link, and the text about a piece. They are put away, not removed. While it is off an admin sends each link by hand, and the three settings below do nothing. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | none | The [Twilio](https://www.twilio.com) account that texts are sent through. Without them numbers can be kept and nothing can be sent. |
 | `TWILIO_FROM` | none | What texts are sent from: a number of that account's, as `+14155550100`, or one of its messaging services, as `MG…`. |
 | `TEXT_GAP_MS` | `1100` | How long the forum leaves between one text and the next when it sends many, in thousandths of a second. |
@@ -76,27 +80,36 @@ None are needed on your own machine. On Fly.io they are already set, in `fly.tom
 | `PROJECTS` | off | `on` brings back the projects, put away in the same way. |
 | `NOTIFICATIONS` | off | `on` brings back the notifications sent to members' devices. While it is off no device is taken on and none is told anything. |
 | `VERSIONS` | off | `on` brings back the pages a piece's earlier wordings are read, compared and put back from. The wordings are kept either way. |
+| `OUTER_REPO`, `OUTER_BRANCH`, `OUTER_PATH`, `OUTER_TOKEN` | none, `main`, `missionaria`, none | Where pieces marked Missionaria are to be sent on the landing page's repository. Groundwork only: nothing is sent, whatever is set. See [From the forum to the landing page](#from-the-forum-to-the-landing-page). |
 | `MARGINS` | off | `on` brings back the margins of what is written here: the notes members made in them, the replies to those, and the commentaries that answer a piece. What was written in them is kept either way. |
 
 ### Who does what
 
-The tabs across the top are **Editorial**, **Corpus**, **Stream**, **Invitations** and **Preferences**. A member has the Corpus and Preferences; the rest are for those who keep the forum, each as said below. The mark at the left of them is a plain G, which leads home.
+The tabs across the top are **Editorial**, **Corpus**, **Member Log**, **Stream** and **Preferences**. A member has the Corpus and Preferences; the rest are for those who keep the forum, each as said below. The mark at the left of them is the illuminated G, which leads home. (The landing page and the page one signs in at keep the plain capital.)
 
-- **Editorial** is the tab the corpus is kept from, and only those who write for it or edit it have it: admins, and sub-admins given *Write* or *Edit what is written*. It lists every piece in two tables, the succession (what is written here) and the antecedents, each with its status and the way to edit it. No date is shown for any piece, anywhere.
-- **A piece's status** is one of Not Started, In Progress and Published, chosen in its row. Published is what members can read; choosing either of the others takes a piece back. Nothing is sorted by it: those who edit drag the rows of each table into the order they want (or move a row with the arrow keys), and a new piece comes in at the head of its table.
+- **Editorial** is the tab the corpus is kept from, and only those who write for it or edit it have it: admins, and sub-admins given *Write* or *Edit what is written*. It lists every piece in two tables, the succession (what is written here) and the antecedents. Each row is the piece's title, its **Status**, a **Published** box, a **Missionaria** box, and the way to edit it. A piece with no title yet is listed as *[Untitled]*. No date is shown for any piece, anywhere.
+- **A piece's status** is one of Not Started, In Progress, Drafted and Completed, chosen in its row. It says how far along the piece is and nothing else.
+- **Published** is the box beside it. Ticked, the piece is on the corpus and members can read it; unticked, it is taken back. Publishing a piece from the form it is written on ticks the box and marks it Completed.
+- **Missionaria** marks a piece as meant for those outside. It is said here, in the list, by those who edit. It is what the push to the landing page will go by ([below](#from-the-forum-to-the-landing-page)).
+- **One piece of the succession can be pinned**, with **Pin** in its row, by those who edit. It stands first in the table, apart from the order of the rest, and **it is the piece the corpus is drawn around**: pinning and the centre of the corpus are one thing. Pinning another takes its place; **Unpin** leaves none, and the corpus is then drawn around the earliest piece of the canon. An antecedent cannot be pinned.
+- **Order.** Nothing is sorted by status: those who edit drag the rows of each table into the order they want (or move a row with the arrow keys), and a new piece comes in at the head of its table.
 - **Only those who keep the corpus add to it**: **New Piece**, on Editorial and on the Corpus, and **Antecedent**, on the Corpus, are theirs alone, and they publish what they add themselves. There is nothing to review, and a member sends nothing in. Everyone else comes to the **Corpus** first, and reads.
-- **The corpus** is drawn as a survey map about the essay at its centre, the antecedents to its left and the succession to its right: contour lines behind the titles, a whole book as a territory with its title in capitals, a compass rose over the first piece written here, and a thin line wherever one piece links to another. Choosing a title opens a short card of it at the foot of the page, on the right, beside the zoom. **Arrange**, there too for those who edit, lets each title be dragged to where it belongs; a title stays where it was put, and one that has not been put anywhere is found a place. **Start again** forgets every place.
-- **An antecedent** is a title, an author, a type, a link and its annotation, and its page shows no more than that.
-- What the corpus says of a piece is folded under one word on its page and on its card: **Claims** for the essay at the centre, **Annotation** for every other piece, and nothing where nothing has been written. Those who edit write it on the form the piece was written or added with, where they also give the letter set after its title (**Superscript**: b, c) for a piece that is another's, and say whether it is **Show and Tell** and whether it is **missionaria**. A piece written here that is Show and Tell has its title in the lighter green; the colour is not otherwise chosen.
-- **Admins** have [Invitations](#invitations), where the members are listed and someone is invited. A sub-admin given *Manage members* has the tab too, for the list of members alone: to give a new password, and to remove or restore a member.
-- The **main admin** alone has **Stream**, which writes to her group chats on Signal and WhatsApp, and alone sends texts about a piece. To everyone else, other admins included, those do not exist.
+- **A piece's page** is set as the documents the pieces were first written in are: the same cream (`#efe3cc`), the same line length and spacing, a blank line between paragraphs. **Edit** and **Find in Corpus** stand at the right of its title. The vines in the margins end where the text does.
+- **The corpus** is drawn as a survey map about the piece that is pinned, the antecedents to its left and the succession to its right: contour lines behind the titles, a whole book as a territory with its title in capitals, and a thin line wherever one piece links to another. Choosing a title opens a short card of it at the foot of the page, on the right, beside the zoom. **Arrange**, there too for those who edit, lets each title be dragged to where it belongs; a title stays where it was put, and one that has not been put anywhere is found a place. **Start again** forgets every place.
+- **An antecedent** is a title, an author, a type, a link and its annotation, and its page shows no more than that. Its form also asks whether it is Show and Tell and whether it is Missionaria.
+- **Only antecedents have annotations.** A piece written here has none: its form asks for its title, the letter set after it (**Superscript**: b, c) for a piece that is another's, and its text. The one exception is the pinned piece, whose form also has its **Claims**, which open under its title on its page and on the corpus. What was said of a piece before its form stopped asking (an annotation, Show and Tell) is kept in the database and not shown; a piece marked Show and Tell then still has its title in the lighter green.
+- **Admins** have the [Member Log](#member-log), where the members are listed and someone is invited. A sub-admin given *Manage members* has the tab too, for the list of members alone: to give a new password, and to remove or restore a member.
+- The **main admin** alone has **Stream**, which writes to her group chats on Signal and WhatsApp. To everyone else, other admins included, it does not exist.
+- **Preferences** has the lighting of the pages (**Light** or **Night**), the screen name, the password, and **Notifications (TBD)**: two boxes, *New Pieces* and *All additions, including antecedents*, which are kept for when there is something to send.
 - **Margin notes and commentaries** are put away: a piece's page is the piece. `MARGINS=on` brings them back, with everything that was written in them.
 
-### Invitations
+### Member Log
 
-**Invitations** is an admin's tab, and needs nothing set up. It has two lists: the members, and under them those who have been invited.
+The **Member Log** is an admin's tab, and needs nothing set up. It is the record of who is here and who has been asked: two tables, the members, and under them those who have been invited and have not yet come. Each row is a **name**, a **screen name**, a **phone number** (shown by its last four digits) and a **role**. (Its pages are still at `/invitations`, which is what the tab was called.)
 
-**The members.** Each is listed by name, with their screen name under it and their **role**, which is chosen from a list: Reverend Mother, Sister (QUB), Outer Party, and any other that someone holds. **New role…** at the foot of that list makes another by typing it. A role is a word beside a name and nothing more: what someone may do is still said by whether they are an admin, a sub-admin or a member. **Edit** changes a member's name or screen name; the main admin's are hers alone to change.
+**The members.** A **role** is chosen from a list: Reverend Mother, Sister (QUB), Outer Party, and any other that someone holds. **New role…** at the foot of that list makes another by typing it. A role is a word beside a name and nothing more: what someone may do is still said by whether they are an admin, a sub-admin or a member. **Edit** changes a member's name, screen name or phone number; the main admin's are hers alone to change. A member who came by an invitation keeps the number they were invited by, and one who did not can be given one there.
+
+**How it is used for now.** An admin puts someone down with a screen name made for them, presses **Invite**, and is shown a link that is theirs alone; she texts it to them from her own telephone. Nothing is sent by the forum.
 
 **Inviting someone.** **Invite**, at the foot of the page, asks for their name, a screen name proposed for them, a phone number or an email address (either, both or neither) and their role. **Invite** then makes a link that is theirs alone and shows it, to copy and send them however you reach them. Following it, they keep the screen name proposed or choose another, set a password, and that makes their account, with the role they were given; they arrive at the essay at the centre of the corpus.
 
@@ -107,11 +120,11 @@ The tabs across the top are **Editorial**, **Corpus**, **Stream**, **Invitations
 
 **A screen name** is what a member signs in with and is tagged by: 2 to 32 letters, digits, dots, dashes or underscores. Each member changes their own under **Preferences**.
 
-Someone put down with a telephone number can also be texted their link by the forum. That part needs the setting up below, and until it is done the pages say so and offer links alone. It is on **Texts**, linked at the foot of Invitations.
+**Texts sent by the forum are put away.** Someone put down with a telephone number could also be texted their link by the forum, from a page called Texts, and a published piece could be texted about. That part is switched off, with what it kept still kept: the Texts page, **Text them** and **Text it** are not shown, and their addresses are not there. `TEXTS=on` brings it back as it was, and what follows is how it works then. It also needs the setting up below.
 
 - **The announcement** is texted, when an admin presses for it, to everyone on the list with a number who has not been invited, in the order of the list. Someone who holds a link an admin made for them is passed over, and can be texted by themselves.
 - **Once more**, at a later milestone, to those who were texted and did not come. Nobody is texted a third time about an account, and nobody who has answered STOP is texted at all. A link made by hand is not counted: that limit is on texts.
-- **Texts about a piece** are the main admin's alone to send, from **Text it** on a published piece, and go to those who asked. Under **Preferences**, **Notifications** has two boxes: *Notified of all new pieces*, which is ticked for everyone to begin with, and *Notified of all changes to corpus*, which takes in the antecedents added as well. A new piece goes to whoever has either ticked, and an antecedent to those who ticked the second. What a member chooses is kept whether or not there is a number for them here; a text can only go to those who have one.
+- **Texts about a piece** are the main admin's alone to send, from **Text it** on a published piece, and go to those who asked. Under **Preferences**, **Notifications (TBD)** has two boxes: *New Pieces*, which is ticked for everyone to begin with, and *All additions, including antecedents*. A new piece goes to whoever has either ticked, and an antecedent to those who ticked the second. What a member chooses is kept whether or not there is a number for them here; a text can only go to those who have one.
 - What each text says is written on the Texts page, which also sends the announcement to a number of your own to see how it reads.
 
 How the numbers and addresses are kept:
@@ -121,7 +134,7 @@ How the numbers and addresses are kept:
 - Removing someone from the list deletes both, and so does emptying either where it is changed. A member's account does not hold them.
 - **Keep a copy of `NUMBERS_KEY` somewhere that is not the server**, a password manager for instance. If it is lost or changed, every number and address kept so far is unreadable and has to be put in again.
 
-To set up texting:
+To set up texting, with `TEXTS=on`:
 
 1. Make the key, and give it to the forum. On Fly.io: `fly secrets set NUMBERS_KEY="$(openssl rand -base64 48)"`. On a server of your own, the same value goes in `server/.env`. Read it back from where you made it and keep the copy; Fly does not show a secret again.
 2. Open a Twilio account and buy a number (a new one, apart from anyone's own, costs about a dollar a month). Then `fly secrets set TWILIO_ACCOUNT_SID=… TWILIO_AUTH_TOKEN=… TWILIO_FROM=+1…`.
@@ -132,7 +145,7 @@ Each text costs about a cent, and a long one is charged as several; the Texts pa
 
 ### Stream: one box for both chats
 
-**Stream** is the main admin's tab: a box for a thought, with pictures and files added by choosing, pasting or dropping them. Each chat it can reach has a checkbox, all of them checked to begin with, and what is sent goes to every one that is checked. Below the box is what was sent, the last 50, with how each went to each chat and a way to send again what did not go.
+**Stream** is the main admin's tab, between the Member Log and Preferences: a box for a thought, with pictures and files added by choosing, pasting or dropping them. Each chat it can reach has a checkbox, all of them checked to begin with, and what is sent goes to every one that is checked. Below the box is what was sent, the last 50, with how each went to each chat and a way to send again what did not go.
 
 Neither Signal nor WhatsApp offers a way for a program to write to a group as a person. What they do offer is to make a program one of the account's own devices, as a laptop running the app is, and that is what this does:
 
@@ -153,7 +166,7 @@ What to know about it:
 
 ### Notifications
 
-These are the notifications a browser or telephone shows of itself, apart from the texts that **Notifications** under Preferences is about (for those, see [Invitations](#invitations)). They are put away for now: nothing in the forum turns them on, and nothing is sent unless `NOTIFICATIONS=on`. What follows is how they work when they are on. Nothing has to be set up for it: there is no account with Apple or Google, and no key to make. The forum makes its own key pair the first time it starts and keeps it in the database, and encrypts each notification to the browser it is for, so the service that carries it cannot read it.
+These are the notifications a browser or telephone shows of itself, apart from the texts that **Notifications** under Preferences is about (for those, see the [Member Log](#member-log)). They are put away for now: nothing in the forum turns them on, and nothing is sent unless `NOTIFICATIONS=on`. What follows is how they work when they are on. Nothing has to be set up for it: there is no account with Apple or Google, and no key to make. The forum makes its own key pair the first time it starts and keeps it in the database, and encrypts each notification to the browser it is for, so the service that carries it cannot read it.
 
 Three things to know when running it:
 
@@ -225,6 +238,27 @@ git config --global user.name "Your Name"
 git config --global user.email "you@example.org"
 ```
 
+### From the forum to the landing page
+
+The landing page (the outer site) is published from git; the forum (the inner site) holds what is written. Pieces marked **Missionaria** are the ones meant to go from the one to the other. **Only the groundwork for that is built.** Nothing is sent yet, and no page of the forum leads to it.
+
+What is there, in `server/src/outer.mjs`:
+
+- **What would go.** Every piece written here that is published and has Missionaria ticked, in the order of the Editorial list.
+- **As what.** One file for each piece (`piece-<its number>.json`, with its title and its text as HTML) and a list of them (`index.json`), all under one folder of the landing page's repository: `missionaria/` unless `OUTER_PATH` says otherwise.
+- **What a push would do.** It works out which files are new, which have changed and which are the same, by the hashes git knows them by. It only ever adds or updates its own files in its own folder. It deletes nothing, on either side, and stops rather than write over a file it did not put there.
+- **A command that shows all of it and sends nothing:**
+
+```sh
+cd server
+npm run outer                      # what would go, and what is set
+npm run outer -- --out /tmp/outer  # also writes the files there, to look at
+```
+
+The settings it will use are `OUTER_REPO` (as `owner/name`), `OUTER_BRANCH`, `OUTER_PATH` and `OUTER_TOKEN`, a fine-grained GitHub token that may write the contents of that one repository and nothing else. Setting them changes nothing yet.
+
+What is left for whoever finishes it is listed at the head of `server/src/outer.mjs`: the sending itself (one commit through GitHub's API), who may press for it and from where, how `index.html` shows what it is sent, and what to do about a piece's pictures and its links to other pieces, which lead into the forum and will not work outside it.
+
 ### The forum, on Fly.io
 
 [Fly.io](https://fly.io) runs the forum straight from this folder: there is no machine to look after, it serves HTTPS by itself, and it photographs the database daily. Everything it needs to be told is in `fly.toml` and the `Dockerfile`. It costs a few dollars a month.
@@ -274,7 +308,7 @@ fly secrets set NUMBERS_KEY="$(openssl rand -base64 48)"
 fly secrets set TWILIO_ACCOUNT_SID=… TWILIO_AUTH_TOKEN=… TWILIO_FROM=+1…
 ```
 
-[Invitations](#invitations) says what these are, and why to keep a copy of the first.
+The [Member Log](#member-log) says what these are, and why to keep a copy of the first.
 
 ### The forum, on a server of your own: the first time
 

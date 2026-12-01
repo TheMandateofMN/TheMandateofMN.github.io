@@ -42,6 +42,12 @@
  *   MARGINS      "on" to bring back the margin notes and the
  *                commentaries under what is written here.
  *                What was said in them is kept              (default off)
+ *   TEXTS        "on" to bring back the texts the forum
+ *                sends from a number of its own: the page
+ *                they are written and sent from, and the
+ *                text about a piece. With it off, whoever
+ *                is invited is given a link, which an
+ *                admin sends them by hand                 (default off)
  *   NUMBERS_KEY  the secret that the telephone numbers of
  *                those who are invited are sealed with in
  *                the database: any 32 characters or more,
@@ -57,6 +63,17 @@
  *   TWILIO_API   where that account is reached           (default https://api.twilio.com)
  *   TEXT_GAP_MS  how long to leave between one text and
  *                the next when many are sent             (default 1100)
+ *   OUTER_REPO   the repository the landing page is published
+ *                from, as owner/name. With OUTER_TOKEN it is
+ *                where pieces marked Missionaria are to be
+ *                sent (src/outer.mjs); the sending is not
+ *                built yet, and nothing is sent whatever is set
+ *   OUTER_BRANCH the branch of it that is published        (default main)
+ *   OUTER_PATH   the folder of it the pieces go under, which
+ *                is the only one ever written to           (default missionaria)
+ *   OUTER_TOKEN  a token that may write that repository's
+ *                contents and nothing else. Never logged.
+ *   OUTER_API    where GitHub is reached                    (default https://api.github.com)
  *   SIGNAL_CLI   the signal-cli program, by which the main
  *                admin's Signal account is linked and sent
  *                through                                   (default signal-cli, on the PATH)
@@ -130,6 +147,10 @@ export const config = {
   // And so are the margins of what is written here: the notes members made in them, the replies to
   // those, and the commentaries that answered a piece. For now a piece's page is the piece.
   margins: (process.env.MARGINS || "").toLowerCase() === "on",
+  // And the texts the forum sends from a number of its own: the page their words are kept on and they
+  // are sent to many from, the texting of one person, and the text about a piece. Whoever is invited
+  // is handed a link by an admin, who texts it from their own telephone. What was sent is still kept.
+  texts: (process.env.TEXTS || "").toLowerCase() === "on",
   // what the numbers of those who are invited are sealed with; and the account that texts them
   numbersKey: process.env.NUMBERS_KEY || "",
   sms: {
@@ -137,6 +158,15 @@ export const config = {
     token: process.env.TWILIO_AUTH_TOKEN || "",
     from: process.env.TWILIO_FROM || "",
     api: (process.env.TWILIO_API || "https://api.twilio.com").replace(/\/+$/, ""),
+  },
+  // Where the landing page is published from, for sending it the pieces marked Missionaria (src/outer.mjs).
+  // Only the groundwork is there: with all of this set, still nothing is sent.
+  outer: {
+    repo: (process.env.OUTER_REPO || "").trim(),
+    branch: (process.env.OUTER_BRANCH || "main").trim(),
+    path: process.env.OUTER_PATH || "missionaria",
+    token: process.env.OUTER_TOKEN || "",
+    api: (process.env.OUTER_API || "https://api.github.com").replace(/\/+$/, ""),
   },
   // how long to leave between one text and the next when many are sent: a carrier takes about one a second
   textGapMs: /^\d+$/.test(process.env.TEXT_GAP_MS || "") ? Number(process.env.TEXT_GAP_MS) : 1100,

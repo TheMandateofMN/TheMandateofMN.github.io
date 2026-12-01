@@ -140,14 +140,14 @@ const BARKS = 5;
  *
  * A piece's node says besides how it is to be drawn: `tone`, the colour of
  * one written here where it is not the green they all are, and `hand`, the
- * letter set after its title; `origin`, of the piece everything written here
- * set out from, which is the first that was published beside the essay at
- * the centre; `placeholder`, of that essay while its title stands in
- * brackets for one it has not been given; for a work `extent`, the type of
+ * letter set after its title; `placeholder`, of the essay at the centre
+ * while its title stands in brackets for one it has not been given; for a
+ * work `extent`, the type of
  * thing it is, `by`, whose it is and that type together, `caps`, that it is
  * a book and its title is set in capitals, and `territory`, that it is a
  * whole book and is drawn as a region; and for either `showTell`,
- * `annotation`, what opens where its title is chosen, `order`, where its
+ * `annotation`, what opens where its title is chosen, which only a work has
+ * and, as its claims, the essay at the centre; `order`, where its
  * keeper lists it, and `place`, where its keeper has set it on the corpus,
  * if anywhere. Who wrote a piece here, and who added a work, the corpus does
  * not say.
@@ -191,8 +191,6 @@ export function graphData({ people = false, written = true, antecedents = true }
       linksIn.get(post.id) && `linked from ${plural(linksIn.get(post.id), "article")}`,
     ].filter(Boolean);
   const weight = (post) => post.said + 2 * (answers.get(post.id) || 0) + 2 * (linksIn.get(post.id) || 0);
-  // where everything written here set out from: the first article published that is not the essay at the centre
-  const first = published.find((post) => !isWork(post) && post.title && !post.parent_id && post.id !== centre?.id);
   const placeOf = (post) => (post.corpus_x === null || post.corpus_y === null ? null : { x: post.corpus_x, y: post.corpus_y });
 
   for (const post of published) {
@@ -210,11 +208,11 @@ export function graphData({ people = false, written = true, antecedents = true }
       label: post.title || excerpt(post.opening, 26),
       name: full,
       tone: toneOf(post),
-      origin: post.id === first?.id,
       placeholder: main && /^\[.*\]$/.test(post.title || ""),
       hand: post.hand || "",
       showTell: Boolean(post.show_tell),
-      annotation: post.annotation || "",
+      // only the essay at the centre has anything said of it here, which is its claims: an annotation is an antecedent's
+      annotation: main ? post.annotation || "" : "",
       order: post.position,
       place: placeOf(post),
       detail: [

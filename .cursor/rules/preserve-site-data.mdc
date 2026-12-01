@@ -1,0 +1,33 @@
+---
+description: Never erase what the site already holds. Applies to every change, migration, test, deploy and clean-up in this repository.
+alwaysApply: true
+---
+
+# Do not erase the site's data
+
+The owner's standing instruction, for every future update to the site: **what the site holds now must still be there afterwards.** No change is worth losing a piece, a member, an invitation, a picture or a linked account. If a task seems to need it, stop and ask the owner first.
+
+## What counts as the site's data
+
+- **The forum's data folder**: `server/data/` on a machine of one's own, the volume `gesserit_data` mounted at `/data` on Fly.io, and wherever `DATA_DIR` points. It holds the database (`gesserit.db` with its `-wal` and `-shm`), members' pictures (`media/`), the keys of the linked Signal and WhatsApp accounts (`signal/`, `whatsapp/`), `outbox/` and `backups/`.
+- **Every row in the database**: members, pieces (published or not), antecedents, annotations, notes, versions, invitations, contacts, settings, what was sent through Stream.
+- **`NUMBERS_KEY`**: telephone numbers and email addresses are sealed with it. Changing or losing it makes them unreadable, which is the same as erasing them.
+- **The landing page's own content**: `index.html`, `CNAME`, `assets/`.
+
+## Rules
+
+1. **Never delete, empty, overwrite, move or re-create** the data folder, the database, the Fly volume or anything inside them. No `rm`, no `fly volumes destroy`, no `fly apps destroy`, no copying a local or scratch database over the live one, no "start fresh to make this easier".
+2. **Migrations only add.** They are the array in `server/src/db.mjs`; append a new entry and never edit or reorder one that has shipped. A migration may add tables, columns and indexes, and may fill new columns from old ones. It must not `DROP` a table or column that holds anything, `DELETE` or blank rows, or narrow a value so that something stored no longer fits. When a table has to be rebuilt (SQLite needs that to change a `CHECK`), copy every row and every column across in the same transaction and check the counts match before the old table goes.
+3. **Put away, do not remove.** When a feature is retired, hide it behind a flag in `server/src/config.mjs` (as `MESSAGES`, `PROJECTS`, `VERSIONS`, `MARGINS` and `TEXTS` are) and leave its tables and rows where they are. When a field leaves a form, the code that saves the form must keep the stored value rather than write it back empty.
+4. **Do not reset by seeding.** No change may make the forum re-seed, re-import or rewrite existing rows on start, and nothing may assume the database is empty.
+5. **Try things on a copy.** Run the forum for testing with `DATA_DIR` pointing at a scratch folder (the tests in `server/test/` already make their own). Never point a test, a script or an experiment at `server/data/` or at the live forum. Look at real data read-only.
+6. **Back up before anything that touches stored data.** Locally, copy `server/data/` into `server/data/backups/<date>-before-<what>/` with the forum stopped. On Fly.io, take a volume snapshot (`fly volumes snapshots create <volume id>`, or the portal's "Take a snapshot now") before deploying a change that carries a migration. Say in the hand-over that you did.
+7. **Deploys leave the data alone.** `fly deploy` replaces the code and keeps the volume; keep it so. Do not change `[mounts]` in `fly.toml`, `DATA_DIR` in the `Dockerfile`, or `server/data/` in `.gitignore` and `.dockerignore`, so that data is never committed, never baked into an image, and never left behind on an unmounted path.
+8. **Deleting stays a person's choice.** The only things that may remove data are the buttons a member or admin presses on purpose (delete this post, forget this send). Do not add code that deletes in bulk, on a timer or as a side effect, beyond what already exists.
+9. **Pushing to the outer site only adds or updates.** Whatever sends pieces from the forum to the landing page (`server/src/outer.mjs`) may write its own files there and nothing else; it must never remove or overwrite files it did not make.
+
+## Before handing work over
+
+- State whether the change includes a migration, and that it only adds.
+- Run `npm test` in `server/`.
+- If any existing data had to change shape, say exactly what was changed and where the backup is.

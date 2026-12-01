@@ -93,6 +93,9 @@ before(async () => {
       TWILIO_FROM: "+15005550006",
       TWILIO_API: `http://127.0.0.1:${carrier.address().port}`,
       TEXT_GAP_MS: "5",
+      // the texts the forum sends are put away unless they are asked for. They are asked for here, so that
+      // what is kept for the day they come back is still held to what it did; a forum without them is tested apart, below
+      TEXTS: "on",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -223,10 +226,15 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
 
   for (const who of ["lillian", "zan"]) {
     const page = await read("/invitations", who);
-    assert.match(page, /<h1 class="page-title">Invitations<\/h1>/);
-    // the members are listed there, each by name and screen name, and under them whoever is invited
+    assert.match(page, /<h1 class="page-title">Member Log<\/h1>/);
+    // the members are listed there, each by name, screen name, number and role, and under them whoever is invited, by the same
     assert.match(page, /Mira Okafor/);
-    assert.match(page, /<span class="members__username">mira<\/span>/);
+    assert.match(page, /<td class="members__username">mira<\/td>/);
+    for (const table of page.match(/<table class="members members--roles members--log[^"]*">[\s\S]*?<\/thead>/g))
+      assert.deepEqual(
+        [...table.matchAll(/<th scope="col">([A-Z][^<]+)/g)].map((found) => found[1]).slice(0, 4),
+        ["Name", "Screen name", "Phone", "Role"]
+      );
     const [members, invited] = page.split('id="invited"');
     assert.doesNotMatch(members, /Ada Quill/, "nobody put down stands among the members");
     assert.match(invited, /Ada Quill/);
@@ -236,7 +244,7 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
     // and in full where it is changed
     assert.match(await read(`/invitations/${ada.id}`, who), /value="\+14155550101"/);
     // someone is invited from a page of its own, which the list leads to, and the texts are kept on another
-    assert.match(page, /<a class="button" href="\/invitations\/new">Invite<\/a>/);
+    assert.match(page, /<a class="button button--small" href="\/invitations\/new">Invite<\/a>/);
     assert.match(page, /href="\/invitations\/texts"/);
     for (const path of ["/invitations/new", "/invitations/texts"]) assert.equal((await get(path, who)).status, 200, path);
     // the menu leads there, and so does where the members used to be listed
@@ -249,9 +257,9 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
 
   // a sub-admin given everything there is to give, the members included, sees the members and nobody who is only invited
   const hers = await read("/invitations", "mira");
-  assert.match(hers, /<h1 class="page-title">Invitations<\/h1>/);
+  assert.match(hers, /<h1 class="page-title">Member Log<\/h1>/);
   assert.match(hers, /Lillian Tern/);
-  assert.doesNotMatch(hers, /Ada Quill|0101|id="invited"|href="\/invitations\/new"|href="\/invitations\/texts"/);
+  assert.doesNotMatch(hers, /Ada Quill|0101|id="invited"|href="\/invitations\/new"|href="\/invitations\/texts"|>Phone<|numbers__number/);
   assert.match(await read("/", "mira"), /href="\/invitations"/);
   for (const path of [`/invitations/${ada.id}`, "/invitations/new", "/invitations/texts"]) assert.equal((await get(path, "mira")).status, 404, path);
   assert.equal((await post("/invitations", "mira", { name: "Someone Else", number: "+14155550199" })).status, 404);
@@ -328,7 +336,7 @@ let centre;
 
 test("the announcement goes to everyone not yet written to, in order, each with a link of their own", async () => {
   centre = posts.create({ authorId: people.lillian.id, title: "The centre of it", body: "What everything else is about.", status: "published" });
-  posts.setCentre(centre);
+  posts.pin(centre);
   await putDown("Dov Hale", "+14155550104");
 
   assert.equal(sentTo(await post("/invitations/tell", "lillian", { which: "first" })), "/invitations?done=begun");
@@ -404,8 +412,11 @@ test("a link leads to a page where the account is taken up with a password, and 
   assert.equal((await get(path)).status, 404);
   assert.equal((await post(path, null, { username: "ada.second", password: "four unrelated words here" })).status, 404);
   assert.equal(users.byUsername("ada.second"), undefined);
+  // she is among the members from then on, with the end of the number she was invited by, and no longer among those invited
+  const [members, invited = ""] = (await read("/invitations", "lillian")).split('id="invited"');
+  assert.match(members, /<strong><a href="\/m\/ada\.quill">Ada Quill<\/a><\/strong[\s\S]*?<td class="members__username">ada\.quill<\/td>\s*<td class="numbers__number">•+ 0101/);
+  assert.doesNotMatch(invited, /Ada Quill/);
   // and she is not written to about it again
-  assert.match(await read("/invitations", "lillian"), /Taken up/);
   assert.equal((await post(`/invitations/${numbers.contacts.all()[0].id}/tell`, "lillian")).status, 409);
 
   // a link that was never sent leads nowhere, and says no more than one that has ended
@@ -503,14 +514,14 @@ test("someone who has asked the carrier for nothing more is written to no more, 
 test("a member is told of new pieces unless they say otherwise, and of every change to the corpus if they ask; only the main admin sends", async () => {
   // new pieces are ticked to begin with, and changes to the corpus are not
   const preferences = await read("/account", "ada");
-  assert.match(preferences, /Notified of all new pieces/);
-  assert.match(preferences, /Notified of all changes to corpus/);
+  assert.match(preferences, /<span class="grant__name">New Pieces<\/span>/);
+  assert.match(preferences, /<span class="grant__name">All additions, including antecedents<\/span>/);
   assert.match(preferences, /value="pieces" checked/);
   assert.doesNotMatch(preferences, /value="corpus" checked/);
   assert.match(preferences, /Sent as a text to the number you were invited by/);
   assert.equal(users.byId(people.ada.id).texts, "pieces");
-  // a member who did not come by an invitation chooses as well, and is told there is no number to reach them by
-  assert.match(await read("/account", "mira"), /There is no number for you here yet/);
+  // a member who did not come by an invitation chooses as well; nothing is said of there being no number to reach them by
+  assert.doesNotMatch(await read("/account", "mira"), /There is no number for you here|Sent as a text/);
   assert.equal(sentTo(await post("/account/texts", "mira", { texts: "corpus" })), "/account?done=texts#notifications");
   assert.equal(users.byId(people.mira.id).texts, "corpus");
   assert.match(await read("/account", "mira"), /value="corpus" checked/);
@@ -702,13 +713,15 @@ test("a link passed on by hand is taken up as one in a text is, and whoever came
   assert.ok(contact.accepted_at);
   assert.equal((await post(`/invitations/${contact.id}/link`, "zan")).status, 409);
   const list = await read("/invitations", "zan");
-  assert.match(list, /Taken up/);
+  const [among, waiting = ""] = list.split('id="invited"');
+  assert.match(among, new RegExp(`<a href="/m/${ivo.username}">${ivo.name}</a>`), "they are among the members");
+  assert.doesNotMatch(waiting, new RegExp(ivo.name));
   assert.doesNotMatch(list, new RegExp(`action="/invitations/${contact.id}/link"`));
 
-  // they say what they would be told of, as any member does, and are told that no number is kept to tell them by
+  // they say what they would be told of, as any member does; nothing is said of there being no number to tell them by
   const account = await read("/account", "ivo");
   assert.match(account, /value="pieces" checked/);
-  assert.match(account, /There is no number for you here yet/);
+  assert.doesNotMatch(account, /There is no number for you here|Sent as a text/);
   assert.equal(sentTo(await post("/account/texts", "ivo", {})), "/account?done=texts#notifications");
   assert.equal(users.byId(ivo.id).texts, "");
 });
@@ -772,7 +785,7 @@ test("someone is invited with a screen name proposed for them, an address and a 
   const list = await read("/invitations", "zan");
   assert.match(list, /n•••@example\.org/);
   assert.doesNotMatch(list, /nel@example\.org/);
-  assert.match(list, /<span class="members__username">SisterNel<\/span>/);
+  assert.match(list, /<td class="members__username">SisterNel<\/td>/);
   assert.match(await read(`/invitations/${nel.id}`, "zan"), /value="nel@example\.org"/);
 
   // a role there is not yet is made by typing it, and is in every list from then on
@@ -856,6 +869,117 @@ test("no number is kept as it is, said by the server, or shown on any page but t
   }
 });
 
+test("the log keeps a number for a member as it does for someone invited: an admin gives one, changes it and takes it away", async () => {
+  const edit = `/members/${people.mira.id}/edit`;
+  const save = (fields, who = "zan") => post(edit, who, { name: "Mira Okafor", username: "mira", ...fields });
+  const hers = () => numbers.contacts.byUser(people.mira.id);
+  const count = numbers.contacts.count();
+  // she came by no invitation, so there is none yet; the page she is changed on asks for one
+  assert.equal(hers(), null);
+  assert.match(await read(edit, "zan"), /<label for="number">Phone number<\/label>\s*<input id="number" name="number" value=""/);
+  // what is typed must be a number, and nobody else's
+  for (const [number, said] of [
+    ["tomorrow", /not a telephone number/],
+    ["+1 415 555 0101", /in the log already/],
+  ]) {
+    const refused = await save({ number });
+    assert.equal(refused.status, 422, number);
+    assert.match(await refused.text(), said);
+  }
+  assert.equal(hers(), null);
+  // given, it is kept sealed with her account, as one who has come in
+  assert.equal(sentTo(await save({ number: "415 555 0177" })), "/invitations?done=saved");
+  assert.equal(numbers.open(hers().number), "+14155550177");
+  assert.ok(hers().accepted_at, "she is not someone still to be invited");
+  assert.equal(numbers.contacts.count(), count + 1);
+  assert.ok(!everythingKept().includes("4155550177"), "the number is not in what the forum keeps as it is");
+  // the log shows its end in her row, and not among those invited; in full it is only on the page it is changed on
+  for (const who of ["lillian", "zan"]) {
+    const [members, invited = ""] = (await read("/invitations", who)).split('id="invited"');
+    assert.match(members, /<td class="members__username">mira<\/td>\s*<td class="numbers__number">•+ 0177/);
+    assert.doesNotMatch(members + invited, /4155550177/);
+    assert.doesNotMatch(invited, /Mira Okafor/);
+  }
+  assert.match(await read(edit, "zan"), /name="number" value="\+14155550177"/);
+  // a form that does not ask for it leaves it as it is, and so does the same number again
+  assert.equal(sentTo(await post(edit, "zan", { name: "Mira Okafor", username: "mira" })), "/invitations?done=saved");
+  sentTo(await save({ number: "+14155550177" }));
+  assert.equal(numbers.open(hers().number), "+14155550177");
+  // changed, it is the new one; emptied, none is kept, and nothing else of her is touched
+  sentTo(await save({ number: "+1 415 555 0178" }));
+  assert.equal(numbers.open(hers().number), "+14155550178");
+  sentTo(await save({ number: "" }));
+  assert.equal(hers().number, null);
+  assert.equal(users.byId(people.mira.id).name, "Mira Okafor");
+  assert.match(await read("/invitations", "zan"), /<td class="members__username">mira<\/td>\s*<td class="numbers__number"><span class="members__none">—<\/span>/);
+  // it is an admin's to do: a sub-admin who manages the members has no way to
+  assert.equal((await get(edit, "mira")).status, 403);
+  assert.equal((await save({ number: "+14155550179" }, "mira")).status, 403);
+  assert.equal(hers().number, null);
+  // (and so that what follows finds no one it does not expect, she is taken off again)
+  db.prepare("DELETE FROM contacts WHERE id = ?").run(hers().id);
+});
+
+test("unless they are asked for the forum sends no texts: the pages they are written and sent from are not there, and whoever is invited is handed a link", async () => {
+  const port = await freePort();
+  const quiet = spawn(process.execPath, ["server.mjs"], {
+    cwd: SERVER_ROOT,
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: scratch, PUBLIC_URL: "", LATEX: "off", PACE: "off", TEXTS: "" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  try {
+    await new Promise((ready, fail) => {
+      quiet.once("error", fail);
+      quiet.once("exit", (code) => fail(new Error(`the forum without texts stopped early (${code})`)));
+      quiet.stdout.on("data", (chunk) => String(chunk).includes("listening") && ready());
+    });
+    const at = `http://127.0.0.1:${port}`;
+    const ask = (path, fields, who = "lillian") => {
+      const headers = { Origin: at, Cookie: people[who].cookie };
+      if (!fields) return fetch(at + path, { redirect: "manual", headers });
+      return fetch(at + path, { method: "POST", redirect: "manual", headers, body: new URLSearchParams({ ...fields, _csrf: people[who].csrf }) });
+    };
+    const before = carried.length;
+    const piece = posts.create({ authorId: people.lillian.id, title: "Told of by hand", body: "No text goes out.", status: "published" });
+    const waiting = numbers.contacts.all().find((each) => !each.accepted_at && each.number);
+    assert.ok(waiting, "someone with a number is still to come");
+
+    // the log is there as it was, with everyone in it and the ends of their numbers; nothing in it leads to a text
+    const log = await (await ask("/invitations")).text();
+    assert.match(log, /<h1 class="page-title">Member Log<\/h1>/);
+    assert.match(log, new RegExp(waiting.name));
+    assert.match(log, /•+ \d{4}/);
+    assert.match(log, /<a class="button button--small" href="\/invitations\/new">Invite<\/a>/);
+    assert.doesNotMatch(log, /href="\/invitations\/texts"|\/tell"|Text them|Text once more/);
+    // the pages the texts were written and sent from are not there, even for the main admin
+    assert.equal((await ask("/invitations/texts")).status, 404);
+    assert.equal((await ask("/invitations/words", { invite: "{link}", again: "{link}", piece: "{link}" })).status, 404);
+    assert.equal((await ask("/invitations/try", { number: "+14155550199" })).status, 404);
+    assert.equal((await ask("/invitations/tell", { which: "first" })).status, 404);
+    assert.equal((await ask(`/invitations/${waiting.id}/tell`, {})).status, 404);
+    // nor is a piece texted about: its page does not offer it, and the address is not there
+    assert.doesNotMatch(await (await ask(`/p/${piece}`)).text(), /\/text"|Text it/);
+    assert.equal((await ask(`/p/${piece}/text`)).status, 404);
+    assert.equal((await ask(`/p/${piece}/text`, {})).status, 404);
+    // preferences say nothing of a text
+    assert.doesNotMatch(await (await ask("/account", null, "ada")).text(), /Sent as a text/);
+    // someone is still invited, and given a link to be passed on by hand
+    const told = numbers.contacts.byId(waiting.id).told;
+    const made = await ask(`/invitations/${waiting.id}/link`, {});
+    assert.equal(made.status, 200);
+    assert.match(await made.text(), new RegExp(`<code id="issued-link">${at}/welcome/[\\w-]{24}</code>`));
+    assert.equal(numbers.contacts.byId(waiting.id).told, told);
+    // nothing was sent, and nothing that was kept of the texts has gone
+    assert.equal(carried.length, before);
+    assert.ok(db.prepare("SELECT COUNT(*) AS n FROM contacts WHERE told > 0").get().n > 0, "who was texted before is still on record");
+  } finally {
+    quiet.removeAllListeners("exit");
+    const gone = new Promise((done) => quiet.once("exit", done));
+    quiet.kill();
+    await gone;
+  }
+});
+
 test("without a key no number is taken, and without a texting account nothing is sent; a link can still be made and taken up", async () => {
   const port = await freePort();
   const bare = spawn(process.execPath, ["server.mjs"], {
@@ -872,6 +996,7 @@ test("without a key no number is taken, and without a texting account nothing is
       TWILIO_ACCOUNT_SID: "",
       TWILIO_AUTH_TOKEN: "",
       TWILIO_FROM: "",
+      TEXTS: "on",
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -920,9 +1045,15 @@ test("without a key no number is taken, and without a texting account nothing is
     const taken = await fetch(link, { method: "POST", redirect: "manual", headers: { Origin: at }, body: new URLSearchParams({ username: "hal", password: "four words for hal ives" }) });
     assert.equal(taken.status, 303);
     assert.equal(users.byUsername("hal").name, "Hal Ives");
-    // a member who came by an invitation is told that nothing can be sent them, and what they choose is kept all the same
+    // a member who came by an invitation is not told that anything will be sent them, and what they choose is kept all the same
     const account = await fetch(`${at}/account`, { headers: { Cookie: people.ada.cookie } });
-    assert.match(await account.text(), /There is no number for you here yet/);
+    assert.doesNotMatch(await account.text(), /There is no number for you here|Sent as a text/);
+    // and a member's number can be neither kept nor changed, which the page it would be typed on says
+    const member = await (await ask(`/members/${people.mira.id}/edit`)).text();
+    assert.match(member, /A number cannot be kept or changed until NUMBERS_KEY is set/);
+    assert.doesNotMatch(member, /name="number"/);
+    assert.equal((await ask(`/members/${people.mira.id}/edit`, { name: "Mira Okafor", username: "mira", number: "+14155550177" })).status, 422);
+    assert.equal(numbers.contacts.byUser(people.mira.id), null);
   } finally {
     bare.removeAllListeners("exit");
     const gone = new Promise((done) => bare.once("exit", done));

@@ -11,7 +11,7 @@ import { wordCount } from "./diff.mjs";
 import { markAddress } from "./mark.mjs";
 import { can, held, isSubAdmin, PERMISSIONS, scribes, standing } from "./permissions.mjs";
 import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, typeset } from "./render.mjs";
-import { statusName, statusOf, STATUSES } from "./status.mjs";
+import { isPublished, stageName, stageOf, STAGES } from "./status.mjs";
 import { byline, MOST_ANNOTATION, outwardLink } from "./works.mjs";
 
 class Markup {
@@ -62,7 +62,7 @@ const VINE = shared("vine.svg");
 const VINE_TIP = shared("vine-tip.svg");
 
 /* how a page can look, and the colour a phone's browser frames each in */
-const THEMES = { paper: "#e4d9c4", night: "#0b0a08" };
+const THEMES = { paper: "#efe3cc", night: "#0b0a08" };
 
 export const csrfField = (session) => html`<input type="hidden" name="_csrf" value="${session.csrf}" />`;
 
@@ -70,8 +70,8 @@ export const csrfField = (session) => html`<input type="hidden" name="_csrf" val
 export const wordmark = html`<span class="mark__cap" aria-hidden="true">G</span
   ><span aria-hidden="true">esserit</span><span class="visually-hidden">Gesserit</span>`;
 
-/* at the head of every page inside, the name is its first letter and nothing more */
-const monogram = html`<span class="mark__cap" aria-hidden="true">G</span><span class="visually-hidden">Gesserit</span>`;
+/* at the head of every page inside, the name is its first letter and nothing more: the illuminated initial, its ornament in gold beneath it */
+const monogram = html`<span class="initial" data-letter="G" aria-hidden="true">G</span><span class="visually-hidden">Gesserit</span>`;
 
 /** the address of something the forum serves of its own, which changes when any of it does */
 export const asset = (file) => `/static/${file}?v=${VERSION}`;
@@ -132,6 +132,8 @@ const glyph = (paths) =>
 const GLYPHS = {
   messages: glyph('<path d="M4.5 5.5h15v10.5h-8.2L7 19.6V16H4.5z" /><path d="M8.2 9.4h7.6M8.2 12.2h5" />'),
   signOut: glyph('<path d="M13.5 4.5h-8v15h8" /><path d="M10 12h10.5M17 8.2l3.8 3.8-3.8 3.8" />'),
+  // a pin, for the piece that is pinned to the head of the succession
+  pin: glyph('<path d="M9 4.5h6l-1 5.2 2.8 3.3H7.2L10 9.7z" /><path d="M12 13v6.5" />'),
 };
 
 /* which of the places in the menu each page belongs to */
@@ -162,10 +164,11 @@ const vine = (side) =>
 /**
  * A signed-in page. `current` names the page this is, which says which entry
  * of the menu it stands under: Editorial, for those who keep the corpus;
- * Corpus; Stream, which is the main admin's; Invitations, for those who keep
- * the members; and Preferences. `width` is "wide" for tables, "full" for the
- * widest of those, "desk" for the page a piece is written on, and "sheet" for
- * the corpus. The formula stylesheet comes with any page that has a formula
+ * Corpus; the Member Log, for those who keep the members; Stream, which is
+ * the main admin's; and Preferences. `width` is "wide" for tables, "full" for
+ * the widest of those, "ledger" for the list of every piece, "piece" for a
+ * piece's own page, "desk" for the page a piece is written on, and "sheet"
+ * for the corpus. The formula stylesheet comes with any page that has a formula
  * on it, or with `math`. Every page stands between the leaves of the landing
  * page, where the window has room for them.
  */
@@ -201,8 +204,8 @@ export function page({ title, session, main, width = "", current = "", scripts =
         <a class="masthead__mark" href="${keeps ? "/" : "/corpus"}">${monogram}</a>
         <nav class="masthead__nav" aria-label="Site">
           ${keeps && item("editorial", "editorial", "/", "Editorial")} ${item("corpus", "corpus", "/corpus", "Corpus")}
+          ${may(session, "members") && item("invitations", "invitations", "/invitations", "Member Log")}
           ${session.main && item("stream", "stream", "/stream", "Stream")}
-          ${may(session, "members") && item("invitations", "invitations", "/invitations", "Invitations")}
           ${item("preferences", "account", "/account", "Preferences")}
         </nav>
         <div class="masthead__you">
@@ -310,7 +313,7 @@ const searchBox = ({ q = "", wide = false } = {}) =>
       spellcheck="false"
       ${wide && raw("autofocus")}
     />
-    <button class="${wide ? "button" : "link"}" type="submit">Find</button>
+    <button class="${wide ? "button button--small" : "link"}" type="submit">Find</button>
   </form>`;
 
 /** a passage with the words that were searched for marked in it */
@@ -365,13 +368,8 @@ export function searchPage({ session, q, found }) {
     session,
     current: "search",
     main: html`
-      <h1 class="page-title">Search</h1>
+      <h1 class="page-title page-title--search">Search</h1>
       ${searchBox({ q, wide: true })}
-      ${!found &&
-      html`<p class="hint">
-        A few words, all of which must be there, in any order. What is written here is searched, with the
-        antecedents${config.margins && " and the notes in the margins"}${config.projects && ", and the pages of the projects you can read"}.
-      </p>`}
       ${found?.short && html`<p class="empty empty--notes">Give at least two letters to look for.</p>`}
       ${found &&
       !found.short &&
@@ -379,8 +377,10 @@ export function searchPage({ session, q, found }) {
       html`<p class="empty empty--notes">
         Nothing here has ${found.words.length > 1 ? "all of those words" : "that word"}. Try fewer words, or part of one.
       </p>`}
-      ${found && part("In what is written", found.posts, post)} ${found && part("In the margins", found.notes, note)}
+      ${found && part("Existing", found.posts, post)} ${found && part("In the margins", found.notes, note)}
       ${found && part("In projects", found.pages, projectPage)}
+      ${/* the search is asked from Editorial, and the way back there stands at the foot of the page, before and after anything is found */ ""}
+      ${scribes(session.user) && html`<p class="page-foot"><a class="button button--quiet button--small" href="/">Return to Editorial</a></p>`}
     `,
   });
 }
@@ -418,32 +418,56 @@ const LAYERS = [
   { kind: "work", name: "Antecedent", none: "No antecedent has been added yet." },
 ];
 
+/* what a piece with no title is called in the list of every piece */
+const UNTITLED = "[Untitled]";
+
 /**
  * Editorial: where the corpus is kept from. Every piece there is, in two
  * tables: the succession, which is what is written here, and the
- * antecedents. Each piece has its status, which its keeper says, and the way
- * to change it; and each table is in the order its keeper has put it in,
- * which those who edit change by dragging a row. A title is set in italic in
- * both, as a work's is.
+ * antecedents. Each piece has its status, which its keeper says; a box that
+ * says whether it is published, which is what puts it on the corpus; a box
+ * that says whether it is for the wider public; and the way to change it.
+ * Each table is in the order its keeper has put it in, which those who edit
+ * change by dragging a row. One piece of the succession can be pinned: it
+ * stands first, apart from the order of the rest, and is the piece the
+ * corpus is drawn around. `pinned` is its id. A piece with no title is
+ * listed as untitled.
  */
-export function scribePage({ session, pieces, projects = null }) {
+export function scribePage({ session, pieces, pinned = null, projects = null }) {
   const edits = may(session, "edit");
   const writes = may(session, "write");
+  /* a box that is saved as it is ticked: the form sends "0" with it, so that the box left empty is an answer too */
+  const box = ({ post, name, on, label, action }) =>
+    html`<form method="post" action="${action}" data-tick>
+      ${csrfField(session)}
+      <input type="hidden" name="${name}" value="0" />
+      <label class="visually-hidden" for="${name}-${post.id}">${label}</label>
+      <input type="checkbox" id="${name}-${post.id}" name="${name}" value="1" ${on && raw("checked")} />
+      <button class="link" type="submit">Set</button>
+    </form>`;
+  const tick = (on, label) => (on ? html`<span class="ledger__yes" title="${label}">✓<span class="visually-hidden">${label}</span></span>` : "");
   const row = (post) => {
     const work = post.kind === "work";
     // those who edit change any piece; those who publish, what is theirs
     const mine = edits || (writes && post.author_id === session.user.id);
-    const name = named(post.title, post.body, 80);
+    const name = post.title || UNTITLED;
     const by = work && byline(post, { short: true });
-    return html`<tr data-id="${post.id}">
+    const isPinned = post.id === pinned;
+    // a piece of the succession that has a title can be pinned, and no other
+    const pins = edits && !work && !post.parent_id && Boolean(post.title);
+    return html`<tr data-id="${post.id}"${isPinned && raw(' class="is-pinned"')}>
       ${edits &&
       html`<td class="ledger__move">
-        <button class="ledger__grip" type="button" data-grip aria-label="Move ${name}: drag it, or use the arrow keys" hidden>
-          <span aria-hidden="true">⠿</span>
-        </button>
+        ${isPinned
+          ? html`<span class="ledger__pin" title="Pinned: it stands first, and the corpus is drawn around it">${GLYPHS.pin}<span class="visually-hidden">Pinned</span></span>`
+          : html`<button class="ledger__grip" type="button" data-grip aria-label="Move ${name}: drag it, or use the arrow keys" hidden>
+              <span aria-hidden="true">⠿</span>
+            </button>`}
       </td>`}
-      <td>
-        <strong><a href="/p/${post.id}"><cite>${work ? post.title : titled(post, 80)}</cite></a></strong>
+      <td class="ledger__title">
+        <strong
+          ><a href="/p/${post.id}">${post.title ? html`${post.title}${post.hand && html`<sup class="hand">${post.hand}</sup>`}` : html`<span class="ledger__untitled">${UNTITLED}</span>`}</a></strong
+        >
         ${by && html`<span class="ledger__more">${by}</span>`}
       </td>
       <td class="ledger__status">
@@ -452,36 +476,59 @@ export function scribePage({ session, pieces, projects = null }) {
               ${csrfField(session)}
               <label class="visually-hidden" for="status-${post.id}">Status of ${name}</label>
               <select id="status-${post.id}" name="status">
-                ${STATUSES.map(({ key, name: label }) => html`<option value="${key}" ${key === statusOf(post) && raw("selected")}>${label}</option>`)}
+                ${STAGES.map(({ key, name: label }) => html`<option value="${key}" ${key === stageOf(post) && raw("selected")}>${label}</option>`)}
               </select>
               <button class="link" type="submit">Set</button>
             </form>`
-          : statusName(post)}
+          : stageName(post)}
       </td>
-      <td class="members__actions">${mine && html`<a class="link" href="/p/${post.id}/edit">Edit</a>`}</td>
+      <td class="ledger__tick">
+        ${mine
+          ? box({ post, name: "published", on: isPublished(post), label: `${name} is published`, action: `/p/${post.id}/published` })
+          : tick(isPublished(post), "Published")}
+      </td>
+      <td class="ledger__tick">
+        ${edits
+          ? box({ post, name: "missionaria", on: Boolean(post.missionaria), label: `${name} is Missionaria`, action: `/p/${post.id}/missionaria` })
+          : tick(Boolean(post.missionaria), "Missionaria")}
+      </td>
+      <td class="members__actions">
+        ${(pins || isPinned) &&
+        html`<form method="post" action="/p/${post.id}/pin">
+          ${csrfField(session)} ${isPinned && html`<input type="hidden" name="off" value="1" />`}
+          <button class="link" type="submit">${isPinned ? "Unpin" : "Pin"}</button>
+        </form>`}
+        ${mine && html`<a class="link" href="/p/${post.id}/edit">Edit</a>`}
+      </td>
     </tr>`;
   };
   const table = ({ kind, name, none }) => {
-    const rows = pieces.filter((post) => post.kind === kind);
+    const all = pieces.filter((post) => post.kind === kind);
+    // the piece that is pinned stands first in a body of its own, outside the order the rest are dragged into
+    const first = all.filter((post) => post.id === pinned);
+    const rows = all.filter((post) => post.id !== pinned);
     return html`<table class="members ledger">
         <thead>
           <tr>
             ${edits && html`<th class="ledger__move"><span class="visually-hidden">Order</span></th>`}
             <th scope="col">${name}</th>
             <th scope="col">Status</th>
+            <th scope="col" class="ledger__tick">Published</th>
+            <th scope="col" class="ledger__tick">Missionaria</th>
             <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
+        ${first.length > 0 && html`<tbody class="ledger__pinned">${first.map(row)}</tbody>`}
         <tbody ${edits && raw("data-order")}>
           ${rows.map(row)}
         </tbody>
       </table>
-      ${rows.length === 0 && html`<p class="empty empty--notes ledger__none">${none}</p>`}`;
+      ${all.length === 0 && html`<p class="empty empty--notes ledger__none">${none}</p>`}`;
   };
   return page({
     title: "Editorial",
     session,
-    width: "wide",
+    width: "ledger",
     current: "editorial",
     scripts: ["scribe"],
     main: html`
@@ -490,7 +537,7 @@ export function scribePage({ session, pieces, projects = null }) {
         ${searchBox()}
       </div>
       ${(writes || edits) &&
-      html`<p class="page-head__acts page-head__acts--end"><a class="button" href="/write">New Piece</a></p>`}
+      html`<p class="page-head__acts page-head__acts--end"><a class="button button--small" href="/write">New Piece</a></p>`}
       ${projects && shelf(projects)}
       ${LAYERS.map(table)}
       ${edits &&
@@ -712,7 +759,11 @@ function thread(note, n, context) {
  */
 export const annotationOf = (text) => raw(renderPost(text));
 
-/** `text` is what is said, which is there to be folded only where something has been: the essay at the centre has claims, and every other piece an annotation */
+/**
+ * `text` is what is said, which is there to be folded only where something has been. Only an
+ * antecedent has an annotation; of what is written here, the piece at the centre has its claims,
+ * `centre`, and no other has anything said of it.
+ */
 const annotated = (text, centre = false) =>
   text?.trim() &&
   html`<details class="fold annotation">
@@ -722,13 +773,13 @@ const annotated = (text, centre = false) =>
 
 /**
  * What can be done with a piece from its own page, set at the end of the line its title is on:
- * the way to where it stands on the corpus, and then, for those who may, the way to change it.
+ * for those who may, the way to change it, and then the way to where it stands on the corpus.
  */
 const pieceActs = ({ post, mayEdit, numbers }) =>
   [
-    post.status === "published" && html`<a href="/corpus#p${post.id}">Link to Corpus</a>`,
     mayEdit && html`<a href="/p/${post.id}/edit">Edit</a>`,
-    post.status === "published" && numbers && html`<a href="/p/${post.id}/text">Text it</a>`,
+    post.status === "published" && html`<a href="/corpus#p${post.id}">Find in Corpus</a>`,
+    config.texts && post.status === "published" && numbers && html`<a href="/p/${post.id}/text">Text it</a>`,
   ].filter(Boolean);
 
 /**
@@ -776,7 +827,7 @@ export function postPage({
   const mayEdit = may(session, "edit") || (session.user.id === post.author_id && may(session, "write"));
   const work = post.kind === "work";
   if (work)
-    return page({ title: post.title, session, current: "work", main: workArticle({ post, mayEdit, numbers }) });
+    return page({ title: post.title, session, width: "piece", current: "work", main: workArticle({ post, mayEdit, numbers }) });
 
   // the margins of a piece, and the commentaries that answer it, are put away with a switch
   const margins = config.margins;
@@ -785,7 +836,7 @@ export function postPage({
   // what stands under the title: how far along it is, until it is published, and what marks it.
   // When it was written is not said, of this or of any piece; nor that it stands at the centre of the corpus.
   const meta = [
-    draft && html`<span>${statusName(post)}</span>`,
+    draft && html`<span>${stageName(post)}</span>`,
     config.versions &&
       post.version > 1 &&
       html`<span
@@ -796,11 +847,11 @@ export function postPage({
     Boolean(post.missionaria) && may(session, "edit") && html`<span class="tag tag--quiet">Missionaria</span>`,
   ].filter(Boolean);
   const acts = pieceActs({ post, mayEdit, numbers });
-  // an article can be set at the centre of the corpus by those who edit what is written
-  const mayCentre = !centre && !draft && post.title && !post.parent_id && may(session, "edit");
   return page({
     title: named(post.title, post.body),
     session,
+    // a piece is read to the measure it was written at, which is wider than other pages are
+    width: "piece",
     current: "post",
     main: html`
       <article class="post">
@@ -812,12 +863,8 @@ export function postPage({
             ${acts.length > 0 && html`<p class="work__acts">${acts}</p>`}
           </div>
           ${meta.length > 0 && html`<p class="post__meta">${meta}</p>`}
-          ${annotated(post.annotation, centre)}
-          ${mayCentre &&
-          html`<form class="post__centre" method="post" action="/p/${post.id}/centre">
-            ${csrfField(session)}
-            <button class="link link--quiet" type="submit">Set this at the centre of the corpus</button>
-          </form>`}
+          ${/* which piece the corpus is drawn around is not chosen here: it is the one pinned in Editorial */ ""}
+          ${centre && annotated(post.annotation, true)}
         </header>
         <div class="prose" data-article data-post="${post.id}" data-version="${post.version ?? ""}">
           ${raw(renderPost(post.body, { initial: Boolean(post.title) }))}
@@ -1028,18 +1075,15 @@ export const curationChecks = (v) =>
   </div>`;
 
 /**
- * What those who edit say of a piece written here besides its words, as the
- * part of a form: `v` is what the form has, and `centre` says that the piece
- * is the essay the corpus is drawn around, of which what opens on the corpus
- * is its claims. The letter after its title is asked for beside the title.
- * The colour of its title is not asked for: one that shows and tells is the
- * lighter green.
+ * The claims of the piece the corpus is drawn around, as the part of the
+ * form it is changed with: they open under its title on the corpus and on
+ * its own page. No other piece written here has anything said of it there,
+ * so no other is asked for anything; an antecedent's annotation is its text.
  */
-export function curationFields({ v, centre = false }) {
+export function curationFields({ v }) {
   return html`<div class="curation">
-    <label for="annotation">${centre ? "Claims" : "Annotation"}</label>
-    <textarea id="annotation" name="annotation" rows="${centre ? 10 : 3}" maxlength="${MOST_ANNOTATION}">${v.annotation}</textarea>
-    ${curationChecks(v)}
+    <label for="annotation">Claims</label>
+    <textarea id="annotation" name="annotation" rows="10" maxlength="${MOST_ANNOTATION}">${v.annotation}</textarea>
   </div>`;
 }
 
@@ -1101,7 +1145,7 @@ export function writePage({ session, post, on, values, error, centre = false }) 
         <label for="body">Text</label>
         ${editorField({ body: v.body, needed: false })}
 
-        ${edits && curationFields({ v, centre })}
+        ${edits && centre && curationFields({ v })}
 
         ${config.versions &&
         published &&
@@ -1110,9 +1154,9 @@ export function writePage({ session, post, on, values, error, centre = false }) 
 
         <div class="compose__actions">
           ${published
-            ? html`<button class="button" type="submit" name="status" value="published">Save</button>`
-            : html`<button class="button" type="submit" name="status" value="published">Publish</button>
-                <button class="button button--quiet" type="submit" name="status" value="draft">Save</button>`}
+            ? html`<button class="button button--small" type="submit" name="status" value="published">Save</button>`
+            : html`<button class="button button--small" type="submit" name="status" value="published">Publish</button>
+                <button class="button button--quiet button--small" type="submit" name="status" value="draft">Save</button>`}
           <a class="compose__cancel" href="${back}">Cancel</a>
         </div>
       </form>
@@ -1442,24 +1486,26 @@ export function permissionsPage({ session, member }) {
 
 /* --------------------------------------------------------------- account */
 
-/* the lighting the pages can be read by, each shown as a leaf of itself */
+/* the lighting the pages can be read by, each shown as a leaf of itself: the light one is kept as "paper", which is what it was called */
 const LOOKS = [
-  { theme: "paper", name: "Paper" },
+  { theme: "paper", name: "Light" },
   { theme: "night", name: "Night" },
 ];
 
-/* what a member can ask to be told of: every new piece, which they are until they say otherwise, and every change to the corpus */
+/* what a member can ask to be told of: every new piece, which they are until they say otherwise, and everything added to the corpus */
 const TEXTS = [
-  { key: "pieces", name: "Notified of all new pieces" },
-  { key: "corpus", name: "Notified of all changes to corpus", says: "Antecedents added among them." },
+  { key: "pieces", name: "New Pieces" },
+  { key: "corpus", name: "All additions, including antecedents" },
 ];
 
 /**
  * A member's preferences: the lighting of the pages, their screen name,
  * their password, and what they are told of. `texts` is what they have
  * asked to be told of, as { wants, reached }: `reached` says there is a
- * number here to tell them by. `nameError` is what was the matter with a
- * screen name they asked for, and `username` what they typed.
+ * number here to tell them by. How they are to be told is not settled yet,
+ * and the heading says so; what they choose is kept for when it is.
+ * `nameError` is what was the matter with a screen name they asked for, and
+ * `username` what they typed.
  */
 export function accountPage({ session, error, nameError, username, said, texts = { wants: [], reached: false } }) {
   const look = session.user.theme || "paper";
@@ -1490,7 +1536,7 @@ export function accountPage({ session, error, nameError, username, said, texts =
       </form>
 
       <h2 class="section-title" id="screen-name">Screen name</h2>
-      <form class="form form--narrow password" method="post" action="/account/name#screen-name">
+      <form class="form form--narrow form--small password" method="post" action="/account/name#screen-name">
         ${csrfField(session)} ${notice(nameError)}
         <label class="visually-hidden" for="username">Screen name</label>
         <input
@@ -1504,11 +1550,11 @@ export function accountPage({ session, error, nameError, username, said, texts =
           required
         />
         <p class="hint">What you sign in with, and what others tag you by. Letters, digits, dots, dashes and underscores.</p>
-        <button class="button" type="submit">Change</button>
+        <button class="button button--small" type="submit">Change</button>
       </form>
 
       <h2 class="section-title" id="password">Change password</h2>
-      <form class="form form--narrow password" method="post" action="/account/password#password">
+      <form class="form form--narrow form--small password" method="post" action="/account/password#password">
         ${csrfField(session)} ${notice(error)}
         <label for="current">Current</label>
         <input id="current" name="current" type="password" autocomplete="current-password" required />
@@ -1522,11 +1568,11 @@ export function accountPage({ session, error, nameError, username, said, texts =
           maxlength="200"
           required
         />
-        <button class="button" type="submit">Change</button>
+        <button class="button button--small" type="submit">Change</button>
       </form>
 
-      <h2 class="section-title" id="notifications">Notifications</h2>
-      <form class="form form--narrow" method="post" action="/account/texts">
+      <h2 class="section-title" id="notifications">Notifications (TBD)</h2>
+      <form class="form form--narrow form--small" method="post" action="/account/texts">
         ${csrfField(session)}
         <div class="options grants">
           ${TEXTS.map(
@@ -1537,12 +1583,10 @@ export function accountPage({ session, error, nameError, username, said, texts =
               >`
           )}
         </div>
-        <p class="hint">
-          ${texts.reached
-            ? "Sent as a text to the number you were invited by. With neither ticked you are sent nothing."
-            : "There is no number for you here yet, so nothing can be sent; what you choose is kept for when there is."}
-        </p>
-        <button class="button" type="submit">Save</button>
+        ${config.texts &&
+        texts.reached &&
+        html`<p class="hint">Sent as a text to the number you were invited by. With neither ticked you are sent nothing.</p>`}
+        <p class="form__end"><button class="button button--small" type="submit">Save</button></p>
       </form>
     `,
   });

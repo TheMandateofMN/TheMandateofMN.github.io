@@ -20,7 +20,7 @@ function setOut({ nodes, edges }, how) {
   const key = JSON.stringify([
     how.name,
     // whatever a node's place or the room it takes is worked out from
-    nodes.map((node) => [node.id, node.kind, node.label, node.weight, node.main, node.hand, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.caps, node.origin]),
+    nodes.map((node) => [node.id, node.kind, node.label, node.weight, node.main, node.hand, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.caps]),
     edges,
   ]);
   let sheet = drawn.get(key);
@@ -65,7 +65,8 @@ export function saveWork(ctx, post) {
   const base = field(ctx, "base");
   if (base && base !== post.updated_at)
     return again(409, "This was changed while you were writing. What you wrote is still below; look at it as it now stands in another tab, then save again to put yours in its place.");
-  posts.update(post.id, { title: work.title, body: work.body, status: "published" });
+  // a work that was taken back is published again by being saved, and is then taken to be completed
+  posts.update(post.id, { title: work.title, body: work.body, status: "published", stage: post.status === "published" ? null : "finished" });
   posts.describe(post.id, work);
   if (curation) posts.curate(post.id, curation);
   postSaved(post.id, { by: ctx.session.user.id });
@@ -156,7 +157,7 @@ export function corpusRoutes(router) {
   router.post("/submit", publisher, form, (ctx) => {
     const { values, work, curation, error } = readSubmission(ctx);
     if (error) return send(ctx.res, 422, workView(ctx, { values, error }));
-    const id = posts.create({ authorId: ctx.session.user.id, title: work.title, body: work.body, status: "published", stage: "in-progress", work });
+    const id = posts.create({ authorId: ctx.session.user.id, title: work.title, body: work.body, status: "published", stage: "finished", work });
     if (curation) posts.curate(id, curation);
     postSaved(id, { by: ctx.session.user.id });
     redirect(ctx.res, `/p/${id}`);
@@ -164,13 +165,4 @@ export function corpusRoutes(router) {
 
   // a work was added from here, and the way may still be remembered
   router.get("/works/new", member, (ctx) => redirect(ctx.res, "/submit"));
-
-  /** sets an article at the centre of the corpus, which is then drawn around it */
-  router.post("/p/:id/centre", allowed("edit"), form, (ctx) => {
-    const post = posts.byId(numericId(ctx.params.id));
-    if (!post || post.status !== "published" || post.kind !== "writing" || !post.title || post.parent_id)
-      throw new HttpError(422, "Only a published article can stand at the centre of the corpus.");
-    posts.setCentre(post.id);
-    redirect(ctx.res, `/p/${post.id}`);
-  });
 }

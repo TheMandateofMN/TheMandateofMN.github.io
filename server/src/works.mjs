@@ -66,20 +66,25 @@ export function readWork(get) {
 
 /**
  * What a form says of a piece that is for those who keep the corpus to say, set straight:
- * { values, error }. `work` says the piece is one made elsewhere, whose annotation is its text
- * and is read with it; one written here has its own, and alone has a letter after its title.
+ * { values, error }. Only what the form asks for is in `values`, and only that is saved: the
+ * rest of what is kept of the piece stays as it is. `work` says the piece is one made elsewhere,
+ * whose annotation is its text and is read with it, and of which the form asks whether it shows
+ * and tells and whether it is for the wider public. One written here has a letter after its
+ * title; and where it is the piece the corpus is drawn around, `centre`, its claims. No other
+ * piece written here has anything said of it on the corpus, and whether one is for the wider
+ * public is said in the list of every piece.
  */
-export function readCuration(get, { work }) {
-  const values = {
-    annotation: work ? "" : String(get("annotation") ?? "").replace(/\r\n?/g, "\n").trim(),
-    showTell: get("show_tell") === "1",
-    missionaria: get("missionaria") === "1",
-    hand: work ? "" : oneLine(get("hand")),
-  };
+export function readCuration(get, { work, centre = false }) {
+  const values = work
+    ? { showTell: get("show_tell") === "1", missionaria: get("missionaria") === "1" }
+    : {
+        hand: oneLine(get("hand")),
+        ...(centre && { annotation: String(get("annotation") ?? "").replace(/\r\n?/g, "\n").trim() }),
+      };
   const error =
-    values.annotation.length > MOST_ANNOTATION
-      ? `Keep what opens on the corpus under ${MOST_ANNOTATION} characters.`
-      : !/^[\p{L}\p{N}]*$/u.test(values.hand) || [...values.hand].length > MOST_HAND
+    (values.annotation ?? "").length > MOST_ANNOTATION
+      ? `Keep the claims under ${MOST_ANNOTATION} characters.`
+      : !/^[\p{L}\p{N}]*$/u.test(values.hand ?? "") || [...(values.hand ?? "")].length > MOST_HAND
         ? "The superscript is one letter, or two: B, C."
         : null;
   return { values, error };

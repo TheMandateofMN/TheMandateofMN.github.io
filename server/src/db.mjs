@@ -627,6 +627,36 @@ const MIGRATIONS = [
     if (centre)
       db.prepare("UPDATE posts SET annotation = ? WHERE id = ? AND (annotation IS NULL OR trim(annotation) = '')").run(FIRST_CLAIMS, centre.id);
   },
+
+  // 18: four stages again, with whether a piece is published said apart from them; and the piece that is pinned
+  (db) => {
+    db.exec(`
+      -- A piece is not started, in progress, drafted or completed, and whether it is published is
+      -- said beside that. What is published was said to be nothing else until now, and is taken
+      -- to be completed: its keeper says otherwise where it is not. Nothing unpublished changes.
+      UPDATE posts SET stage = 'finished' WHERE status = 'published' AND stage = 'in-progress';
+    `);
+    // The piece that is pinned to the head of the succession is the one the corpus is drawn around:
+    // the two are one thing, kept under 'corpus_centre'. Where nothing was chosen, the corpus was
+    // drawn around the earliest article of the canon; that one is written down as chosen, so that
+    // it is pinned and the corpus stays as it is. Something already chosen is left alone.
+    const chosen = db.prepare("SELECT value FROM settings WHERE key = 'corpus_centre'").get();
+    const stands = chosen && db.prepare("SELECT 1 FROM posts WHERE id = CAST(? AS INTEGER) AND kind = 'writing'").get(chosen.value);
+    if (!stands) {
+      const centre = db
+        .prepare(
+          `SELECT posts.id FROM posts
+           WHERE posts.status = 'published' AND posts.kind = 'writing' AND posts.title IS NOT NULL
+           ORDER BY posts.parent_id IS NOT NULL, posts.author_id = ${MAIN_ADMIN} DESC, posts.published_at, posts.id
+           LIMIT 1`
+        )
+        .get();
+      if (centre)
+        db.prepare("INSERT INTO settings (key, value) VALUES ('corpus_centre', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(
+          String(centre.id)
+        );
+    }
+  },
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -842,6 +872,19 @@ export const posts = {
          ORDER BY posts.published_at, posts.id`
       )
       .all(),
+  /**
+   * What is meant for those outside: the pieces written here that are published and marked
+   * Missionaria, in the order their keeper has put them in. These are what would be sent to the
+   * landing page (src/outer.mjs).
+   */
+  outward: () =>
+    db
+      .prepare(
+        `${POST} WHERE posts.status = 'published' AND posts.kind = 'writing' AND posts.missionaria = 1
+           AND posts.parent_id IS NULL
+         ORDER BY posts.position, posts.id DESC`
+      )
+      .all(),
   /** whose the works are, each name once as it was first written, to be offered when another of theirs is added */
   creators: () =>
     db
@@ -866,7 +909,18 @@ export const posts = {
          LIMIT 1`
       )
       .get() ?? null,
-  setCentre: (id) => settings.set("corpus_centre", id),
+  /**
+   * The piece that is pinned: it heads the succession in the list of every piece, and is the one
+   * the corpus is drawn around once it is published. Null where none is pinned, or where the one
+   * that was is no longer there.
+   */
+  pinned() {
+    const id = Number(settings.get("corpus_centre")) || 0;
+    const post = id ? posts.byId(id) : null;
+    return post && post.kind === "writing" && !post.parent_id ? post : null;
+  },
+  /** pins a piece, in place of whichever was; with nothing, no piece is pinned and the corpus finds its own centre */
+  pin: (id = null) => settings.set("corpus_centre", id ?? ""),
   /** the titles that can be linked to by name, newest first */
   titles: (limit = 500) =>
     db
@@ -913,14 +967,22 @@ export const posts = {
       .run(creator || null, medium || null, link || null, id),
   /**
    * What those who keep the corpus say of a piece, which is theirs alone to say: the few words
-   * that open under the title of one written here, whether it shows and tells, whether it is for
-   * the wider public, and for a piece written here the letter set after its title. How its title
-   * is coloured is not said: one that shows and tells is the lighter green, by that alone.
+   * that open under its title on the corpus, whether it shows and tells, whether it is for the
+   * wider public, and for a piece written here the letter set after its title. Only what is
+   * given is changed: whatever a form does not ask for stays as it was kept, so that a field
+   * taken off a form takes nothing with it. How a title is coloured is not said: one that shows
+   * and tells is the lighter green, by that alone.
    */
-  curate: (id, { annotation = "", showTell = false, missionaria = false, hand = "" }) =>
-    db
-      .prepare("UPDATE posts SET annotation = ?, show_tell = ?, missionaria = ?, hand = ? WHERE id = ?")
-      .run(annotation || null, showTell ? 1 : 0, missionaria ? 1 : 0, hand || null, id),
+  curate(id, { annotation, showTell, missionaria, hand } = {}) {
+    const said = [
+      annotation !== undefined && ["annotation", annotation || null],
+      showTell !== undefined && ["show_tell", showTell ? 1 : 0],
+      missionaria !== undefined && ["missionaria", missionaria ? 1 : 0],
+      hand !== undefined && ["hand", hand || null],
+    ].filter(Boolean);
+    if (said.length === 0) return;
+    db.prepare(`UPDATE posts SET ${said.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ?`).run(...said.map(([, value]) => value), id);
+  },
   /**
    * The first publication date is kept if a post is unpublished and published again. With no
    * `stage`, how far along it was said to be is left as it was.
@@ -933,14 +995,20 @@ export const posts = {
        WHERE id = ?`
     ).run(title, body, status, stage, at, status, at, id);
   },
-  /** says how far along a piece is, or that it is published, and changes nothing else of it */
-  setStatus(id, { status, stage = null }) {
+  /** says how far along a piece is, and changes nothing else of it */
+  setStage: (id, stage) => db.prepare("UPDATE posts SET stage = ?, updated_at = ? WHERE id = ?").run(stage, now(), id),
+  /**
+   * Publishes a piece, or takes it back, and changes nothing else of it: how far along it was
+   * said to be stays as it was. The first publication date is kept if it is published again.
+   */
+  setPublished(id, published) {
     const at = now();
+    const status = published ? "published" : "draft";
     db.prepare(
-      `UPDATE posts SET status = ?, stage = COALESCE(?, stage), updated_at = ?,
+      `UPDATE posts SET status = ?, updated_at = ?,
          published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, ?) ELSE published_at END
        WHERE id = ?`
-    ).run(status, stage, at, status, at, id);
+    ).run(status, at, status, at, id);
   },
   /** puts pieces in the order given, in the list of every piece: `ids` are those of one of its tables, the first first */
   arrange(ids) {

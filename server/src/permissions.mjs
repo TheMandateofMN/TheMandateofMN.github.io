@@ -24,7 +24,7 @@ export const PERMISSIONS = [
   {
     key: "edit",
     name: "Edit what is written",
-    says: "See what is not yet published, and change, publish, take back or delete any piece, the canon included. Say how far along a piece is and put the pieces in order. Say what the corpus says of a piece: its annotation, whether it shows and tells, whether it is missionaria. Drag the titles of the corpus to where they belong, and choose the essay at its centre.",
+    says: "See what is not yet published, and change, publish, take back or delete any piece, the canon included. Say how far along a piece is, whether it is published and whether it is Missionaria, and put the pieces in order. Pin the piece the corpus is drawn around, and write its claims. Drag the titles of the corpus to where they belong.",
   },
   {
     key: "moderate",
@@ -71,7 +71,7 @@ export function can(user, key) {
 /**
  * Whether a member has the page the corpus is kept from, Editorial, which lists every piece: an
  * admin, or a sub-admin who publishes or edits. Everyone else has the corpus, which is theirs to
- * read. Whoever manages the members has a page for that, Invitations.
+ * read. Whoever manages the members has a page for that, the Member Log.
  */
 export const scribes = (user) => ["write", "edit"].some((key) => can(user, key));
 

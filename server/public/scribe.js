@@ -1,10 +1,11 @@
 /*
  * The page the corpus is kept from. Without this it still works: each piece
- * has its status in a list with a button beside it to set it by, and the
- * pieces stay in the order they are in. With it, a status is saved as soon as
- * it is chosen, and a piece is moved up or down its table by the handle at
- * the start of its row, dragged or with the arrow keys. A row that is dragged
- * goes with the hand, and the rows it passes slide out of its way.
+ * has its status in a list and its boxes to tick, each with a button beside
+ * it to set it by, and the pieces stay in the order they are in. With it, a
+ * status is saved as soon as it is chosen and a box as soon as it is ticked,
+ * and a piece is moved up or down its table by the handle at the start of
+ * its row, dragged or with the arrow keys. A row that is dragged goes with
+ * the hand, and the rows it passes slide out of its way.
  */
 
 (() => {
@@ -49,6 +50,32 @@
         select.value = was;
         say("That could not be saved. Try again.");
         window.alert("That status could not be saved. Try again.");
+      } finally {
+        form.classList.remove("is-saving");
+      }
+    });
+  }
+
+  /* -------------------------------------------------------------- boxes */
+
+  // whether a piece is published, and whether it is for the wider public: each saved as it is ticked
+  for (const form of document.querySelectorAll("form[data-tick]")) {
+    const box = form.querySelector('input[type="checkbox"]');
+    const button = form.querySelector("button");
+    if (!box) continue;
+    if (button) button.hidden = true;
+    const what = box.name === "published" ? "Published" : "Missionaria";
+    box.addEventListener("change", async () => {
+      form.classList.add("is-saving");
+      try {
+        const response = await post(form);
+        if (!response.ok) throw new Error(String(response.status));
+        say(`${what}: ${box.checked ? "yes" : "no"}. Saved.`);
+      } catch {
+        // put back to what it is known to be, and said
+        box.checked = !box.checked;
+        say("That could not be saved. Try again.");
+        window.alert("That could not be saved. Try again.");
       } finally {
         form.classList.remove("is-saving");
       }

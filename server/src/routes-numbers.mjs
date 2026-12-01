@@ -1,12 +1,14 @@
 /*
- * Invitations: the page the members are kept from, and those who are to be
- * members. It lists the members, each with their role; under them those who
- * have been invited, with how each is reached; and it leads to the page
- * someone is invited from, where an admin gives their name, the screen name
- * proposed for them, their number or their address or both, and has a link
- * made for them. Here too are the sending of the announcement by text, the
- * page an invitation is taken up on, what a member asks to be told of, and
- * the sending of that.
+ * The member log: the page the members are kept from, and those who are to
+ * be members. It lists the members, each with their name, their screen
+ * name, their number and their role; under them those who have been invited
+ * and have not come, with the same of each; and it leads to the page someone
+ * is invited from, where an admin gives their name, the screen name proposed
+ * for them, their number or their address or both, and has a link made for
+ * them, to send them by hand. Here too are the page an invitation is taken
+ * up on and what a member asks to be told of; and, where the texts the forum
+ * sends of itself are not put away (TEXTS), the sending of those. It is
+ * still reached at /invitations, which is what it was called.
  *
  * Those invited are the admins' to see. A sub-admin given the members to
  * manage has the page with the members on it and nothing of who is invited;
@@ -16,6 +18,7 @@
 
 import { createSession, hashPassword, passwordProblem } from "./auth.mjs";
 import { adminLog, posts, users } from "./db.mjs";
+import { config } from "./config.mjs";
 import { admins, field, form, isAdmin, mainAdmin, may, member, NOT_FOUND, numericId, text } from "./gate.mjs";
 import { HttpError, readForm, redirect, send, sendJson, sessionCookie, wantsJson } from "./http.mjs";
 import {
@@ -52,6 +55,11 @@ const NO_KEY = "No number or address can be kept yet: NUMBERS_KEY is not set on 
 function keepers(ctx) {
   if (member(ctx)) return true;
   if (!may(ctx, "members")) throw new HttpError(404, NOT_FOUND);
+}
+
+/** a gate: the texts the forum sends of itself are not put away; while they are, their pages are not there */
+function texting() {
+  if (!config.texts) throw new HttpError(404, NOT_FOUND);
 }
 
 /** a gate: there is a key to seal numbers with */
@@ -106,11 +114,14 @@ function addressOf(contact) {
  */
 export function invitationsView(ctx, extra = {}) {
   const admin = isAdmin(ctx);
+  const list = admin ? contacts.all().map((each) => ({ ...each, shown: endOf(each), address: addressOf(each) })) : null;
   return invitationsPage({
     session: ctx.session,
     members: users.all(),
     roles: roles(),
-    list: admin ? contacts.all().map((each) => ({ ...each, shown: endOf(each), address: addressOf(each) })) : null,
+    list,
+    // what each member is reached by, for the admins: the end of the number they were invited by, or were given since
+    reach: new Map((list ?? []).filter((each) => each.user_id).map((each) => [each.user_id, each])),
     last: admin ? sent.latest() : new Map(),
     run: admin ? texts.running() : null,
     blocked: canKeep() ? null : NO_KEY,
@@ -252,9 +263,9 @@ export function numberRoutes(router) {
   });
 
   /** what the texts say, the sending of them to everyone at once, and the trying of one */
-  router.get("/invitations/texts", admins, (ctx) => send(ctx.res, 200, textsView(ctx)));
+  router.get("/invitations/texts", texting, admins, (ctx) => send(ctx.res, 200, textsView(ctx)));
 
-  router.post("/invitations/words", admins, form, (ctx) => {
+  router.post("/invitations/words", texting, admins, form, (ctx) => {
     const words = Object.fromEntries(Object.keys(texts.WORDS).map((kind) => [kind, text(ctx, kind).replace(/\s+/g, " ").trim()]));
     for (const [kind, said] of Object.entries(words)) {
       const problem = texts.wordsProblem(kind, said);
@@ -265,7 +276,7 @@ export function numberRoutes(router) {
   });
 
   /** sends the announcement to a number of the main admin's own, to see how it reads; the number is not kept */
-  router.post("/invitations/try", admins, form, async (ctx) => {
+  router.post("/invitations/try", texting, admins, form, async (ctx) => {
     if (texts.cannotSend()) throw new HttpError(409, texts.cannotSend());
     const number = dialled(field(ctx, "number"));
     if (!number) throw new HttpError(422, "That is not a telephone number. Write it with its country code: +1 415 555 0100.");
@@ -275,7 +286,7 @@ export function numberRoutes(router) {
   });
 
   /** texts everyone who has not been invited, in order; or once more everyone who was texted and has not come */
-  router.post("/invitations/tell", admins, form, sealable, (ctx) => {
+  router.post("/invitations/tell", texting, admins, form, sealable, (ctx) => {
     if (texts.cannotSend()) throw new HttpError(409, texts.cannotSend());
     const again = field(ctx, "which") === "again";
     // the announcement is for those nobody has invited: someone holding a link made for them by hand is not sent another unasked
@@ -344,7 +355,7 @@ export function numberRoutes(router) {
     send(ctx.res, 200, invitationsView(ctx, { issued: linkFor(ctx, contact) }));
   });
 
-  router.post("/invitations/:id/tell", admins, form, sealable, async (ctx) => {
+  router.post("/invitations/:id/tell", texting, admins, form, sealable, async (ctx) => {
     if (texts.cannotSend()) throw new HttpError(409, texts.cannotSend());
     const contact = contactFor(ctx);
     if (sending()) throw new HttpError(409, BUSY);
@@ -432,9 +443,9 @@ export function numberRoutes(router) {
     });
   };
 
-  router.get("/p/:id/text", mainAdmin, (ctx) => send(ctx.res, 200, pieceView(ctx, pieceFor(ctx))));
+  router.get("/p/:id/text", texting, mainAdmin, (ctx) => send(ctx.res, 200, pieceView(ctx, pieceFor(ctx))));
 
-  router.post("/p/:id/text", mainAdmin, form, sealable, (ctx) => {
+  router.post("/p/:id/text", texting, mainAdmin, form, sealable, (ctx) => {
     if (texts.cannotSend()) throw new HttpError(409, texts.cannotSend());
     const post = pieceFor(ctx);
     const { due } = askers(post);
@@ -443,6 +454,40 @@ export function numberRoutes(router) {
       throw new HttpError(409, BUSY);
     redirect(ctx.res, `/p/${post.id}/text`);
   });
+}
+
+/**
+ * A member's number as the log keeps it, for the page an admin changes it on: { number, keeps }.
+ * `number` is "" where there is none and null where there is one that cannot be read; `keeps`
+ * is whether a number can be kept at all.
+ */
+export function memberNumber(user) {
+  const contact = contacts.byUser(user.id);
+  return { number: contact ? numberOf(contact) : "", keeps: canKeep() };
+}
+
+/**
+ * Keeps the number an admin typed for a member, in place of the one there was: on the list they
+ * were invited from, or, for a member who was never on it, on a line made for them now. Left
+ * empty, the number that was there is deleted; one that cannot be read stays as it is. Gives
+ * back what is the matter with it, or null.
+ */
+export function keepMemberNumber(user, typed) {
+  const contact = contacts.byUser(user.id);
+  const was = contact ? numberOf(contact) : "";
+  if (!typed) {
+    // nothing typed over a number that cannot be read is not a wish to be rid of it
+    if (contact && was) contacts.change(contact.id, { name: contact.name, number: null });
+    return null;
+  }
+  if (!canKeep()) return NO_KEY;
+  const number = dialled(typed);
+  if (!number) return "That is not a telephone number. Write it with its country code: +1 415 555 0100.";
+  if (number === was) return null;
+  if (contacts.taken(number, contact?.id ?? 0)) return "That number is in the log already.";
+  if (contact) contacts.change(contact.id, { name: contact.name, number });
+  else contacts.addFor(user, number);
+  return null;
 }
 
 /** what a member has asked to be told of, and whether there is a number here to tell them by */

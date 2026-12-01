@@ -152,6 +152,24 @@ export const contacts = {
   },
 
   /**
+   * Puts down a number for someone who is a member already and was never on the list: one who
+   * was added by hand, before there were invitations or beside them. They are on it as one who
+   * has come, at its end, so that the log has their number with their name.
+   */
+  addFor(user, number) {
+    const position = db.prepare("SELECT COALESCE(MAX(position), 0) + 1 AS next FROM contacts").get().next;
+    const at = now();
+    return Number(
+      db
+        .prepare(
+          `INSERT INTO contacts (position, name, number, number_mark, user_id, accepted_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(position, user.name, seal(number), markOf(number), user.id, at, at).lastInsertRowid
+    );
+  },
+
+  /**
    * Changes what is kept of someone. With `number` left out their number
    * stays as it is; null deletes it; and so with `email`, `screenName` and
    * `title`. That a number asked for nothing more is not held against
