@@ -1,6 +1,6 @@
 /*
- * The landing page: the wordmark between its vines, with the figure standing behind it in
- * silhouette, and under it the manifesto.
+ * The landing page: the wordmark between its vines, with the figure standing behind it drawn
+ * in faint line, and under it the manifesto.
  * All of it is set in Cormorant Garamond (Christian Thalmann, SIL OFL 1.1 — see
  * assets/fonts/OFL-Cormorant.txt), which the page loads from
  * assets/fonts/cormorant-garamond.css. The forum keeps EB Garamond.
@@ -15,9 +15,9 @@
   --paper: #ffffff;
   --ink: #3f2e1f;
   --ink-soft: #6f6759;
-  /* the figure behind the wordmark: a shadow of the palette's camel on the paper, and no more than a breath of it on the night */
-  --figure: color-mix(in srgb, var(--warm-camel) 24%, transparent);
-  --figure-night: color-mix(in srgb, var(--warm-camel) 8%, transparent);
+  /* the figure behind the wordmark: drawn in the palette's brown ink, thinned, on the paper, and in no more than a breath of its camel on the night */
+  --figure: color-mix(in srgb, var(--chestnut) 70%, transparent);
+  --figure-night: color-mix(in srgb, var(--warm-camel) 17%, transparent);
   /* and by night, once the manifesto is being read: the forum's night page, black with its text in pale gold */
   --night: #0b0a08;
   --night-ink: #d6c391;
@@ -123,11 +123,11 @@ body {
 /* the figure --------------------------------------------------------------- */
 
 /*
- * The woman the corpus is drawn about, in the forum, stands behind the wordmark here: her outline
- * and nothing of the drawing (assets/figure-silhouette.webp holds only where she is), filled with
- * one pale colour. She is as tall as the page allows and no wider than the room between the vines.
- * The picture of her ends before her cloak and her hem do, so the outline fades there instead of
- * being cut.
+ * The woman the corpus is drawn about, in the forum, stands behind the wordmark here, as a study
+ * in line: the outlines of her and of what she wears, faint, in one ink, as a figure is drawn in a
+ * notebook (assets/figure-lines.webp holds only where the lines are; the ink is --figure). She is
+ * as tall as the page allows and no wider than the room between the vines. The picture of her ends
+ * before her cloak and her hem do, so the lines fade there instead of being cut.
  */
 .page::after {
   content: "";
@@ -138,8 +138,8 @@ body {
   aspect-ratio: 560 / 1015;
   translate: -50% -50%;
   background: var(--figure);
-  -webkit-mask: url("assets/figure-silhouette.webp?v=1") center / contain no-repeat;
-  mask: url("assets/figure-silhouette.webp?v=1") center / contain no-repeat;
+  -webkit-mask: url("assets/figure-lines.webp?v=1") center / contain no-repeat;
+  mask: url("assets/figure-lines.webp?v=1") center / contain no-repeat;
   pointer-events: none;
 }
 
@@ -285,44 +285,30 @@ body {
 
 /* the way down ------------------------------------------------------------- */
 
-/* at the foot of the first page: what is below, named, and beside the name a bare arrow, with nothing drawn around either */
+/* at the foot of the first page: a bare arrow, with nothing written beside it and nothing drawn around it */
 .descend {
   position: absolute;
   z-index: 4;
-  top: calc(100vh - 3.6rem);
-  top: calc(100svh - 3.6rem);
+  top: calc(100vh - 3.9rem);
+  top: calc(100svh - 3.9rem);
   left: 50%;
   translate: -50% 0;
   display: flex;
   align-items: center;
-  padding: 0.8rem 1rem;
-  font-size: 0.9rem;
-  font-weight: 600;
+  /* room about it, so that it can be pressed by a finger a little wide of it */
+  padding: 0.9rem 1.2rem;
   line-height: 1;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
   text-decoration: none;
-  white-space: nowrap;
   color: var(--line);
   opacity: 0.9;
   transition: color 300ms ease, opacity 300ms ease;
 }
 
-/* the name is for the first page: once the manifesto is being read it draws in, and leaves the arrow in the middle */
-.descend__label {
-  display: block;
-  max-width: 12em;
-  /* less the tracking after its last letter */
-  margin-right: 0.5em;
-  overflow: hidden;
-  transition: max-width 700ms ease, margin-right 700ms ease, opacity 400ms ease;
-}
-
 .descend svg {
   display: block;
   flex: 0 0 auto;
-  width: 1.2rem;
-  height: 0.6rem;
+  width: 1.5rem;
+  height: 0.75rem;
   overflow: visible;
   animation: beckon 2.4s ease-in-out infinite;
 }
@@ -361,6 +347,22 @@ body {
 
 .manifesto p {
   margin: 0;
+  text-wrap: pretty;
+}
+
+/* a term, where it is first said what it means, is in italic as a book sets it */
+.manifesto dfn,
+.layer dfn {
+  font-style: italic;
+}
+
+/* a section opens on a large capital, two lines deep, in the colour of its numeral */
+.chapter__head + p.step::first-letter {
+  float: left;
+  margin: 0.06em 0.035em 0 0;
+  font-size: 3.5em;
+  line-height: 0.78;
+  color: var(--line);
 }
 
 .manifesto .step {
@@ -412,6 +414,90 @@ body {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-soft);
+}
+
+/*
+ * Terms and what they mean, as a dictionary sets its entries: the word itself in bold, standing
+ * out into the margin; what kind of thing it is in italic after it; and what it means run on from
+ * that, every line after the first drawn in under the word. A little smaller and closer than what
+ * is read around it, as a work of reference is.
+ */
+.step--lexicon,
+.layer--lexicon dl {
+  margin: 0;
+  font-size: 0.94em;
+  line-height: 1.5;
+}
+
+.entry {
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+}
+
+.entry + .entry {
+  margin-top: 0.95em;
+}
+
+.entry dt,
+.entry dd {
+  display: inline;
+  margin: 0;
+}
+
+.entry dfn {
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.012em;
+  color: var(--solid);
+}
+
+.entry__gloss {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+/* a paragraph that goes on to quote someone: what is quoted is set apart under it, drawn in behind a rule, in italic */
+.step--cited blockquote,
+.layer--cited blockquote {
+  margin: 0.95em 0 0;
+  padding-left: 1.15em;
+  border-left: 1px solid var(--line);
+  font-size: 0.94em;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+/* a line said over and over: capitals let out wide, each saying of it on a line of its own and fainter than the one before */
+.manifesto .step--refrain,
+.layer--refrain p {
+  margin-top: 2.4em;
+  margin-bottom: 2.4em;
+  /* the tracking leaves a gap after the last letter of a line; this puts the line back in the middle */
+  padding-left: 0.26em;
+  font-size: 0.92em;
+  line-height: 2;
+  letter-spacing: 0.26em;
+  text-align: center;
+}
+
+.step--refrain > span,
+.layer--refrain p > span {
+  display: block;
+}
+
+.step--refrain > span:nth-child(2),
+.layer--refrain p > span:nth-child(2) {
+  opacity: 0.78;
+}
+
+.step--refrain > span:nth-child(3),
+.layer--refrain p > span:nth-child(3) {
+  opacity: 0.56;
+}
+
+.step--refrain > span:nth-child(4),
+.layer--refrain p > span:nth-child(4) {
+  opacity: 0.36;
 }
 
 /* the three tenets, with roman numerals: the largest thing on the page after the wordmark, each centred */
@@ -621,12 +707,6 @@ html.is-reading .descend {
   opacity: 0.7;
 }
 
-html.is-reading .descend__label {
-  max-width: 0;
-  margin-right: 0;
-  opacity: 0;
-}
-
 html.is-reading .descend:hover,
 html.is-reading .descend:focus-visible {
   color: var(--night-bright);
@@ -752,6 +832,72 @@ html.is-reading .stage__head::after {
   text-wrap: pretty;
 }
 
+/*
+ * Whatever a step is, it stands in the middle of the page: the section's heading is a running
+ * head over it, and the rest of the page is its margin. (In the middle of the window, that is,
+ * rather than of what is left of it under the heading: hence the room kept under it.) It is held
+ * there by the margins above its first line and below its last, which take up what room there is;
+ * where there is none, on a small window, it begins under the heading and runs down into the room
+ * kept under it, rather than up over the heading.
+ */
+.stage__body .layer {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: clamp(1.5rem, 9vh, 5.5rem);
+}
+
+.stage__body .layer > :first-child {
+  margin-top: auto;
+}
+
+.stage__body .layer > :last-child {
+  margin-bottom: auto;
+}
+
+.layer dfn {
+  color: var(--night-bright);
+}
+
+/* a section's opening paragraph begins on a large capital, two lines deep, in the gold of its numeral */
+.versal {
+  float: left;
+  margin: 0.06em 0.035em 0 0;
+  font-size: 3.5em;
+  line-height: 0.78;
+  color: var(--night-gold);
+}
+
+/* the entries of the dictionary, by night */
+.layer--lexicon dl {
+  font-size: 0.96em;
+  line-height: 1.52;
+}
+
+.layer--lexicon .entry + .entry {
+  margin-top: 1.15em;
+}
+
+.layer--lexicon .entry dfn {
+  color: var(--night-bright);
+}
+
+.layer--lexicon .entry__gloss {
+  color: var(--night-soft);
+}
+
+.layer--cited blockquote {
+  margin-top: 1.1em;
+  border-left-color: var(--night-line);
+  color: var(--night-bright);
+}
+
+.layer--refrain p {
+  margin: 0;
+  font-size: 1.5em;
+  line-height: 1.75;
+  color: var(--night-bright);
+}
+
 .layer--head {
   top: auto;
   display: flex;
@@ -778,12 +924,8 @@ html.is-reading .stage__head::after {
 
 .layer--quote,
 .layer--tenet,
-.layer--brief {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  /* centred on the window rather than on what is left of it under the heading */
-  padding-bottom: clamp(1.5rem, 9vh, 5.5rem);
+.layer--brief,
+.layer--refrain {
   text-align: center;
 }
 
@@ -817,10 +959,11 @@ html.is-reading .stage__head::after {
   color: var(--night-soft);
 }
 
-/* what is set in the middle of the page may be wider than a paragraph is read to */
+/* what is set as a line in the middle of the page may be wider than a paragraph is read to */
 .layer--tenet,
 .layer--quote,
-.layer--brief {
+.layer--brief,
+.layer--refrain {
   left: calc((var(--column) - var(--wide)) / 2);
   right: calc((var(--column) - var(--wide)) / 2);
 }
@@ -847,6 +990,8 @@ html.is-reading .stage__head::after {
 .w {
   position: relative;
   display: inline-block;
+  /* a word is a box of its own, and would otherwise be drawn out by the indent of the line it is in */
+  text-indent: 0;
 }
 
 .w__ghost {
@@ -1112,7 +1257,6 @@ html.is-reading .toc {
 
   .door,
   .descend,
-  .descend__label,
   html.js body,
   html.js .page,
   html.js .page::before,

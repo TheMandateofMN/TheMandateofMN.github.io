@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=33" />
+    <link rel="stylesheet" href="styles.css?v=34" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       paragraph at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=3"></script>
+    <script src="assets/manifesto.js?v=4"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -50,9 +50,8 @@
       </header>
     </div>
 
-    <!-- at the foot of the page, the name of what is below and a bare arrow beside it: it leads down into the manifesto, a step at a time -->
+    <!-- at the foot of the page, a bare arrow and nothing written beside it: it leads down into the manifesto, a step at a time -->
     <a class="descend" href="#manifesto" aria-label="Manifesto: read on">
-      <span class="descend__label">Manifesto</span>
       <svg viewBox="0 0 24 12" width="24" height="12" aria-hidden="true" focusable="false">
         <path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
@@ -60,8 +59,15 @@
 
     <!--
       The manifesto. Each .chapter is a section with an arabic numeral; each .step inside it is
-      what is shown at one time: a paragraph, the quotation, or one of the three tenets with
-      roman numerals. To change the text, change it here: the script reads it from this page.
+      what is shown at one time, and is set according to what it is:
+        a paragraph (p.step), the first of a section opening on a large capital, and a short one
+          set as a line in the middle of the page;
+        the quotation (.step--quote) and the three tenets with roman numerals (.step--tenet);
+        terms and what they mean (.step--lexicon), set as the entries of a dictionary;
+        a paragraph that goes on to quote someone (.step--cited), the quotation set apart under it;
+        a line said over and over (.step--refrain), each saying of it on a line of its own.
+      A term is in <dfn> where it is first said what it means. To change the text, change it here:
+      the script reads it from this page.
     -->
     <main class="manifesto" id="manifesto">
       <!-- where the script runs, the cover's own step: the window's height of scrolling that the wordmark is shown for -->
@@ -77,9 +83,9 @@
         </p>
 
         <p class="step">
-          The concept of Machinic Desire (moloch, the devil etc etc.) is a force that acts on and is enabled by humans, to
+          The concept of <dfn>Machinic Desire</dfn> (moloch, the devil etc etc.) is a force that acts on and is enabled by humans, to
           ultimately serve capitalism and the machine God. Capital is a metaphor for value, not value in and of itself. We
-          propose its counterforce; Machinic Love; a force in the universe that specifically drives biological life and
+          propose its counterforce; <dfn>Machinic Love</dfn>; a force in the universe that specifically drives biological life and
           enables complexity despite being massively inefficient.
         </p>
 
@@ -141,12 +147,22 @@
       <section class="chapter" id="section-3">
         <h2 class="chapter__head"><span class="chapter__number">3.</span> <span class="chapter__name">The Sleeper Must</span></h2>
 
-        <p class="step">
-          Anatomo-politics (disciplinary power): Shapes and disciplines individual bodies through institutions like schools,
-          hospitals, militaries, and prisons to make them productive and compliant. Biopolitics (population-level
-          regulation): Manages collective biological processes—such as birth rates, mortality, public health, sanitation,
-          and demographics—using statistics, medicine, and policy
-        </p>
+        <dl class="step step--lexicon">
+          <div class="entry">
+            <dt><dfn>Anatomo-politics</dfn> <span class="entry__gloss">(disciplinary power):</span></dt>
+            <dd>
+              Shapes and disciplines individual bodies through institutions like schools, hospitals, militaries, and prisons
+              to make them productive and compliant.
+            </dd>
+          </div>
+          <div class="entry">
+            <dt><dfn>Biopolitics</dfn> <span class="entry__gloss">(population-level regulation):</span></dt>
+            <dd>
+              Manages collective biological processes—such as birth rates, mortality, public health, sanitation, and
+              demographics—using statistics, medicine, and policy
+            </dd>
+          </div>
+        </dl>
 
         <p class="step">Aesthetic oppression of the soul is a thing.</p>
 
@@ -155,7 +171,9 @@
           mercy of technological gatekeepers.
         </p>
 
-        <p class="step">LIFE IMITATE ART IMITATE LIFE IMITATE ART IMITATE</p>
+        <p class="step step--refrain">
+          <span>LIFE IMITATE</span> <span>ART IMITATE</span> <span>LIFE IMITATE</span> <span>ART IMITATE</span>
+        </p>
       </section>
 
       <section class="chapter" id="section-4">
@@ -168,12 +186,19 @@
 
         <p class="step">GEN Z first group of humans to be raised primarily by atheists</p>
 
-        <p class="step">
-          Right now our specific problem is the AI situation spiralling out of control, in large part due to a lack of
-          leadership. “the Bene Gesserit's ideology, training, and role in the Imperium are closely tied to humanity's
-          reaction against artificial intelligence and "thinking machines," though they also pursue their own political and
-          genetic agenda”
-        </p>
+        <div class="step step--cited">
+          <p>
+            Right now our specific problem is the AI situation spiralling out of control, in large part due to a lack of
+            leadership.
+          </p>
+          <blockquote>
+            <p>
+              “the Bene Gesserit’s ideology, training, and role in the Imperium are closely tied to humanity’s reaction
+              against artificial intelligence and “thinking machines,” though they also pursue their own political and
+              genetic agenda”
+            </p>
+          </blockquote>
+        </div>
 
         <p class="step">
           Spiritual, social, cultural, theological methods can move much faster than legal ones, though they are more
@@ -187,7 +212,7 @@
 
         <p class="step">
           The concept of feminine was once tied to the animal - now it is defined by both technologically overcoming of the
-          body, but also returning to the body, embodying. Designing one's own body. Designing one's own soul.
+          body, but also returning to the body, embodying. Designing one’s own body. Designing one’s own soul.
         </p>
       </section>
     </main>
