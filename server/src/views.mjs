@@ -132,9 +132,19 @@ const glyph = (paths) =>
 const GLYPHS = {
   messages: glyph('<path d="M4.5 5.5h15v10.5h-8.2L7 19.6V16H4.5z" /><path d="M8.2 9.4h7.6M8.2 12.2h5" />'),
   signOut: glyph('<path d="M13.5 4.5h-8v15h8" /><path d="M10 12h10.5M17 8.2l3.8 3.8-3.8 3.8" />'),
-  // a pin, for the piece that is pinned to the head of the succession
+  // a pin, for what is pinned to the head of its list: a piece in Editorial, the main admin in the Member Log
   pin: glyph('<path d="M9 4.5h6l-1 5.2 2.8 3.3H7.2L10 9.7z" /><path d="M12 13v6.5" />'),
 };
+
+/** the mark of what is pinned to the head of its list, where the others have a handle; `says` is what that means there */
+export const pinMark = (says) =>
+  html`<span class="ledger__pin" title="${says}">${GLYPHS.pin}<span class="visually-hidden">Pinned</span></span>`;
+
+/** the handle a row of a list is moved by, dragged or with the arrow keys; it is shown by the script that moves it */
+export const grip = (name) =>
+  html`<button class="ledger__grip" type="button" data-grip aria-label="Move ${name}: drag it, or use the arrow keys" hidden>
+    <span aria-hidden="true">⠿</span>
+  </button>`;
 
 /* which of the places in the menu each page belongs to */
 const PLACE = {
@@ -330,7 +340,7 @@ export function searchPage({ session, q, found }) {
       <span class="index__quote">${marked(row.passage)}</span>
       <span class="index__meta">
         ${row.kind === "work"
-          ? html`${row.creator && `${row.creator} · `}An antecedent`
+          ? html`${row.creator && `${row.creator} · `}Foundations`
           : row.parent_id
             ? "A commentary"
             : row.title
@@ -412,28 +422,37 @@ function shelf({ mine, open }) {
   </nav>`;
 }
 
-/* the two layers of the corpus, each of which has a table of its own in the list of every piece */
-const LAYERS = [
-  { kind: "writing", name: "Succession", none: "Nothing has been written yet." },
-  { kind: "work", name: "Antecedent", none: "No antecedent has been added yet." },
+/*
+ * The two layers of the corpus, each of which has a table of its own in the list of every piece.
+ * How far along a piece is, is said of the apocrypha: the foundations are works made elsewhere,
+ * and the few pieces written here that have joined them, and their table has no such column.
+ */
+export const LAYERS = [
+  { layer: "apocrypha", name: "Apocrypha", none: "Nothing has been written yet.", status: true },
+  { layer: "foundations", name: "Foundations", none: "Nothing has been added to the foundations yet.", status: false },
 ];
+
+/** the name of the layer a piece is of */
+export const layerName = (post) => LAYERS.find(({ layer }) => layer === post.layer)?.name ?? LAYERS[0].name;
 
 /* what a piece with no title is called in the list of every piece */
 const UNTITLED = "[Untitled]";
 
 /**
  * Editorial: where the corpus is kept from. Every piece there is, in two
- * tables: the succession, which is what is written here, and the
- * antecedents. Each piece has its status, which its keeper says; a box that
- * says whether it is published, which is what puts it on the corpus; a box
- * that says whether it is for the wider public; and the way to change it.
- * Each table is in the order its keeper has put it in, which those who edit
- * change by dragging a row. One piece of the succession can be pinned: it
- * stands first, apart from the order of the rest, and is the piece the
- * corpus is drawn around. `pinned` is its id. A piece with no title is
- * listed as untitled.
+ * tables: the apocrypha, which is what is written here, and the
+ * foundations. Each piece of the apocrypha has its status, which its keeper
+ * says; every piece has a box that says whether it is published, which is
+ * what puts it on the corpus; a box that says whether it is for the wider
+ * public; and the way to change it. Each table is in the order its keeper
+ * has put it in, which those who edit change by dragging a row. One piece
+ * written here is pinned: it stands first in its table, apart from the
+ * order of the rest, and is the piece the corpus is drawn around. `pinned`
+ * is its id; only that piece has the way to unpin it, and while none is
+ * pinned only `centre`, the piece the corpus is drawn around for want of
+ * one, has the way to be. A piece with no title is listed as untitled.
  */
-export function scribePage({ session, pieces, pinned = null, projects = null }) {
+export function scribePage({ session, pieces, pinned = null, centre = null, projects = null }) {
   const edits = may(session, "edit");
   const writes = may(session, "write");
   /* a box that is saved as it is ticked: the form sends "0" with it, so that the box left empty is an answer too */
@@ -446,23 +465,19 @@ export function scribePage({ session, pieces, pinned = null, projects = null }) 
       <button class="link" type="submit">Set</button>
     </form>`;
   const tick = (on, label) => (on ? html`<span class="ledger__yes" title="${label}">✓<span class="visually-hidden">${label}</span></span>` : "");
-  const row = (post) => {
+  const row = (post, status) => {
     const work = post.kind === "work";
     // those who edit change any piece; those who publish, what is theirs
     const mine = edits || (writes && post.author_id === session.user.id);
     const name = post.title || UNTITLED;
     const by = work && byline(post, { short: true });
     const isPinned = post.id === pinned;
-    // a piece of the succession that has a title can be pinned, and no other
-    const pins = edits && !work && !post.parent_id && Boolean(post.title);
+    // while no piece is pinned, the one the corpus is drawn around can be: no other piece has the choice
+    const pins = edits && pinned === null && post.id === centre;
     return html`<tr data-id="${post.id}"${isPinned && raw(' class="is-pinned"')}>
       ${edits &&
       html`<td class="ledger__move">
-        ${isPinned
-          ? html`<span class="ledger__pin" title="Pinned: it stands first, and the corpus is drawn around it">${GLYPHS.pin}<span class="visually-hidden">Pinned</span></span>`
-          : html`<button class="ledger__grip" type="button" data-grip aria-label="Move ${name}: drag it, or use the arrow keys" hidden>
-              <span aria-hidden="true">⠿</span>
-            </button>`}
+        ${isPinned ? pinMark("Pinned: it stands first, and the corpus is drawn around it") : grip(name)}
       </td>`}
       <td class="ledger__title">
         <strong
@@ -470,7 +485,8 @@ export function scribePage({ session, pieces, pinned = null, projects = null }) 
         >
         ${by && html`<span class="ledger__more">${by}</span>`}
       </td>
-      <td class="ledger__status">
+      ${status &&
+      html`<td class="ledger__status">
         ${mine
           ? html`<form method="post" action="/p/${post.id}/status" data-status>
               ${csrfField(session)}
@@ -481,7 +497,7 @@ export function scribePage({ session, pieces, pinned = null, projects = null }) 
               <button class="link" type="submit">Set</button>
             </form>`
           : stageName(post)}
-      </td>
+      </td>`}
       <td class="ledger__tick">
         ${mine
           ? box({ post, name: "published", on: isPublished(post), label: `${name} is published`, action: `/p/${post.id}/published` })
@@ -502,25 +518,26 @@ export function scribePage({ session, pieces, pinned = null, projects = null }) 
       </td>
     </tr>`;
   };
-  const table = ({ kind, name, none }) => {
-    const all = pieces.filter((post) => post.kind === kind);
+  const table = ({ layer, name, none, status }) => {
+    const all = pieces.filter((post) => post.layer === layer);
     // the piece that is pinned stands first in a body of its own, outside the order the rest are dragged into
     const first = all.filter((post) => post.id === pinned);
     const rows = all.filter((post) => post.id !== pinned);
-    return html`<table class="members ledger">
+    const each = (post) => row(post, status);
+    return html`<table class="members ledger ledger--${layer}">
         <thead>
           <tr>
             ${edits && html`<th class="ledger__move"><span class="visually-hidden">Order</span></th>`}
             <th scope="col">${name}</th>
-            <th scope="col">Status</th>
+            ${status && html`<th scope="col" class="ledger__status">Status</th>`}
             <th scope="col" class="ledger__tick">Published</th>
             <th scope="col" class="ledger__tick">Missionaria</th>
-            <th scope="col"><span class="visually-hidden">Actions</span></th>
+            <th scope="col" class="members__actions"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
-        ${first.length > 0 && html`<tbody class="ledger__pinned">${first.map(row)}</tbody>`}
+        ${first.length > 0 && html`<tbody class="ledger__pinned">${first.map(each)}</tbody>`}
         <tbody ${edits && raw("data-order")}>
-          ${rows.map(row)}
+          ${rows.map(each)}
         </tbody>
       </table>
       ${all.length === 0 && html`<p class="empty empty--notes ledger__none">${none}</p>`}`;
@@ -532,6 +549,7 @@ export function scribePage({ session, pieces, pinned = null, projects = null }) 
     current: "editorial",
     scripts: ["scribe"],
     main: html`
+      ${/* the title and the search stand on one line, the foot of the title's letters on the rule the search is written on */ ""}
       <div class="page-head page-head--scribe">
         <h1 class="page-title">Editorial</h1>
         ${searchBox()}
@@ -760,8 +778,8 @@ function thread(note, n, context) {
 export const annotationOf = (text) => raw(renderPost(text));
 
 /**
- * `text` is what is said, which is there to be folded only where something has been. Only an
- * antecedent has an annotation; of what is written here, the piece at the centre has its claims,
+ * `text` is what is said, which is there to be folded only where something has been. Only a
+ * work made elsewhere has an annotation; of what is written here, the piece at the centre has its claims,
  * `centre`, and no other has anything said of it.
  */
 const annotated = (text, centre = false) =>
@@ -783,7 +801,7 @@ const pieceActs = ({ post, mayEdit, numbers }) =>
   ].filter(Boolean);
 
 /**
- * An antecedent's page, which is all the corpus says of it and nothing more:
+ * The page of a work made elsewhere, which is all the corpus says of it and nothing more:
  * its title, whose it is and what type of thing, and its annotation, folded
  * away under them until it is asked for. Beside the title, the way to where
  * it stands on the corpus and, for those who may, the way to change it.
@@ -1078,7 +1096,7 @@ export const curationChecks = (v) =>
  * The claims of the piece the corpus is drawn around, as the part of the
  * form it is changed with: they open under its title on the corpus and on
  * its own page. No other piece written here has anything said of it there,
- * so no other is asked for anything; an antecedent's annotation is its text.
+ * so no other is asked for anything; the annotation of a work is its text.
  */
 export function curationFields({ v }) {
   return html`<div class="curation">
@@ -1091,6 +1109,7 @@ export function curationFields({ v }) {
 export const curationOf = (post) => ({
   annotation: post?.annotation || "",
   hand: post?.hand || "",
+  layer: post?.layer || "apocrypha",
   showTell: Boolean(post?.show_tell),
   missionaria: Boolean(post?.missionaria),
 });
@@ -1108,6 +1127,8 @@ export function writePage({ session, post, on, values, error, centre = false }) 
   const edits = may(session, "edit");
   const heading = editing ? "Edit" : on ? "Write a commentary" : "New Piece";
   const back = editing ? `/p/${post.id}` : on ? `/p/${on.id}` : "/";
+  // a commentary goes with the piece it answers, and is not asked which layer it is of
+  const commentary = Boolean(on || post?.parent_id);
   return page({
     title: heading,
     session,
@@ -1139,6 +1160,15 @@ export function writePage({ session, post, on, values, error, centre = false }) 
           html`<div class="compose__hand">
             <label for="hand">Superscript</label>
             <input id="hand" name="hand" value="${v.hand}" maxlength="2" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          </div>`}
+          ${/* which of the two layers it is of: what is written here is of the apocrypha, until its keeper has it join the foundations */ ""}
+          ${edits &&
+          !commentary &&
+          html`<div class="compose__layer">
+            <label for="layer">Layer</label>
+            <select id="layer" name="layer">
+              ${LAYERS.map(({ layer, name }) => html`<option value="${layer}" ${layer === v.layer && raw("selected")}>${name}</option>`)}
+            </select>
           </div>`}
         </div>
 
@@ -1389,7 +1419,7 @@ export function memberPage({ session, person, posts, notes, main = false }) {
     >
     ${(post.kind === "work" || post.parent_id) &&
     html`<span class="index__meta">
-      ${post.kind === "work" ? byline(post) || "An antecedent" : html`A commentary on ${named(post.parent_title, post.parent_opening)}`}
+      ${post.kind === "work" ? byline(post) || "Foundations" : html`A commentary on ${named(post.parent_title, post.parent_opening)}`}
     </span>`}
   </li>`;
   const noted = (note) => html`<li>
@@ -1495,7 +1525,7 @@ const LOOKS = [
 /* what a member can ask to be told of: every new piece, which they are until they say otherwise, and everything added to the corpus */
 const TEXTS = [
   { key: "pieces", name: "New Pieces" },
-  { key: "corpus", name: "All additions, including antecedents" },
+  { key: "corpus", name: "All additions, including Foundations" },
 ];
 
 /**
@@ -1517,6 +1547,8 @@ export function accountPage({ session, error, nameError, username, said, texts =
       <h1 class="page-title page-title--preferences">Preferences</h1>
       ${said && notice(said, "ok")}
 
+      ${/* each part is its heading and, the same distance under it whatever the part, what is chosen or typed there */ ""}
+      <div class="preferences">
       <h2 class="section-title" id="lighting">Lighting</h2>
       <form class="looks" method="post" action="/account/theme">
         ${csrfField(session)}
@@ -1536,7 +1568,7 @@ export function accountPage({ session, error, nameError, username, said, texts =
       </form>
 
       <h2 class="section-title" id="screen-name">Screen name</h2>
-      <form class="form form--narrow form--small password" method="post" action="/account/name#screen-name">
+      <form class="form form--small password" method="post" action="/account/name#screen-name">
         ${csrfField(session)} ${notice(nameError)}
         <label class="visually-hidden" for="username">Screen name</label>
         <input
@@ -1549,12 +1581,11 @@ export function accountPage({ session, error, nameError, username, said, texts =
           spellcheck="false"
           required
         />
-        <p class="hint">What you sign in with, and what others tag you by. Letters, digits, dots, dashes and underscores.</p>
         <button class="button button--small" type="submit">Change</button>
       </form>
 
       <h2 class="section-title" id="password">Change password</h2>
-      <form class="form form--narrow form--small password" method="post" action="/account/password#password">
+      <form class="form form--small password" method="post" action="/account/password#password">
         ${csrfField(session)} ${notice(error)}
         <label for="current">Current</label>
         <input id="current" name="current" type="password" autocomplete="current-password" required />
@@ -1572,14 +1603,14 @@ export function accountPage({ session, error, nameError, username, said, texts =
       </form>
 
       <h2 class="section-title" id="notifications">Notifications (TBD)</h2>
-      <form class="form form--narrow form--small" method="post" action="/account/texts">
+      <form class="form form--small" method="post" action="/account/texts">
         ${csrfField(session)}
-        <div class="options grants">
+        ${/* set as the boxes that say what is so of a piece are, on the form it is changed with */ ""}
+        <div class="checks">
           ${TEXTS.map(
-            ({ key, name, says }) =>
-              html`<label class="grant"
-                ><input type="checkbox" name="texts" value="${key}" ${texts.wants.includes(key) && raw("checked")} />
-                <span class="grant__name">${name}</span>${says && html` <span class="grant__says">${says}</span>`}</label
+            ({ key, name }) =>
+              html`<label class="check"
+                ><input type="checkbox" name="texts" value="${key}" ${texts.wants.includes(key) && raw("checked")} /> <span>${name}</span></label
               >`
           )}
         </div>
@@ -1588,6 +1619,7 @@ export function accountPage({ session, error, nameError, username, said, texts =
         html`<p class="hint">Sent as a text to the number you were invited by. With neither ticked you are sent nothing.</p>`}
         <p class="form__end"><button class="button button--small" type="submit">Save</button></p>
       </form>
+      </div>
     `,
   });
 }

@@ -657,6 +657,29 @@ const MIGRATIONS = [
         );
     }
   },
+
+  // 19: the two layers are named again, and a piece written here can be of either; the shape of a title on the corpus; the order of the members
+  `
+  -- The corpus has two layers: the foundations, which were the antecedents, and the apocrypha,
+  -- which were the succession. A work made elsewhere is of the foundations. What is written here
+  -- is of the apocrypha until its keeper says it is of the foundations: every piece stays in the
+  -- table and on the side of the corpus it was in.
+  ALTER TABLE posts ADD COLUMN layer TEXT NOT NULL DEFAULT 'apocrypha' CHECK (layer IN ('foundations', 'apocrypha'));
+  UPDATE posts SET layer = 'foundations' WHERE kind = 'work';
+
+  -- How many letters to the line a title is set with on the corpus, once its keeper has shaped
+  -- it there. Until then it is broken as every title is.
+  ALTER TABLE posts ADD COLUMN corpus_w INTEGER;
+
+  -- The members are listed in the order their keeper puts them in, the lowest first. They begin
+  -- in the order they were listed in until now: those who can sign in before those removed, by name.
+  ALTER TABLE users ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+  UPDATE users SET position = (
+    SELECT ranked.place FROM (
+      SELECT id, ROW_NUMBER() OVER (ORDER BY active DESC, name COLLATE NOCASE, id) AS place FROM users
+    ) AS ranked WHERE ranked.id = users.id
+  );
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -718,11 +741,19 @@ export const settings = {
 export const users = {
   byId: (id) => db.prepare("SELECT * FROM users WHERE id = ?").get(id),
   byUsername: (username) => db.prepare("SELECT * FROM users WHERE username = ?").get(username),
-  /** everyone, each marked `main` if they are the main admin */
+  /**
+   * Everyone, each marked `main` if they are the main admin, who stands first; the rest in the
+   * order their keeper has put them in.
+   */
   all: () =>
     db
-      .prepare(`SELECT users.*, users.id = ${MAIN_ADMIN} AS main FROM users ORDER BY active DESC, name COLLATE NOCASE`)
+      .prepare(`SELECT users.*, users.id = ${MAIN_ADMIN} AS main FROM users ORDER BY main DESC, position, id`)
       .all(),
+  /** puts the members in the order given, the first first */
+  arrange(ids) {
+    const set = db.prepare("UPDATE users SET position = ? WHERE id = ?");
+    transaction(() => ids.forEach((id, i) => set.run(i + 1, id)));
+  },
   /** the main admin, whose writing is the canon; nobody, while there is no admin at all */
   main: () => db.prepare(`SELECT * FROM users WHERE id = ${MAIN_ADMIN}`).get() ?? null,
   setMain: (id) => settings.set("main_admin", id),
@@ -730,11 +761,15 @@ export const users = {
   active: () =>
     db.prepare("SELECT id, username, name FROM users WHERE active = 1 ORDER BY name COLLATE NOCASE").all(),
   count: () => db.prepare("SELECT COUNT(*) AS n FROM users").get().n,
-  /** `title` is the role they are given, in its keeper's words; a new member is told of every new piece until they say otherwise */
+  /**
+   * `title` is the role they are given, in its keeper's words; a new member is told of every new
+   * piece until they say otherwise, and goes to the foot of the list of members.
+   */
   create({ username, name, passwordHash, role = "member", title = null }) {
     const { lastInsertRowid } = db
       .prepare(
-        "INSERT INTO users (username, name, password_hash, role, title, theme, texts, created_at) VALUES (?, ?, ?, ?, ?, 'paper', 'pieces', ?)"
+        `INSERT INTO users (username, name, password_hash, role, title, theme, texts, position, created_at)
+         VALUES (?, ?, ?, ?, ?, 'paper', 'pieces', (SELECT COALESCE(MAX(position), 0) + 1 FROM users), ?)`
       )
       .run(username, name, passwordHash, role, title || null, now());
     return Number(lastInsertRowid);
@@ -910,7 +945,7 @@ export const posts = {
       )
       .get() ?? null,
   /**
-   * The piece that is pinned: it heads the succession in the list of every piece, and is the one
+   * The piece that is pinned: it heads its layer in the list of every piece, and is the one
    * the corpus is drawn around once it is published. Null where none is pinned, or where the one
    * that was is no longer there.
    */
@@ -933,15 +968,16 @@ export const posts = {
   /**
    * With `parentId`, a commentary on that post; with `work`, a work, of which that says the rest.
    * `stage` is how far along it is, which is what is said of it until it is published. It goes
-   * to the head of the list of every piece.
+   * to the head of the list of every piece. A work is of the foundations; what is written here
+   * is of the apocrypha unless `layer` says it is of the foundations.
    */
-  create({ authorId, title, body, status, stage = "in-progress", parentId = null, work = null }) {
+  create({ authorId, title, body, status, stage = "in-progress", parentId = null, work = null, layer = null }) {
     const at = now();
     const { lastInsertRowid } = db
       .prepare(
         `INSERT INTO posts (author_id, parent_id, title, body, status, stage, position, created_at, published_at, updated_at,
-                            kind, creator, medium, link)
-         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MIN(position), 0) - 1 FROM posts), ?, ?, ?, ?, ?, ?, ?)`
+                            kind, creator, medium, link, layer)
+         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MIN(position), 0) - 1 FROM posts), ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         authorId,
@@ -956,7 +992,8 @@ export const posts = {
         work ? "work" : "writing",
         work?.creator || null,
         work?.medium || null,
-        work?.link || null
+        work?.link || null,
+        work || layer === "foundations" ? "foundations" : "apocrypha"
       );
     return Number(lastInsertRowid);
   },
@@ -971,17 +1008,20 @@ export const posts = {
    * wider public, and for a piece written here the letter set after its title. Only what is
    * given is changed: whatever a form does not ask for stays as it was kept, so that a field
    * taken off a form takes nothing with it. How a title is coloured is not said: one that shows
-   * and tells is the lighter green, by that alone.
+   * and tells is the lighter green, by that alone. `layer` is which of the two layers a piece
+   * written here is of; a work made elsewhere is of the foundations whatever is said.
    */
-  curate(id, { annotation, showTell, missionaria, hand } = {}) {
+  curate(id, { annotation, showTell, missionaria, hand, layer } = {}) {
     const said = [
       annotation !== undefined && ["annotation", annotation || null],
       showTell !== undefined && ["show_tell", showTell ? 1 : 0],
       missionaria !== undefined && ["missionaria", missionaria ? 1 : 0],
       hand !== undefined && ["hand", hand || null],
     ].filter(Boolean);
-    if (said.length === 0) return;
-    db.prepare(`UPDATE posts SET ${said.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ?`).run(...said.map(([, value]) => value), id);
+    if (said.length > 0)
+      db.prepare(`UPDATE posts SET ${said.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ?`).run(...said.map(([, value]) => value), id);
+    if (layer !== undefined)
+      db.prepare("UPDATE posts SET layer = ? WHERE id = ? AND kind = 'writing'").run(layer === "foundations" ? "foundations" : "apocrypha", id);
   },
   /**
    * The first publication date is kept if a post is unpublished and published again. With no
@@ -1020,8 +1060,16 @@ export const posts = {
     const set = db.prepare("UPDATE posts SET corpus_x = ?, corpus_y = ? WHERE id = ?");
     transaction(() => places.forEach(({ id, x, y }) => set.run(x, y, id)));
   },
-  /** lets every title go back to where the corpus would set it by itself */
-  unplace: () => db.exec("UPDATE posts SET corpus_x = NULL, corpus_y = NULL"),
+  /**
+   * The shape each title is given on the corpus: `shapes` are { id, w }, `w` how many letters to
+   * the line it is set with there, or null for one that is to be broken as every title is.
+   */
+  shape(shapes) {
+    const set = db.prepare("UPDATE posts SET corpus_w = ? WHERE id = ?");
+    transaction(() => shapes.forEach(({ id, w }) => set.run(w, id)));
+  },
+  /** lets every title go back to where the corpus would set it by itself, and to the shape it would have there */
+  unplace: () => db.exec("UPDATE posts SET corpus_x = NULL, corpus_y = NULL, corpus_w = NULL"),
   remove: (id) => db.prepare("DELETE FROM posts WHERE id = ?").run(id),
 };
 
@@ -1234,7 +1282,7 @@ export const activity = {
         `SELECT posts.id, posts.title, substr(posts.body, 1, 240) AS opening, posts.author_id,
                 posts.published_at,
                 (posts.kind = 'writing' AND posts.hand IS NULL AND posts.author_id = ${MAIN_ADMIN}) AS canon,
-                posts.kind, posts.creator, posts.medium, posts.position, posts.corpus_x, posts.corpus_y,
+                posts.kind, posts.layer, posts.creator, posts.medium, posts.position, posts.corpus_x, posts.corpus_y, posts.corpus_w,
                 -- what opens under a title on the corpus: of a work, its annotations, which are its text
                 CASE WHEN posts.kind = 'work' THEN posts.body ELSE posts.annotation END AS annotation,
                 posts.show_tell, posts.tone, posts.hand,

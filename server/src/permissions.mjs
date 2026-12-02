@@ -19,7 +19,7 @@ export const PERMISSIONS = [
   {
     key: "write",
     name: "Write",
-    says: "Write a new piece or add an antecedent to the corpus, publish it themselves, and answer a piece with a commentary. Without this or the next, a member adds nothing to the corpus.",
+    says: "Write a new piece or add a work to the foundations of the corpus, publish it themselves, and answer a piece with a commentary. Without this or the next, a member adds nothing to the corpus.",
   },
   {
     key: "edit",

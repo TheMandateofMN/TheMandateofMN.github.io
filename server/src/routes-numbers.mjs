@@ -420,8 +420,8 @@ export function numberRoutes(router) {
 
   /**
    * Those who are to be told of this piece and have not been: of one written
-   * here, everyone who is told of new pieces or of the corpus; of an
-   * antecedent, which is a change to the corpus, those who asked for that.
+   * here, everyone who is told of new pieces or of the corpus; of a work
+   * made elsewhere, which is a change to the corpus, those who asked for that.
    */
   function askers(post) {
     const had = sent.aboutPost(post.id);

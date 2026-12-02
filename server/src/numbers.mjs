@@ -347,8 +347,8 @@ export const sent = {
 
 /**
  * What a member is told of, as the keys kept for them: `pieces`, every new piece, which a member
- * is told of unless they say otherwise; and `corpus`, every change to the corpus, an antecedent
- * added among them.
+ * is told of unless they say otherwise; and `corpus`, every change to the corpus, a work added
+ * to the foundations among them.
  */
 export const TEXT_KEYS = ["pieces", "corpus"];
 export const wantsOf = (user) => String(user?.texts ?? "").split(" ").filter((key) => TEXT_KEYS.includes(key));

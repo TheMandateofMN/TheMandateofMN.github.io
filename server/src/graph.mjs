@@ -2,9 +2,9 @@
  * Setting the corpus out on the page.
  *
  * There are two ways of it. The whole of it is set out about its centre: the
- * essay everything here answers stands in the middle, the works that the
- * writing descends from to the left of it and what has been written here to
- * the right, each title where its keeper has dragged it. A title that has
+ * essay everything here answers stands in the middle, the foundations to
+ * the left of it and the apocrypha to the right, each title where its
+ * keeper has dragged it and in the shape its keeper has given it. A title that has
  * not been given a place yet is found one, on its own side, clear of the
  * others. A part of the corpus, what surrounds one piece or one member, is
  * set out freely: nodes push each other apart and edges pull their ends
@@ -55,6 +55,10 @@ const MOST_LINES = 3;
 const CAPS_LINE = 15;
 export const CAPS_SIZE = 0.8;
 const CAPS_WIDE = 1.42;
+/* a title its keeper has shaped is set with as few letters to the line as this, or as many, and on as many lines as that comes to, up to this many */
+export const NARROWEST = 4;
+export const WIDEST = 60;
+const SHAPED_LINES = 8;
 /* how far a line between two titles bows out from straight, as a part of its length */
 const BOW = 0.09;
 
@@ -78,8 +82,11 @@ export const FURTHEST = 4000;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const round1 = (value) => Math.round(value * 10) / 10;
 
-/** a title broken into lines of about `width` letters, at its spaces, and into no more than MOST_LINES of them */
-function broken(label, width) {
+/** whether a piece is of the foundations: every work made elsewhere, and what is written here that has joined them */
+const founding = (node) => node.layer === "foundations" || node.kind === "work";
+
+/** a title broken into lines of about `width` letters, at its spaces, and into no more than `most` of them */
+function broken(label, width, most = MOST_LINES) {
   const lines = [];
   let line = "";
   for (const word of String(label).split(/\s+/).filter(Boolean)) {
@@ -91,8 +98,8 @@ function broken(label, width) {
   if (line) lines.push(line);
   if (lines.length === 0) return [""];
   // what will not go on the last line allowed is cut short there
-  const kept = lines.slice(0, MOST_LINES);
-  if (lines.length > MOST_LINES) kept[MOST_LINES - 1] = clip(lines.slice(MOST_LINES - 1).join(" "), width);
+  const kept = lines.slice(0, most);
+  if (lines.length > most) kept[most - 1] = clip(lines.slice(most - 1).join(" "), width);
   // and so is a single word longer than any line
   return kept.map((each) => clip(each, width + 8));
 }
@@ -103,9 +110,11 @@ function broken(label, width) {
  * and a box about its place reaching `hw` to either side, `up` above and
  * `down` below. A piece's lines are `lead` apart, the middle of the first of
  * them `first` below its place, so that all it is drawn as is centred there.
- * `r` grows with how much has been said about a piece.
+ * `r` grows with how much has been said about a piece. A piece with `wrap`
+ * has been shaped by its keeper: its title is set with that many letters to
+ * the line, on as many lines as that takes.
  */
-function measured(node) {
+export function measured(node) {
   if (node.kind === "person") {
     // a small diamond with the name beneath it
     const text = clip(node.label, 30);
@@ -114,7 +123,9 @@ function measured(node) {
   }
   const r = clamp(6 + 2.3 * Math.sqrt(node.weight || 0), 6, 20);
   const size = node.main ? MAIN_SIZE : round1(14.5 + (r - 6) * 0.4);
-  const lines = broken(node.label, node.main ? MAIN_LINE : node.caps ? CAPS_LINE : LINE);
+  const lines = node.wrap
+    ? broken(node.label, clamp(node.wrap, NARROWEST, WIDEST), SHAPED_LINES)
+    : broken(node.label, node.main ? MAIN_LINE : node.caps ? CAPS_LINE : LINE);
   const lead = round1(size * 1.14);
   // spaced capitals, set smaller, still come out wider than the letters they are
   const wide = node.caps ? CAPS_SIZE * CAPS_WIDE : 1;
@@ -364,9 +375,10 @@ export function layout(nodes, edges) {
  * Gives every piece a place about the centre. The node marked `main` stands
  * in the middle. A node with a `place` ({ x, y }, measured from the middle)
  * stands there: it is where its keeper dragged it. Of the rest, the nodes of
- * kind "work" are found places to the left of the middle and whatever else
- * was written to the right, in the order of their `order`, on arcs about the
- * middle, and eased clear of each other and of what has been placed.
+ * the foundations (a work, or a piece whose `layer` says so) are found
+ * places to the left of the middle and whatever else was written to the
+ * right, in the order of their `order`, on arcs about the middle, and eased
+ * clear of each other and of what has been placed.
  * Members are not drawn in the whole corpus. Of the edges, those that run
  * from one piece to another it links to or answers are drawn; the line from
  * every work in to the centre is not, since where a work stands says it.
@@ -379,8 +391,8 @@ export function scatter(nodes, edges = []) {
   const main = all.find((node) => node.main) ?? null;
   const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
   const sides = [
-    [-1, all.filter((node) => node.kind === "work").sort(byOrder)],
-    [1, all.filter((node) => node.kind !== "work" && node !== main).sort(byOrder)],
+    [-1, all.filter((node) => founding(node) && node !== main).sort(byOrder)],
+    [1, all.filter((node) => !founding(node) && node !== main).sort(byOrder)],
   ];
   const within = (place) => ({ x: clamp(place.x, -FURTHEST, FURTHEST), y: clamp(place.y, -FURTHEST, FURTHEST) });
   if (main) Object.assign(main, { x: 0, y: 0, held: true });
@@ -419,7 +431,7 @@ export function scatter(nodes, edges = []) {
   part(
     set,
     (node) => {
-      const sign = node.kind === "work" ? -1 : 1;
+      const sign = founding(node) ? -1 : 1;
       node.x = sign * Math.max(sign * node.x, node.hw + ASIDE);
     },
     (node) => Boolean(node.held)

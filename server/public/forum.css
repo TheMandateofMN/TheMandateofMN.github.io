@@ -67,17 +67,17 @@
   --node: var(--espresso);
   --node-small: var(--chestnut);
   /*
-   * The two layers of the corpus. The antecedents are lettered in the browns
-   * of bark, all of the palette's base and core or mixed from them, and glow
-   * in saffron. The succession is lettered in the green of leaves, which the
+   * The two layers of the corpus. The foundations are lettered in teal and
+   * turquoise, the palette's own or mixed from them, and glow in a paler
+   * turquoise. The apocrypha are lettered in the green of leaves, which the
    * palette has only as a jewel: a dark leaf and a lighter one are chosen here.
    */
-  --bark-0: var(--chestnut);
-  --bark-1: var(--copper-rust);
-  --bark-2: var(--mahogany-wine);
-  --bark-3: color-mix(in srgb, var(--warm-camel) 55%, var(--espresso));
-  --bark-4: color-mix(in srgb, var(--terracotta) 78%, var(--espresso));
-  --bark-glow: color-mix(in srgb, var(--saffron-gold) 85%, transparent);
+  --found-0: var(--peacock-teal);
+  --found-1: color-mix(in srgb, var(--persian-turquoise) 64%, var(--espresso));
+  --found-2: var(--deep-teal);
+  --found-3: color-mix(in srgb, var(--persian-turquoise) 82%, var(--deep-teal));
+  --found-4: color-mix(in srgb, var(--peacock-teal) 80%, var(--espresso));
+  --found-glow: color-mix(in srgb, var(--persian-turquoise) 46%, transparent);
   --leaf: #2a5a2e;
   --leaf-light: #5c9440;
   --edge: var(--chestnut);
@@ -173,13 +173,13 @@
   /* oat cream and camel, so that the canon's saffron is not lost among pale gold */
   --node: var(--oat-cream);
   --node-small: var(--warm-camel);
-  /* bark by candlelight is its paler browns, and leaves are lit from behind */
-  --bark-0: var(--warm-camel);
-  --bark-1: var(--terracotta);
-  --bark-2: var(--rose-copper);
-  --bark-3: color-mix(in srgb, var(--warm-camel) 60%, var(--oat-cream));
-  --bark-4: color-mix(in srgb, var(--copper-rust) 55%, var(--saffron-amber));
-  --bark-glow: color-mix(in srgb, var(--saffron-amber) 90%, transparent);
+  /* the foundations by candlelight are their paler turquoises, and leaves are lit from behind */
+  --found-0: var(--persian-turquoise);
+  --found-1: color-mix(in srgb, var(--persian-turquoise) 62%, var(--oat-cream));
+  --found-2: color-mix(in srgb, var(--peacock-teal) 48%, var(--oat-cream));
+  --found-3: color-mix(in srgb, var(--persian-turquoise) 82%, var(--oat-cream));
+  --found-4: color-mix(in srgb, var(--persian-turquoise) 74%, var(--peacock-teal));
+  --found-glow: color-mix(in srgb, var(--peacock-teal) 90%, transparent);
   --leaf: #6fae62;
   --leaf-light: #a9e07e;
   --edge: var(--warm-camel);
@@ -666,9 +666,9 @@ code {
   --column: calc(8.5in + 2 * var(--gutter));
 }
 
-/* the list of every piece has a column for each thing that is said of one, and is given the room for them */
+/* the list of every piece has a column for each thing that is said of one, and is given the room for them and for a long title */
 .leaf--ledger {
-  --column: calc(58rem + 2 * var(--gutter));
+  --column: calc(64rem + 2 * var(--gutter));
 }
 
 /* a piece is given the measure it is read at, which is wider than a page of anything else */
@@ -829,7 +829,7 @@ code {
 }
 
 .page-title--preferences {
-  margin-bottom: 2.6rem;
+  margin-bottom: 2.2rem;
 }
 
 .section-title {
@@ -1209,14 +1209,15 @@ code {
 
 /* one post ---------------------------------------------------------------- */
 
+/* the title stands well clear of the text under it */
 .post__head {
-  margin-bottom: 1.9rem;
+  margin-bottom: 2.7rem;
 }
 
-/* a piece's title stands to its text as the title of the sheet it was written on did: 26 points over 11 */
+/* a piece's title stands to its text as a heading does to a page of it: 22 points over 11 */
 .post__title {
   margin: 0.4rem 0 0;
-  font-size: clamp(1.9rem, 5vw, calc(var(--text-reading) * 26 / 11));
+  font-size: clamp(1.7rem, 4.4vw, calc(var(--text-reading) * 22 / 11));
   font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.005em;
@@ -1774,7 +1775,7 @@ code {
 /* what has been selected: what it is, and what can be done with it */
 .graph__card {
   box-sizing: border-box;
-  width: 27rem;
+  width: 21rem;
   max-width: 100%;
   min-height: 0;
   padding: 0.7rem 1rem 0.8rem;
@@ -1839,7 +1840,9 @@ code {
   font-weight: 500;
 }
 
+/* what it is, standing clear of its title */
 .graph__card-more {
+  margin-top: 0.5rem !important;
   color: var(--ink-soft);
 }
 
@@ -1885,6 +1888,54 @@ code {
   stroke: var(--rule-strong);
   stroke-width: 1;
   stroke-dasharray: 3 3;
+}
+
+/* the titles that are selected, which move together: each is ruled about in the colour of what has the keyboard */
+.graph.is-arranging .node.is-selected .node__plate,
+.graph.is-arranging .node.is-selected:hover .node__plate {
+  fill: var(--focus-wash);
+  stroke: var(--focus);
+  stroke-width: 1;
+  stroke-dasharray: none;
+}
+
+/* the handle at the edge of a selected title, by which it is given its shape: wider to the hand than it is drawn */
+.node__handle {
+  fill: var(--focus);
+  stroke: transparent;
+  stroke-width: 9;
+  paint-order: stroke;
+  pointer-events: all;
+  cursor: ew-resize;
+}
+
+.node.is-shaping .node__plate {
+  stroke-dasharray: 3 3 !important;
+}
+
+/* the area that is swept out to select what is in it */
+.graph__sweep {
+  fill: var(--focus-wash);
+  stroke: var(--focus);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+/* how the corpus is arranged, said once over the corner it is saved from */
+.graph__how {
+  box-sizing: border-box;
+  width: 21rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--veil);
+  font-size: 0.92rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
 }
 
 /* The lines are of the palette's base, chestnut and espresso; saffron is kept for a link
@@ -1963,12 +2014,13 @@ code {
 }
 
 /*
- * The two layers are told apart by colour. The succession, which is what is
- * written here, is lettered in the green of leaves: dark for nearly all of
- * it, lighter for the few that are set apart. The antecedents, the works it
- * descends from, are lettered in the browns of bark, no two neighbours the
- * same, each with a glow behind it. A piece grafted onto an earlier author's
- * work runs from the one into the other (the page gives it that fill itself).
+ * The two layers are told apart by colour. The apocrypha, which is what is
+ * written here, are lettered in the green of leaves: dark for nearly all of
+ * them, lighter for the few that are set apart. The foundations, the works
+ * it all descends from and what has joined them, are lettered in teal and
+ * turquoise, no two neighbours the same, each with a glow behind it. A piece
+ * grafted onto an earlier author's work runs from the one into the other
+ * (the page gives it that fill itself).
  */
 .node--leaf:not(.node--graft) text {
   fill: var(--leaf);
@@ -1979,7 +2031,7 @@ code {
 }
 
 .graft__from {
-  stop-color: var(--bark-1);
+  stop-color: var(--found-1);
 }
 
 .graft__to {
@@ -1996,37 +2048,37 @@ code {
   font-style: italic;
 }
 
-.node--bark-0 {
-  --bark: var(--bark-0);
+.node--found-0 {
+  --found: var(--found-0);
 }
 
-.node--bark-1 {
-  --bark: var(--bark-1);
+.node--found-1 {
+  --found: var(--found-1);
 }
 
-.node--bark-2 {
-  --bark: var(--bark-2);
+.node--found-2 {
+  --found: var(--found-2);
 }
 
-.node--bark-3 {
-  --bark: var(--bark-3);
+.node--found-3 {
+  --found: var(--found-3);
 }
 
-.node--bark-4 {
-  --bark: var(--bark-4);
+.node--found-4 {
+  --found: var(--found-4);
 }
 
-.node--bark text {
-  fill: var(--bark);
+.node--found text {
+  fill: var(--found);
   font-weight: 500;
 }
 
 .glow__light {
-  flood-color: var(--bark-glow);
+  flood-color: var(--found-glow);
 }
 
 .node__dot {
-  fill: var(--bark, var(--node-small));
+  fill: var(--found, var(--node-small));
   stroke: var(--paper);
   stroke-width: 1.5;
 }
@@ -2044,11 +2096,11 @@ code {
   text-transform: uppercase;
 }
 
-/* and a whole book is a territory: a soft, uneven border about its title, faintly filled with its own brown */
+/* and a whole book is a territory: a soft, uneven border about its title, faintly filled with its own teal */
 .node__region {
-  fill: var(--bark);
+  fill: var(--found);
   fill-opacity: 0.075;
-  stroke: var(--bark);
+  stroke: var(--found);
   stroke-opacity: 0.42;
   stroke-width: 0.8;
   stroke-linejoin: round;
@@ -2493,6 +2545,16 @@ textarea {
   flex: 0 0 6.5rem;
 }
 
+/* which of the two layers a piece is of, chosen beside its title */
+.compose__layer {
+  flex: 0 0 11rem;
+}
+
+.compose--piece #layer {
+  padding: 0.55rem 0.5rem 0.6rem;
+  font-size: 11pt;
+}
+
 /*
  * A piece is written as it would be on a sheet of paper: the sheet is eight
  * and a half inches across with an inch of margin, and the title and the
@@ -2516,7 +2578,7 @@ textarea {
   font-size: 11pt;
 }
 
-/* an antecedent is a few short fields and what is said of it */
+/* a work of the foundations is a few short fields and what is said of it */
 .compose--work {
   max-width: 40rem;
 }
@@ -2532,7 +2594,12 @@ textarea {
   align-items: center;
   justify-content: flex-end;
   gap: 0.9rem 1.75rem;
-  margin-top: 3.25rem;
+  margin-top: 2.5rem;
+}
+
+/* under the boxes that say what is so of a piece, they come sooner still */
+.checks + .compose__actions {
+  margin-top: 1.3rem;
 }
 
 .compose__actions .button {
@@ -4735,9 +4802,25 @@ input[type="radio"] {
   margin-bottom: 0;
 }
 
-/* where the corpus is kept from: the title stands clear of what is under it */
+/*
+ * Where the corpus is kept from: the title and the search stand on one line, the foot of the
+ * title's letters on the rule the search is written on, and clear of what is under them.
+ */
 .page-head--scribe {
+  flex-wrap: nowrap;
+  align-items: flex-end;
   margin-bottom: 1.4rem;
+}
+
+/* (the title's line is as tall as its letters, and what is left under them of it is let hang below the rule) */
+.page-head--scribe .page-title {
+  min-width: 0;
+  margin-bottom: -0.16em;
+  line-height: 1;
+}
+
+.page-head--scribe .search {
+  flex: none;
 }
 
 
@@ -4826,17 +4909,18 @@ input[type="radio"] {
 }
 
 /*
- * The list of every piece: two tables like the members', the succession and
- * the antecedents, each piece with how far along it is. The rows have room,
- * and what is in them stands at the middle of its row.
+ * The list of every piece: two tables like the members', the apocrypha and
+ * the foundations, each piece of the apocrypha with how far along it is. What
+ * is in a row stands at the middle of it, and the tables stand well clear of
+ * each other.
  */
 .ledger {
-  margin: 0 0 3.5rem;
+  margin: 0 0 4.2rem;
   table-layout: fixed;
 }
 
 .ledger + .ledger__none {
-  margin: -2.6rem 0 3.5rem;
+  margin: -3.3rem 0 4.2rem;
 }
 
 .ledger th {
@@ -4854,7 +4938,6 @@ input[type="radio"] {
   padding-top: 0.85rem;
 }
 
-.ledger th:nth-child(3),
 .ledger .ledger__status {
   width: 9rem;
 }
@@ -4897,8 +4980,8 @@ input[type="radio"] {
   padding-right: 0;
 }
 
-.ledger th.ledger__move,
-.ledger td.ledger__move {
+.members th.ledger__move,
+.members td.ledger__move {
   width: 2.1rem;
   padding-right: 0.4rem;
 }
@@ -4913,11 +4996,20 @@ input[type="radio"] {
   color: var(--ink-soft);
 }
 
-/* what else there is to say of a piece, after its title on the same line: whose a work is and what kind of thing, small */
+/*
+ * What else there is to say of a piece, after its title on the same line: whose a work is and
+ * what kind of thing, small. It is kept in one piece: where the line has no room for all of it,
+ * the whole of it goes under the title.
+ */
+.ledger__title strong {
+  margin-right: 0.5rem;
+}
+
 .ledger__more {
-  margin-left: 0.5rem;
+  display: inline-block;
   font-size: 0.8rem;
   line-height: 1.35;
+  white-space: nowrap;
   color: var(--ink-soft);
 }
 
@@ -4955,13 +5047,26 @@ input[type="radio"] {
   margin: 0;
 }
 
+/*
+ * (The list is drawn by the page and not by the browser, each of which sets a list's words in
+ * from its edge by an amount of its own: so the words begin exactly where the column does, under
+ * its heading. The mark that says the list opens is drawn after them, in their ink.)
+ */
 .ledger__status select,
 .role select {
   max-width: 100%;
-  margin-left: -0.3rem;
-  padding: 0.05rem 0.3rem 0.1rem;
+  margin-left: calc(-0.3rem - 1px);
+  padding: 0.05rem 1.25rem 0.1rem 0.3rem;
   border-color: transparent;
   background-color: transparent;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 0.64rem top 55%,
+    right 0.34rem top 55%;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+  appearance: none;
+  -webkit-appearance: none;
   color: var(--ink);
   cursor: pointer;
 }
@@ -4993,6 +5098,12 @@ input[type="radio"] {
   font-size: 0.85rem;
 }
 
+/* the cell the handle stands in takes hold of the row as the handle does */
+tbody[data-order] td.ledger__move {
+  cursor: grab;
+  touch-action: none;
+}
+
 /* the handle a row is moved by: dragged, or with the arrow keys */
 .ledger__grip {
   display: inline-grid;
@@ -5020,11 +5131,11 @@ input[type="radio"] {
  * passes slide out of its way; let go, it settles into the place they have made. Nothing slides
  * while the table itself is being put in the order that was shown.
  */
-.ledger tbody.is-ordering tr {
+tbody.is-ordering tr {
   transition: transform 170ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-.ledger tbody.is-ordering tr.is-moving {
+tbody.is-ordering tr.is-moving {
   position: relative;
   z-index: 1;
   background: var(--paper-deep);
@@ -5032,28 +5143,29 @@ input[type="radio"] {
   transition: none;
 }
 
-.ledger tbody.is-ordering tr.is-moving.is-dropping {
+tbody.is-ordering tr.is-moving.is-dropping {
   transition: transform 170ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-.ledger tbody.is-settled tr,
-.ledger tbody.is-settled tr.is-moving {
+tbody.is-settled tr,
+tbody.is-settled tr.is-moving {
   transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ledger tbody.is-ordering tr,
-  .ledger tbody.is-ordering tr.is-moving.is-dropping {
+  tbody.is-ordering tr,
+  tbody.is-ordering tr.is-moving.is-dropping {
     transition: none;
   }
 }
 
-.ledger tr.is-moving .ledger__grip,
-.ledger tbody.is-ordering {
+tr.is-moving .ledger__grip,
+tbody.is-ordering,
+tbody.is-ordering td.ledger__move {
   cursor: grabbing;
 }
 
-.ledger tbody.is-ordering {
+tbody.is-ordering {
   user-select: none;
   -webkit-user-select: none;
 }
@@ -5153,7 +5265,7 @@ input[type="radio"] {
   margin: 0.55rem 0 0;
 }
 
-/* an antecedent: its title, with what can be done with it at the other end of the line; who made it and what it is; and what is said of it */
+/* a work of the foundations: its title, with what can be done with it at the other end of the line; who made it and what it is; and what is said of it */
 .work__top {
   display: flex;
   align-items: baseline;
@@ -5306,6 +5418,51 @@ input[type="radio"] {
 
 #password {
   margin-bottom: 1.9rem;
+}
+
+/*
+ * A member's preferences take about three quarters of the page across. Each part is its heading
+ * and, the same distance under it whatever the part, the first thing that is chosen or typed
+ * there: the two lightings, a box, the name of a box, a box to tick.
+ */
+.preferences {
+  max-width: 75%;
+}
+
+.preferences .form {
+  max-width: none;
+}
+
+.preferences .section-title,
+.preferences #password {
+  margin-bottom: 0.9rem;
+}
+
+/* (words have room over them in their own line that a box has not, and are drawn up by as much) */
+.preferences .form > label:first-of-type {
+  margin-top: -0.2rem;
+}
+
+.preferences .form > .checks {
+  margin-top: -0.3rem;
+}
+
+.preferences .looks {
+  margin-bottom: 0;
+}
+
+.preferences .looks + .section-title {
+  margin-top: 2.75rem;
+}
+
+.preferences .checks {
+  gap: 0.45rem;
+}
+
+@media (max-width: 40rem) {
+  .preferences {
+    max-width: none;
+  }
 }
 
 /* each way the pages can look is shown as a small leaf of itself, in its own colours whatever the page's */
@@ -5672,6 +5829,11 @@ input[type="radio"] {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  /* its label is as far above it as any field's is: the label keeps its own margin, and nothing is added to that */
+  gap: 0;
+}
+
+.role--field .role__fields {
   gap: 0.5rem;
 }
 
@@ -5679,7 +5841,9 @@ input[type="radio"] {
 .role--field select:hover {
   width: 100%;
   margin: 0;
-  padding: 0.55rem 0.6rem 0.6rem;
+  /* what is chosen begins where what is typed in the fields above it begins */
+  padding: 0.55rem 1.6rem 0.6rem 0.85rem;
+  font-size: inherit;
   border-color: var(--rule);
   background-color: var(--field);
   line-height: 1.4;
@@ -5695,9 +5859,47 @@ input[type="radio"] {
   width: 15rem;
 }
 
-/* the log: each of the things it keeps of someone has a column, and a screen name stands in its own as a name does */
+/*
+ * The log: each of the things it keeps of someone has a column, and a screen name stands in its
+ * own as a name does. Its rows are as tall as those of the list of every piece: as their words,
+ * and little more.
+ */
+.members--log th {
+  padding: 0 1.25rem 0.9rem 0;
+  white-space: nowrap;
+}
+
 .members--log td {
+  padding: 0.14rem 1.25rem 0.18rem 0;
   font-size: var(--text-small);
+}
+
+.members--log tbody:first-of-type > tr:first-child > td {
+  padding-top: 0.85rem;
+}
+
+/* what someone may do stands after their role on the same line, so that the row is no taller for it */
+.members--log .role {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.members--log .members__can {
+  display: inline;
+  margin-left: 0.5rem;
+  font-size: 0.9rem;
+  vertical-align: middle;
+}
+
+/* the list of roles is as wide as its longest, and the column as wide as the two together */
+.members--log .role select {
+  min-width: 0;
+  max-width: none;
+}
+
+.members--log.members--roles .members__role {
+  width: auto;
+  white-space: nowrap;
 }
 
 .members--log td:first-child {

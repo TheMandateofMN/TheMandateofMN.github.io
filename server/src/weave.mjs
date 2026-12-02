@@ -114,32 +114,34 @@ export function noteSaved({ id, postId, userId, body }) {
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/* how many browns the titles of the works are lettered in */
-const BARKS = 5;
+/* how many teals the titles of the foundations are lettered in */
+const SHADES = 5;
 
 /**
  * The corpus as nodes and the edges between them. It has two layers. The
- * succession: what has been written here, with the essay it is all drawn
- * around marked `main`. And the antecedents: the works that writing descends
- * from. A work is a post like any other, so the same edges run to and from
- * it:
+ * apocrypha: what has been written here, with the essay it is all drawn
+ * around marked `main`. And the foundations: the works that writing descends
+ * from, and whatever written here its keeper has had join them. A work is a
+ * post like any other, so the same edges run to and from it:
  *
  *   wrote        member -> post (for a work: who added it)
  *   commentary   post -> the post it answers
  *   link         post -> a post its text links to
  *   note         member -> a post of someone else's they have annotated
  *   address      member - member: one has replied to the other, or tagged them
- *   descent      work -> the main essay
+ *   descent      a piece of the foundations -> the main essay
  *
  * The whole corpus is drawn without its edges, each title where its keeper
  * has set it; they are what a part of it is found by, and drawn with.
  *
- * `written` and `antecedents` say which layers are wanted; the main essay is
+ * `apocrypha` and `foundations` say which layers are wanted; the main essay is
  * there either way. With `people`, the members too. A node with `canon` is
  * of the canon: a piece the main admin wrote, or that admin.
  *
- * A piece's node says besides how it is to be drawn: `tone`, the colour of
- * one written here where it is not the green they all are, and `hand`, the
+ * A piece's node says besides how it is to be drawn: `layer`, which of the
+ * two it is of; `tone`, the colour of one of the apocrypha where it is not
+ * the green they all are, and `shade`, which of the teals one of the
+ * foundations is lettered in; `hand`, the
  * letter set after its title; `placeholder`, of the essay at the centre
  * while its title stands in brackets for one it has not been given; for a
  * work `extent`, the type of
@@ -148,11 +150,12 @@ const BARKS = 5;
  * whole book and is drawn as a region; and for either `showTell`,
  * `annotation`, what opens where its title is chosen, which only a work has
  * and, as its claims, the essay at the centre; `order`, where its
- * keeper lists it, and `place`, where its keeper has set it on the corpus,
- * if anywhere. Who wrote a piece here, and who added a work, the corpus does
- * not say.
+ * keeper lists it, `place`, where its keeper has set it on the corpus,
+ * if anywhere, and `wrap`, how many letters to the line its keeper has
+ * shaped its title to, if any. Who wrote a piece here, and who added a
+ * work, the corpus does not say.
  */
-export function graphData({ people = false, written = true, antecedents = true } = {}) {
+export function graphData({ people = false, apocrypha = true, foundations = true } = {}) {
   const published = activity.posts();
   const linked = activity.links();
   const byId = new Map(published.map((post) => [post.id, post]));
@@ -181,7 +184,8 @@ export function graphData({ people = false, written = true, antecedents = true }
     people: 0,
   };
 
-  const shown = (post) => (isWork(post) ? antecedents : written || post.id === centre?.id);
+  const founding = (post) => post.layer === "foundations";
+  const shown = (post) => post.id === centre?.id || (founding(post) ? foundations : apocrypha);
   const nodes = [];
   const edges = [];
   const about = (post) =>
@@ -207,14 +211,18 @@ export function graphData({ people = false, written = true, antecedents = true }
       href: `/p/${post.id}`,
       label: post.title || excerpt(post.opening, 26),
       name: full,
+      layer: post.layer,
       tone: toneOf(post),
+      // one of the teals of the foundations, for a piece that has joined them: always the same one for the same piece
+      ...(founding(post) && { shade: post.id % SHADES }),
       placeholder: main && /^\[.*\]$/.test(post.title || ""),
       hand: post.hand || "",
       showTell: Boolean(post.show_tell),
-      // only the essay at the centre has anything said of it here, which is its claims: an annotation is an antecedent's
+      // only the essay at the centre has anything said of it here, which is its claims: an annotation is a work's
       annotation: main ? post.annotation || "" : "",
       order: post.position,
       place: placeOf(post),
+      wrap: post.corpus_w,
       detail: [
         `${full} — ${kind === "commentary" ? "a commentary" : kind === "article" ? "an article" : "a short post"}`,
         ...about(post),
@@ -224,14 +232,17 @@ export function graphData({ people = false, written = true, antecedents = true }
       weight: weight(post),
     });
     if (post.parent_id) edges.push({ kind: "commentary", from: `p${post.id}`, to: `p${post.parent_id}`, n: 1 });
+    // what has joined the foundations is one of the things the centre descends from, as a work is
+    if (founding(post) && centre && !main) edges.push({ kind: "descent", from: `p${post.id}`, to: `p${centre.id}`, n: 1 });
   }
 
-  if (antecedents) {
+  if (foundations) {
     for (const work of works) {
       const by = byline(work);
       nodes.push({
         id: `p${work.id}`,
         kind: "work",
+        layer: "foundations",
         canon: false,
         main: false,
         href: `/p/${work.id}`,
@@ -245,8 +256,9 @@ export function graphData({ people = false, written = true, antecedents = true }
         annotation: work.annotation || "",
         order: work.position,
         place: placeOf(work),
-        // one of the browns of bark, which is always the same one for the same work
-        bark: work.id % BARKS,
+        wrap: work.corpus_w,
+        // one of the teals of the foundations, which is always the same one for the same work
+        shade: work.id % SHADES,
         detail: [work.title, by].filter(Boolean).join(" — "),
         weight: weight(work),
       });

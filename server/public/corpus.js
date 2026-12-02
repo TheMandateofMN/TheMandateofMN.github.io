@@ -7,12 +7,17 @@
  * about; and selecting a title says what it is: its name, who made it and
  * what kind of thing it is, and folded under that what is said of it on the
  * corpus (a work's annotation, the claims of the essay at the centre), with
- * the way to open it and, for those who may, to change it. Where the
+ * the way to its own page, which is where it is changed from. Where the
  * drawing has lines, pointing at a title picks out what it touches.
  *
  * Those who keep the corpus can also arrange it: the page then comes marked
- * data-arrange, every title can be dragged to where it belongs (or moved with
- * the arrow keys), and saving sends where each of them stands.
+ * data-arrange, and every title can be dragged to where it belongs (or moved
+ * with the arrow keys). Several are moved at once by selecting them first:
+ * a title is selected by clicking it, and so is every title in an area swept
+ * out with Shift held. A selected title has a handle at its edge, and
+ * dragging that (or pressing [ and ]) gives it its shape: how many letters
+ * go to a line of it. Saving sends where each title stands and the shapes
+ * that were given.
  */
 
 (() => {
@@ -51,12 +56,15 @@
     }
   }
 
+  // a title given the keyboard by being pressed is where the hand already is, and the window stays as it is
+  let pressed = false;
+
   for (const [id, node] of nodes) {
     node.addEventListener("pointerenter", () => pick(id));
     node.addEventListener("pointerleave", () => pick(chosen));
     node.addEventListener("focus", () => {
       pick(id);
-      bringIntoView(node);
+      if (!pressed) bringIntoView(node);
     });
     node.addEventListener("blur", () => pick(chosen));
   }
@@ -224,8 +232,9 @@
 
   graph.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    // while the corpus is arranged, a title that is pressed is carried, and the drawing stays where it is
-    if (arranging && pointers.size === 0 && carry(event)) return;
+    // while the corpus is arranged, a title that is pressed is carried, its edge reshapes it, and an area
+    // is swept out with Shift held: the drawing stays where it is
+    if (arranging && pointers.size === 0 && (reshape(event) || carry(event) || sweep(event))) return;
     if (pointers.size === 0) {
       dragged = false;
       travelled = 0;
@@ -292,59 +301,251 @@
    */
   const [originX, originY] = (graph.dataset.origin || "0 0").split(" ").map(Number);
   const arrangeForm = frame.querySelector("form[data-arrange-form]");
-  let moved = false;
-  let carried = null;
+  const SVG = "http://www.w3.org/2000/svg";
+  let moved = false; // something was moved or shaped, and is not saved yet
+  let carried = null; // { id, node, x, y, scale, travelled } while titles are carried
+  let swept = null; // { id, x, y, box, had } while an area is swept out
+  let shaping = null; // { id, node, x, hw, longest, scale } while a title's edge is dragged
+  let quiet = false; // the press that just ended was a sweep, and the click that follows it clears nothing
+  const selected = new Set(); // the titles that are selected, which move together
+  const shaped = new Map(); // by id, the letters to the line each title was given here: 0 for one let go back
 
-  const movable = (node) => node && node.dataset.id[0] === "p" && !node.hasAttribute("data-main");
+  const piece = (node) => Boolean(node) && node.dataset.id[0] === "p";
+  const movable = (node) => piece(node) && !node.hasAttribute("data-main");
 
   function put(node, x, y) {
     node.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     moved = true;
   }
 
-  /** begins carrying the title under a pointer, if there is one that can be moved; says whether it did */
+  /** the room a title takes about its place, read from the plate behind it */
+  function roomOf(node) {
+    const plate = node.querySelector(".node__plate");
+    const [x, y, width, height] = ["x", "y", "width", "height"].map((name) => Number(plate.getAttribute(name)));
+    return { hw: width / 2, up: -y, down: height + y, left: x };
+  }
+
+  /** how long the longest line of a title is, in letters */
+  const longestOf = (node) => Math.max(1, ...[...node.querySelectorAll(".node__title")].map((line) => line.textContent.length));
+
+  /** where on the sheet a point of the window is */
+  function sheetPoint(clientX, clientY) {
+    const box = sheet.getBoundingClientRect();
+    return { x: view.x + ((clientX - box.left) * view.w) / box.width, y: view.y + ((clientY - box.top) * view.h) / box.height };
+  }
+
+  /** the handle at the edge of a selected title, by which it is reshaped: set at the edge, or where it is being dragged to */
+  function handle(node, at = roomOf(node).hw) {
+    let grip = node.querySelector(".node__handle");
+    if (!grip) {
+      grip = document.createElementNS(SVG, "rect");
+      grip.setAttribute("class", "node__handle");
+      grip.setAttribute("width", "5");
+      grip.setAttribute("height", "18");
+      grip.setAttribute("y", "-9");
+      grip.setAttribute("rx", "2.5");
+      node.append(grip);
+    }
+    grip.setAttribute("x", (at + 1).toFixed(1));
+  }
+
+  /** selects a title, or lets go of it; with nothing said, whichever it is not */
+  function select(node, on = !selected.has(node)) {
+    if (on) selected.add(node);
+    else selected.delete(node);
+    node.classList.toggle("is-selected", on);
+    if (on) handle(node);
+    else node.querySelector(".node__handle")?.remove();
+  }
+
+  const selectNone = () => [...selected].forEach((node) => select(node, false));
+
+  /** the titles a move is a move of: those selected, or with none selected the one named */
+  const moving = (node) => (selected.size > 0 ? [...selected] : [node]).filter(movable);
+
+  /** begins carrying the title under a pointer, if there is one; says whether it did */
   function carry(event) {
     const node = event.target.closest?.(".node");
-    if (!movable(node)) return false;
+    if (!piece(node)) return false;
     const box = sheet.getBoundingClientRect();
-    carried = { id: event.pointerId, node, x: event.clientX, y: event.clientY, scale: view.w / box.width };
-    node.classList.add("is-carried");
-    // drawn last, so that it passes over the others
-    node.parentNode.append(node);
+    carried = { id: event.pointerId, node, x: event.clientX, y: event.clientY, scale: view.w / box.width, travelled: 0 };
+    // it is given the keyboard, so that the arrow keys move what is selected
+    pressed = true;
+    node.focus({ preventScroll: true });
+    pressed = false;
     event.preventDefault();
     return true;
   }
 
+  /** begins reshaping the title whose handle is under a pointer, if one is; says whether it did */
+  function reshape(event) {
+    const grip = event.target.closest?.(".node__handle");
+    if (!grip) return false;
+    const node = grip.closest(".node");
+    const box = sheet.getBoundingClientRect();
+    shaping = { id: event.pointerId, node, x: event.clientX, hw: roomOf(node).hw, longest: longestOf(node), scale: view.w / box.width };
+    node.classList.add("is-shaping");
+    event.preventDefault();
+    return true;
+  }
+
+  /** begins sweeping out an area, with Shift held where there is no title; says whether it did */
+  function sweep(event) {
+    if (!event.shiftKey || event.target.closest?.(".node")) return false;
+    const box = document.createElementNS(SVG, "rect");
+    box.setAttribute("class", "graph__sweep");
+    sheet.append(box);
+    swept = { id: event.pointerId, ...sheetPoint(event.clientX, event.clientY), box, had: new Set(selected) };
+    event.preventDefault();
+    return true;
+  }
+
+  /*
+   * A title is shaped by asking how it would be drawn with so many letters to the line, so that
+   * it is seen as it will be kept. One asking at a time for each title, and always the latest.
+   */
+  const asking = new Map(); // by node, { busy, want } while a shape is being asked for
+  async function shapeTo(node, w, step = 0) {
+    const state = asking.get(node) || asking.set(node, { busy: false, want: null }).get(node);
+    if (state.busy) return void (state.want = { w, step });
+    state.busy = true;
+    try {
+      const query = new URLSearchParams({ id: node.dataset.id, w: String(w) });
+      if (step) query.set("step", String(step));
+      const response = await fetch(`/corpus/shape?${query}`, { headers: { Accept: "application/json" } });
+      if (response.ok) redraw(node, await response.json());
+    } catch {
+      // it stays as it was drawn; the next asking may fare better
+    }
+    state.busy = false;
+    const next = state.want;
+    state.want = null;
+    if (next && (next.step || next.w !== Number(node.dataset.wrap || 0))) shapeTo(node, next.w, next.step);
+  }
+
+  /** draws a title as it was answered: its plate and its lines, with the handle left where it is */
+  function redraw(node, shape) {
+    const held = document.createElementNS(SVG, "g");
+    held.innerHTML = shape.drawn;
+    for (const old of [...node.children]) if (!old.matches("title, .node__handle")) old.remove();
+    const grip = node.querySelector(".node__handle");
+    if (grip) grip.before(...held.childNodes);
+    else node.append(...held.childNodes);
+    node.dataset.wrap = shape.w || "";
+    shaped.set(node.dataset.id, shape.w);
+    moved = true;
+    // the handle goes to the new edge, unless it is in the hand
+    if (grip && shaping?.node !== node) handle(node);
+  }
+
   window.addEventListener("pointermove", (event) => {
-    if (!carried || event.pointerId !== carried.id) return;
-    const { x, y } = placeOf(carried.node);
-    put(carried.node, x + (event.clientX - carried.x) * carried.scale, y + (event.clientY - carried.y) * carried.scale);
-    carried.x = event.clientX;
-    carried.y = event.clientY;
+    if (carried && event.pointerId === carried.id) {
+      const dx = event.clientX - carried.x;
+      const dy = event.clientY - carried.y;
+      carried.travelled += Math.hypot(dx, dy);
+      carried.x = event.clientX;
+      carried.y = event.clientY;
+      // a hand is never quite still: a few pixels are a press, which selects, not a drag
+      if (carried.travelled <= 4) return;
+      if (!carried.lifted) {
+        carried.lifted = true;
+        // a title that is dragged without being selected is moved by itself
+        if (!selected.has(carried.node)) {
+          selectNone();
+          select(carried.node, true);
+        }
+        for (const node of moving(carried.node)) {
+          node.classList.add("is-carried");
+          // drawn last, so that they pass over the others
+          node.parentNode.append(node);
+        }
+      }
+      for (const node of moving(carried.node)) {
+        const { x, y } = placeOf(node);
+        put(node, x + dx * carried.scale, y + dy * carried.scale);
+      }
+    } else if (shaping && event.pointerId === shaping.id) {
+      const { node, hw, longest } = shaping;
+      // the edge goes with the hand, and the title is set with as many letters to the line as that leaves room for
+      const to = Math.max(14, hw + (event.clientX - shaping.x) * shaping.scale);
+      handle(node, to);
+      const w = clamp(Math.round((longest * (to - 9)) / Math.max(1, hw - 9)), 4, 60);
+      if (w !== shaping.asked) {
+        shaping.asked = w;
+        shapeTo(node, w);
+      }
+    } else if (swept && event.pointerId === swept.id) {
+      const to = sheetPoint(event.clientX, event.clientY);
+      const [left, right] = [Math.min(swept.x, to.x), Math.max(swept.x, to.x)];
+      const [top, bottom] = [Math.min(swept.y, to.y), Math.max(swept.y, to.y)];
+      swept.travelled = true;
+      for (const [name, value] of [["x", left], ["y", top], ["width", right - left], ["height", bottom - top]]) swept.box.setAttribute(name, value.toFixed(1));
+      // every title the area reaches is selected, with those that were before it was begun
+      for (const node of nodes.values()) {
+        if (!piece(node)) continue;
+        const { x, y } = placeOf(node);
+        const { hw, up, down } = roomOf(node);
+        const within = x + hw > left && x - hw < right && y + down > top && y - up < bottom;
+        select(node, within || swept.had.has(node));
+      }
+    }
   });
   for (const type of ["pointerup", "pointercancel"]) {
     window.addEventListener(type, (event) => {
-      if (!carried || event.pointerId !== carried.id) return;
-      carried.node.classList.remove("is-carried");
-      carried = null;
+      if (carried && event.pointerId === carried.id) {
+        for (const node of nodes.values()) node.classList.remove("is-carried");
+        // pressed and let go where it was, a title is selected, or let go of if it was
+        if (!carried.lifted && type === "pointerup") select(carried.node);
+        carried = null;
+      } else if (shaping && event.pointerId === shaping.id) {
+        const { node } = shaping;
+        node.classList.remove("is-shaping");
+        shaping = null;
+        handle(node);
+      } else if (swept && event.pointerId === swept.id) {
+        swept.box.remove();
+        quiet = Boolean(swept.travelled);
+        swept = null;
+      }
     });
   }
 
-  /** moves the title that has the keyboard by a step with the arrow keys, a small one with Shift held; says whether it did */
+  /**
+   * With the arrow keys, moves what is selected, or with none selected the title that has the
+   * keyboard, by a step, a small one with Shift held; with [ and ] sets it narrower or wider,
+   * to the next shape that breaks its lines differently; and with Escape lets go of what is
+   * selected. Says whether it did anything.
+   */
   function nudge(event) {
-    const node = document.activeElement?.closest?.(".node");
-    if (!movable(node)) return false;
+    const focused = document.activeElement?.closest?.(".node");
+    const set = selected.size > 0 ? [...selected] : piece(focused) ? [focused] : [];
+    if (event.key === "Escape" && selected.size > 0) {
+      selectNone();
+      event.preventDefault();
+      return true;
+    }
+    if (event.key === "[" || event.key === "]") {
+      if (set.length === 0) return false;
+      for (const node of set) shapeTo(node, Number(node.dataset.wrap || 0), event.key === "[" ? -1 : 1);
+      event.preventDefault();
+      return true;
+    }
     const step = event.shiftKey ? 2 : 16;
     const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
-    if (!by) return false;
-    const { x, y } = placeOf(node);
-    put(node, x + by[0], y + by[1]);
+    const going = set.filter(movable);
+    if (!by || going.length === 0) return false;
+    for (const node of going) {
+      const { x, y } = placeOf(node);
+      put(node, x + by[0], y + by[1]);
+    }
     event.preventDefault();
     return true;
   }
 
   if (arranging && arrangeForm) {
     graph.classList.add("is-arranging");
+    const how = frame.querySelector("[data-arrange-how]");
+    if (how) how.hidden = false;
     arrangeForm.addEventListener("submit", () => {
       // every title is kept where it is seen to stand, the ones that were not touched as well
       const places = [];
@@ -354,14 +555,36 @@
         places.push(`${id}:${(x - originX).toFixed(1)},${(y - originY).toFixed(1)}`);
       }
       arrangeForm.elements.places.value = places.join(" ");
+      // and the shapes that were given here, which leave the rest as they are
+      arrangeForm.elements.shapes.value = [...shaped].map(([id, w]) => `${id}:${w}`).join(" ");
       moved = false;
     });
     // leaving with titles moved and not saved is asked about first
     window.addEventListener("beforeunload", (event) => {
       if (moved) event.preventDefault();
     });
-    // a title is not opened from here, nor the drawing zoomed by pressing twice on one
-    graph.addEventListener("click", (event) => event.preventDefault(), true);
+    // the keys move what is selected wherever on the page the keyboard is, unless it is in something that is typed in or pressed
+    document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (frame.contains(event.target) || event.target.closest?.("input, textarea, select, button, a")) return;
+      nudge(event);
+    });
+    // a handle pressed twice lets its title go back to how it would be broken by itself
+    graph.addEventListener("dblclick", (event) => {
+      const grip = event.target.closest(".node__handle");
+      if (grip) shapeTo(grip.closest(".node"), 0);
+    });
+    // a title is not opened from here, nor the drawing zoomed by pressing twice on one; pressing
+    // where there is no title lets go of what is selected, unless the drawing was being moved
+    graph.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        if (!event.target.closest(".node") && !dragged && !quiet) selectNone();
+        quiet = false;
+      },
+      true
+    );
     return;
   }
 
@@ -398,9 +621,8 @@
       made.href = to;
       links.append(made);
     };
-    link(id[0] === "u" ? "Open their page" : "Open", href);
-    // those who keep the corpus go from a piece on it back to the form it was written or added with
-    if (node.dataset.edit) link("Edit", node.dataset.edit);
+    // the one way on is to its own page, which is where those who keep it change it from
+    link(id[0] === "u" ? "Open their page" : "Profile", href);
     const close = element("button", "link link--quiet", "Close");
     close.type = "button";
     close.addEventListener("click", () => {

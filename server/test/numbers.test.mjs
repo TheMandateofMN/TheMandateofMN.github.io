@@ -232,7 +232,7 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
     assert.match(page, /<td class="members__username">mira<\/td>/);
     for (const table of page.match(/<table class="members members--roles members--log[^"]*">[\s\S]*?<\/thead>/g))
       assert.deepEqual(
-        [...table.matchAll(/<th scope="col">([A-Z][^<]+)/g)].map((found) => found[1]).slice(0, 4),
+        [...table.matchAll(/<th scope="col"[^>]*>([A-Z][^<]+)/g)].map((found) => found[1]).slice(0, 4),
         ["Name", "Screen name", "Phone", "Role"]
       );
     const [members, invited] = page.split('id="invited"');
@@ -514,8 +514,8 @@ test("someone who has asked the carrier for nothing more is written to no more, 
 test("a member is told of new pieces unless they say otherwise, and of every change to the corpus if they ask; only the main admin sends", async () => {
   // new pieces are ticked to begin with, and changes to the corpus are not
   const preferences = await read("/account", "ada");
-  assert.match(preferences, /<span class="grant__name">New Pieces<\/span>/);
-  assert.match(preferences, /<span class="grant__name">All additions, including antecedents<\/span>/);
+  assert.match(preferences, /<span>New Pieces<\/span>/);
+  assert.match(preferences, /<span>All additions, including Foundations<\/span>/);
   assert.match(preferences, /value="pieces" checked/);
   assert.doesNotMatch(preferences, /value="corpus" checked/);
   assert.match(preferences, /Sent as a text to the number you were invited by/);
@@ -573,7 +573,7 @@ test("a member is told of new pieces unless they say otherwise, and of every cha
   );
   assert.equal((await post(`/p/${piece}/text`, "lillian")).status, 422);
 
-  // an antecedent added is a change to the corpus, and goes to those who asked for that: not to whoever is told of new pieces alone
+  // a work added to the foundations is a change to the corpus, and goes to those who asked for that: not to whoever is told of new pieces alone
   const work = posts.create({ authorId: people.lillian.id, title: "An older book", body: "", status: "published", work: { creator: "Someone", medium: "Book (whole)" } });
   assert.match(await read(`/p/${work}`, "lillian"), new RegExp(`href="/p/${work}/text"`));
   assert.match(await read(`/p/${work}/text`, "lillian"), /2 members are to be sent it\./);
@@ -1046,14 +1046,32 @@ test("without a key no number is taken, and without a texting account nothing is
     assert.equal(taken.status, 303);
     assert.equal(users.byUsername("hal").name, "Hal Ives");
     // a member who came by an invitation is not told that anything will be sent them, and what they choose is kept all the same
+    const was = users.byId(people.mira.id).title;
     const account = await fetch(`${at}/account`, { headers: { Cookie: people.ada.cookie } });
     assert.doesNotMatch(await account.text(), /There is no number for you here|Sent as a text/);
-    // and a member's number can be neither kept nor changed, which the page it would be typed on says
+    // the page a member's line is changed on asks for their number all the same, and says why it cannot be kept only when one is typed
     const member = await (await ask(`/members/${people.mira.id}/edit`)).text();
-    assert.match(member, /A number cannot be kept or changed until NUMBERS_KEY is set/);
-    assert.doesNotMatch(member, /name="number"/);
-    assert.equal((await ask(`/members/${people.mira.id}/edit`, { name: "Mira Okafor", username: "mira", number: "+14155550177" })).status, 422);
+    assert.match(member, /<label for="number">Phone number<\/label>\s*<input id="number" name="number" value=""/);
+    assert.doesNotMatch(member, /NUMBERS_KEY|class="hint"/);
+    const refused = await ask(`/members/${people.mira.id}/edit`, { name: "Mira Okafor", username: "mira", number: "+14155550177", role: "Outer Party" });
+    assert.equal(refused.status, 422);
+    assert.match(await refused.text(), /NUMBERS_KEY is not set/);
     assert.equal(numbers.contacts.byUser(people.mira.id), null);
+    assert.equal(users.byId(people.mira.id).title, was, "and nothing else on the form is saved while it is refused");
+    // with no number typed the rest is saved, the role among it
+    assert.equal((await ask(`/members/${people.mira.id}/edit`, { name: "Mira Okafor", username: "mira", number: "", role: "Outer Party" })).status, 303);
+    assert.equal(users.byId(people.mira.id).title, "Outer Party");
+    users.setTitle(people.mira.id, was);
+    // someone whose number is sealed is asked for it too, and is told what leaving it empty does; left empty, it is as it was
+    const ada = numbers.contacts.byUser(people.ada.id);
+    if (ada?.number) {
+      const sealed = await (await ask(`/members/${people.ada.id}/edit`)).text();
+      assert.match(sealed, /<input id="number" name="number" value=""[^>]*\/>\s*<p class="hint">A number is kept for them that cannot be read here\./);
+      const kept = ada.number;
+      const adaNow = users.byId(people.ada.id);
+      assert.equal((await ask(`/members/${people.ada.id}/edit`, { name: adaNow.name, username: adaNow.username, number: "" })).status, 303);
+      assert.equal(numbers.contacts.byUser(people.ada.id).number, kept, "nothing typed over a number that cannot be read is not a wish to be rid of it");
+    }
   } finally {
     bare.removeAllListeners("exit");
     const gone = new Promise((done) => bare.once("exit", done));
