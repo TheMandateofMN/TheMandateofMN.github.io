@@ -1,8 +1,10 @@
 /*
- * Stream: sending to the group chats kept elsewhere. The page it is written
- * on, the taking of the files that go with it, and the page the accounts are
- * linked and the chats chosen on. All of it is the main admin's alone, since
- * it is as the main admin that everything here is sent.
+ * Stream: the main admin's stream of thought, and the sending of it to the
+ * group chats kept elsewhere. The page it is written on, where everything
+ * written there is kept under the box; the taking of the files that go with
+ * it; and the page the accounts are linked and the chats chosen on. All of
+ * it is the main admin's alone, since it is as the main admin that
+ * everything here is sent.
  */
 
 import { createHash } from "node:crypto";
@@ -12,6 +14,7 @@ import { field, form, mainAdmin, NOT_FOUND, numericId, text } from "./gate.mjs";
 import { HttpError, redirect, send, sendJson } from "./http.mjs";
 import { dialled } from "./numbers.mjs";
 import { chats, deliveries, dispatch, dispatches, files, forgetGroups, groupsOn, PLATFORMS, retry, states } from "./relay.mjs";
+import { thoughts } from "./stream.mjs";
 import { chatsPage, sendPage } from "./views-relay.mjs";
 
 function platformFor(ctx) {
@@ -24,14 +27,16 @@ function platformFor(ctx) {
 const stamp = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
 
 async function sendView(ctx, extra = {}) {
-  const sent = dispatches.recent();
-  const just = Number(ctx.url.searchParams.get("sent")) || 0;
+  const query = ctx.url.searchParams;
+  // what has only now been sent, said again above the box while it is still remembered how it went
+  const just = /^[1-9]\d{0,14}$/.test(query.get("sent") || "") ? dispatches.byId(Number(query.get("sent"))) : null;
+  const before = /^[1-9]\d{0,14}$/.test(query.get("before") || "") ? Number(query.get("before")) : null;
   return sendPage({
     session: ctx.session,
     chats: chats.all(),
     states: await states(),
-    sent,
-    just: sent.find((each) => each.id === just) ?? null,
+    stream: thoughts.page({ before }),
+    just: just && { ...just, deliveries: deliveries.of(just.id) },
     ...extra,
   });
 }
@@ -98,6 +103,7 @@ export function relayRoutes(router) {
     sendJson(ctx.res, 201, { id: file.id, name: file.name, bytes: file.bytes });
   });
 
+  /** what is written goes to the chats that are ticked, and is kept in the stream */
   router.post("/stream", mainAdmin, form, async (ctx) => {
     const body = text(ctx, "body").trim();
     const all = chats.all();
@@ -118,7 +124,15 @@ export function relayRoutes(router) {
                 : "Choose at least one chat to send it to."
               : null;
     if (error) return send(ctx.res, 422, await sendView(ctx, { error, values: { body, to, files: attached } }));
-    const id = dispatch({ userId: ctx.session.user.id, body, fileIds: attached.map((file) => file.id), chatIds: to });
+    const userId = ctx.session.user.id;
+    const id = dispatch({ userId, body, fileIds: attached.map((file) => file.id), chatIds: to });
+    thoughts.keep({
+      userId,
+      body,
+      files: attached.map((file) => file.name),
+      chats: to.map((chatId) => all.find((chat) => chat.id === chatId)),
+      dispatchId: id,
+    });
     // back to the top of the page, where the next thing is written, with how this one is going said above it
     redirect(ctx.res, `/stream?sent=${id}`);
   });
@@ -133,12 +147,16 @@ export function relayRoutes(router) {
     redirect(ctx.res, "/stream#sent");
   });
 
-  /** forgets, here, something that was sent: it stays where it went */
-  router.post("/stream/:id/forget", mainAdmin, form, (ctx) => {
-    const sent = dispatches.byId(numericId(ctx.params.id));
-    if (!sent) throw new HttpError(404, NOT_FOUND);
-    if (deliveries.of(sent.id).some((each) => each.state === "waiting")) throw new HttpError(409, "It is still on its way.");
-    dispatches.remove(sent.id);
+  /**
+   * Forgets one thought, here: it is taken out of the stream, with what is remembered of how
+   * it went. It stays in the chats it was sent to. This is the only way a thought leaves.
+   */
+  router.post("/stream/thoughts/:id/forget", mainAdmin, form, (ctx) => {
+    const thought = thoughts.byId(numericId(ctx.params.id));
+    if (!thought) throw new HttpError(404, NOT_FOUND);
+    if (thought.sending?.deliveries.some((each) => each.state === "waiting")) throw new HttpError(409, "It is still on its way.");
+    if (thought.sending) dispatches.remove(thought.sending.id);
+    thoughts.remove(thought.id);
     redirect(ctx.res, "/stream#sent");
   });
 

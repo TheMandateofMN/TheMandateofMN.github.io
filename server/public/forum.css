@@ -6123,6 +6123,12 @@ tbody.is-ordering {
   display: none;
 }
 
+/* the way to what was written before the thoughts that are shown */
+.sent__earlier {
+  margin: 0 0 1.25rem;
+  font-size: var(--text-small);
+}
+
 /* an account on another service: how it stands, and the code that links it */
 .account__lead {
   max-width: 44rem;
