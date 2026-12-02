@@ -151,7 +151,9 @@ Each text costs about a cent, and a long one is charged as several; the Texts pa
 
 ### Stream: one box for both chats
 
-**Stream** is the main admin's tab, between the Member Log and Preferences: a box for a thought, with pictures and files added by choosing, pasting or dropping them. Each chat it can reach has a checkbox, all of them checked to begin with, and what is sent goes to every one that is checked. Below the box is what was sent, the last 50, with how each went to each chat and a way to send again what did not go.
+**Stream** is the main admin's tab, between the Member Log and Preferences: a box for a thought, with pictures and files added by choosing, pasting or dropping them. Each chat it can reach has a checkbox, all of them checked to begin with, and what is sent goes to every one that is checked.
+
+Below the box is the **stream of thought**: everything sent from there, kept in the forum newest first, thirty at a time with *Earlier* under them. Each says when it was written, its words, the names of its files and the chats it was for. For the last 50, how each went to each chat is remembered too, with a way to send again what did not go. Files go to the chats and are not kept, only their names. A thought leaves the stream only when *Forget* is pressed on it, which takes nothing back from the chats. Only the main admin sees it.
 
 Neither Signal nor WhatsApp offers a way for a program to write to a group as a person. What they do offer is to make a program one of the account's own devices, as a laptop running the app is, and that is what this does:
 

@@ -44,6 +44,17 @@ function beforeTheNineteenth(db) {
   db.exec("ALTER TABLE users DROP COLUMN position");
 }
 
+/**
+ * And back to how one stood before the twentieth, which added the table the stream of thought
+ * is kept in. (Here only, as above.)
+ */
+function beforeTheTwentieth(db) {
+  db.exec("DROP TABLE thoughts");
+}
+
+/** what everything() gives, without the table the twentieth step added */
+const beforeThoughts = ({ thoughts: _thoughts, ...rest }) => rest;
+
 /** the rows of a table as kept by everything(), read back, by id; and the pieces and the members without what the nineteenth step added to each */
 const rowsOf = (kept) => kept.map((row) => JSON.parse(row)).sort((a, b) => a.id - b.id);
 const piecesBefore = (kept) => rowsOf(kept).map(({ layer: _layer, corpus_w: _w, ...rest }) => rest);
@@ -77,13 +88,14 @@ test("the eighteenth step marks what is published as completed and pins the piec
   db.exec("DELETE FROM settings WHERE key = 'corpus_centre'");
   db.exec("PRAGMA user_version = 17");
   beforeTheNineteenth(db);
+  beforeTheTwentieth(db);
   const before = everything(db);
   db.close();
 
   // the forum, started, brings it up to date
   assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
 
-  const after = everything(new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true }));
+  const after = beforeThoughts(everything(new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true })));
   // no table is gone, and none has lost a row
   assert.deepEqual(Object.keys(after), Object.keys(before));
   for (const table of Object.keys(before)) assert.ok(after[table].length >= before[table].length, `${table} has every row it had`);
@@ -116,6 +128,7 @@ test("a centre that was already chosen is left as it is", () => {
   db.prepare("INSERT INTO settings (key, value) VALUES ('corpus_centre', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(String(second));
   db.exec("PRAGMA user_version = 17");
   beforeTheNineteenth(db);
+  beforeTheTwentieth(db);
   db.close();
   forum(`await import("./src/db.mjs");`);
   const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
@@ -143,6 +156,7 @@ test("the nineteenth step gives every piece its layer and every member a place i
   assert.ok(latest >= 19);
   db.exec("PRAGMA user_version = 18");
   beforeTheNineteenth(db);
+  beforeTheTwentieth(db);
   const columns = (table) => db.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
   for (const gone of ["layer", "corpus_w"]) assert.ok(!columns("posts").includes(gone), gone);
   assert.ok(!columns("users").includes("position"));
@@ -154,7 +168,7 @@ test("the nineteenth step gives every piece its layer and every member a place i
   const read = () => {
     const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
     try {
-      return everything(now);
+      return beforeThoughts(everything(now));
     } finally {
       now.close();
     }
@@ -204,4 +218,110 @@ test("the nineteenth step gives every piece its layer and every member a place i
   assert.deepEqual([now.layer, now.corpus_w, now.corpus_x, now.corpus_y], ["foundations", 14, -120.5, 64]);
   const order = Object.fromEntries(rowsOf(kept.users).map((member) => [member.id, member.position]));
   assert.deepEqual([order[ids.zed], order[ids.abe]], [1, 2]);
+});
+
+test("the twentieth step begins the stream of thought with what is remembered of what was sent, and changes nothing else", () => {
+  // what a forum that has been sending holds: chats, things sent to them, how each went, and the files that went with them
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 20);
+  const keeper = db.prepare("SELECT id FROM users WHERE username = 'lillian'").get().id;
+  const chat = (platform, name, position) =>
+    Number(
+      db
+        .prepare("INSERT INTO outside_chats (platform, address, name, position, created_at) VALUES (?, ?, ?, ?, '2026-11-01T09:00:00.000Z')")
+        .run(platform, `${name}-address`, name, position).lastInsertRowid
+    );
+  const signal = chat("signal", "HAREM CHIC", 1);
+  const whatsapp = chat("whatsapp", "EVOANTHRO SUPPORT GROUP", 2);
+  const sent = (userId, body, at) => Number(db.prepare("INSERT INTO dispatches (user_id, body, created_at) VALUES (?, ?, ?)").run(userId, body, at).lastInsertRowid);
+  const went = db.prepare("INSERT INTO deliveries (dispatch_id, chat_id, chat_name, platform, state, detail, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  const file = db.prepare("INSERT INTO dispatch_files (dispatch_id, user_id, name, folder, removed_at, created_at, type, bytes) VALUES (?, ?, ?, ?, ?, ?, 'image/png', 68)");
+
+  const first = sent(keeper, "Anisogamy is not a metaphor.\n\nIt's typed as it's typed.", "2026-11-02T10:00:00.000Z");
+  went.run(first, signal, "HAREM CHIC", "signal", "sent", null, "2026-11-02T10:00:02.000Z");
+  went.run(first, whatsapp, "EVOANTHRO SUPPORT GROUP", "whatsapp", "sent", null, "2026-11-02T10:00:03.000Z");
+  // one with files and no words, which went to one chat and not to the other
+  const second = sent(keeper, "", "2026-11-03T11:00:00.000Z");
+  went.run(second, whatsapp, "EVOANTHRO SUPPORT GROUP", "whatsapp", "failed", "rate-overlimit for …", "2026-11-03T11:00:04.000Z");
+  file.run(second, keeper, "a photo.jpg", "folder-1", "2026-11-03T11:00:05.000Z", "2026-11-03T10:59:00.000Z");
+  file.run(second, keeper, 'the "paper".pdf', "folder-2", null, "2026-11-03T10:59:30.000Z");
+  // one sent to a chat that has since been taken off the list, by someone who is no longer a member
+  const third = sent(null, "To a chat there no longer is.", "2026-11-04T12:00:00.000Z");
+  went.run(third, null, "A chat since removed", "signal", "sent", null, "2026-11-04T12:00:01.000Z");
+  // and a file sent up and never sent, which belongs to nothing
+  file.run(null, keeper, "thought better of.png", "folder-3", null, "2026-11-04T12:30:00.000Z");
+
+  db.exec("PRAGMA user_version = 19");
+  beforeTheTwentieth(db);
+  const before = everything(db);
+  assert.ok(!("thoughts" in before));
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // one table more, and every table there was is exactly as it was, to the row: what was sent, how it went, its files
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts"].sort());
+  assert.deepEqual(beforeThoughts(after), before);
+  for (const table of ["dispatches", "deliveries", "dispatch_files", "outside_chats"]) assert.ok(before[table].length > 0, table);
+
+  // the stream begins with each thing that was sent, the oldest first: its words and its date, the names of its files, the chats it was for
+  const stream = rowsOf(after.thoughts).map((thought) => ({ ...thought, files: JSON.parse(thought.files), sent_to: JSON.parse(thought.sent_to) }));
+  assert.deepEqual(
+    stream.map(({ id: _id, ...rest }) => rest),
+    [
+      {
+        user_id: keeper,
+        body: "Anisogamy is not a metaphor.\n\nIt's typed as it's typed.",
+        files: [],
+        sent_to: [{ name: "HAREM CHIC", platform: "signal" }, { name: "EVOANTHRO SUPPORT GROUP", platform: "whatsapp" }],
+        dispatch_id: first,
+        created_at: "2026-11-02T10:00:00.000Z",
+      },
+      {
+        user_id: keeper,
+        body: "",
+        files: ["a photo.jpg", 'the "paper".pdf'],
+        sent_to: [{ name: "EVOANTHRO SUPPORT GROUP", platform: "whatsapp" }],
+        dispatch_id: second,
+        created_at: "2026-11-03T11:00:00.000Z",
+      },
+      {
+        user_id: null,
+        body: "To a chat there no longer is.",
+        files: [],
+        sent_to: [{ name: "A chat since removed", platform: "signal" }],
+        dispatch_id: third,
+        created_at: "2026-11-04T12:00:00.000Z",
+      },
+    ]
+  );
+  assert.deepEqual(stream.map((thought) => thought.id), [...stream.map((thought) => thought.id)].sort((a, b) => a - b));
+
+  // started again, the forum changes nothing: the stream is begun once, and not begun again
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+  // so a thought its keeper forgets stays forgotten, and one written since stays, whatever is still remembered of what was sent
+  forum(`
+    const { thoughts } = await import("./src/stream.mjs");
+    thoughts.remove(${stream[1].id});
+    thoughts.keep({ userId: ${keeper}, body: "Written since.", chats: [{ name: "HAREM CHIC", platform: "signal", address: "not kept" }] });
+  `);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept);
+  assert.deepEqual(rowsOf(kept.thoughts).map((thought) => thought.body), [stream[0].body, stream[2].body, "Written since."]);
+  assert.equal(rowsOf(kept.thoughts).at(-1).sent_to, JSON.stringify([{ name: "HAREM CHIC", platform: "signal" }]));
+  // forgetting a thought took nothing else with it
+  assert.deepEqual(beforeThoughts(kept), before);
 });

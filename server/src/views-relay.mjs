@@ -1,7 +1,8 @@
 /*
  * The pages of what is sent to the group chats kept elsewhere: the one it
- * is written on, with what was lately sent beneath; and the one where the
- * accounts are linked and the chats chosen.
+ * is written on, with the stream of thought beneath, which is everything
+ * that was written there; and the one where the accounts are linked and the
+ * chats chosen.
  */
 
 import { config } from "./config.mjs";
@@ -17,37 +18,50 @@ const sized = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes 
 
 const STATES = { waiting: "On its way", sent: "Sent", failed: "Did not go" };
 
-/** one thing that was sent, with how it went to each chat */
-function sentOne(session, sent) {
-  const settled = sent.deliveries.every((each) => each.state !== "waiting");
-  return html`<li class="sent__one">
-    <p class="sent__when">${raw(timeTag(sent.created_at, "stamp"))}</p>
-    ${sent.body && html`<p class="sent__body" data-typed>${sent.body}</p>`}
-    ${sent.files.length > 0 &&
-    html`<p class="sent__files">
-      ${plural(sent.files.length, "file")}: ${sent.files.map((file) => file.name).join(", ")}
-    </p>`}
-    <ul class="sent__to">
-      ${sent.deliveries.map(
-        (each) =>
-          html`<li class="sent__went" data-delivery="${each.id}" data-state="${each.state}">
-            <span class="sent__chat">${each.chat_name}</span>
-            <span class="sent__on">${nameOf(each.platform)}</span>
-            <span class="sent__state" data-says>${STATES[each.state]}</span>
-            <span class="sent__why" data-why>${each.state === "failed" && each.detail}</span>
-            <form method="post" action="/stream/deliveries/${each.id}/again" data-again ${each.state !== "failed" && raw("hidden")}>
-              ${csrfField(session)}
-              <button class="link" type="submit">Send it again</button>
-            </form>
-          </li>`
-      )}
-    </ul>
-    <form class="sent__forget" method="post" action="/stream/${sent.id}/forget" data-forget ${!settled && raw("hidden")}>
+/**
+ * One thought in the stream. While it is remembered how it went (`thought.sending`), that is
+ * said chat by chat, and what did not go can be sent again; after that, the chats it was for.
+ */
+function thoughtOne(session, thought) {
+  const sending = thought.sending;
+  const settled = !sending || sending.deliveries.every((each) => each.state !== "waiting");
+  return html`<li class="sent__one" id="thought-${thought.id}">
+    <p class="sent__when">${raw(timeTag(thought.created_at, "stamp"))}</p>
+    ${thought.body && html`<p class="sent__body" data-typed>${thought.body}</p>`}
+    ${thought.files.length > 0 &&
+    html`<p class="sent__files">${plural(thought.files.length, "file")}: ${thought.files.join(", ")}</p>`}
+    ${sending
+      ? html`<ul class="sent__to">
+          ${sending.deliveries.map(
+            (each) =>
+              html`<li class="sent__went" data-delivery="${each.id}" data-state="${each.state}">
+                <span class="sent__chat">${each.chat_name}</span>
+                <span class="sent__on">${nameOf(each.platform)}</span>
+                <span class="sent__state" data-says>${STATES[each.state]}</span>
+                <span class="sent__why" data-why>${each.state === "failed" && each.detail}</span>
+                <form method="post" action="/stream/deliveries/${each.id}/again" data-again ${each.state !== "failed" && raw("hidden")}>
+                  ${csrfField(session)}
+                  <button class="link" type="submit">Send it again</button>
+                </form>
+              </li>`
+          )}
+        </ul>`
+      : thought.sent_to.length > 0 &&
+        html`<ul class="sent__to">
+          ${thought.sent_to.map(
+            (chat) =>
+              html`<li class="sent__went">
+                <span class="sent__chat">${chat.name}</span>
+                <span class="sent__on">${nameOf(chat.platform)}</span>
+              </li>`
+          )}
+        </ul>`}
+    <form class="sent__forget" method="post" action="/stream/thoughts/${thought.id}/forget" data-forget ${!settled && raw("hidden")}>
       ${csrfField(session)}
       <button
         class="link"
         type="submit"
-        data-confirm="Forget this here? It stays in the chats it was sent to."
+        data-confirm="Forget this here? It is taken out of the stream for good. It stays in the chats it was sent to."
       >
         Forget
       </button>
@@ -56,12 +70,13 @@ function sentOne(session, sent) {
 }
 
 /**
- * Stream: where something is written and sent. `chats` are the chats there are,
- * `states` how each service's account stands, `sent` what was lately sent.
- * `values` is what was being sent when something was the matter with it,
- * and `just` what has only now been sent, said again at the top.
+ * Stream: where something is written and sent, and where all of it is kept. `chats` are the
+ * chats there are, `states` how each service's account stands, and `stream` the thoughts to
+ * show, newest first, with `earlier` to ask for the ones before them by. `values` is what was
+ * being sent when something was the matter with it, and `just` what has only now been sent,
+ * said again at the top.
  */
-export function sendPage({ session, chats, states, sent, just = null, error, values = null }) {
+export function sendPage({ session, chats, states, stream, just = null, error, values = null }) {
   const ready = (chat) => Boolean(states[chat.platform]?.linked);
   const chosen = (chat) => (values ? values.to.includes(chat.id) : true);
   return page({
@@ -145,14 +160,16 @@ ${values?.body ?? ""}</textarea
           </form>`}
       <p class="views send__chats"><a href="/stream/chats">The chats and their accounts</a></p>
 
-      <h2 class="section-title" id="sent">Sent</h2>
-      ${sent.length > 0
+      <h2 class="section-title" id="sent">Stream of thought</h2>
+      ${stream.thoughts.length > 0
         ? html`<ol class="sent" data-sent>
-            ${sent.map((each) => sentOne(session, each))}
+            ${stream.thoughts.map((each) => thoughtOne(session, each))}
           </ol>
+          ${stream.earlier && html`<p class="sent__earlier"><a href="/stream?before=${stream.earlier}#sent">Earlier</a></p>`}
           <p class="hint">
-            The last ${config.sendsKept} are remembered here, so that what did not go can be sent again. Forgetting one takes
-            nothing back from the chats.
+            Everything sent from here is kept here, in the order it was written. How each went is remembered for the last
+            ${config.sendsKept}, so that what did not go can be sent again; files go to the chats and only their names are
+            kept. Forgetting one takes nothing back from the chats.
           </p>`
         : html`<p class="empty empty--notes">Nothing has been sent yet.</p>`}
     `,

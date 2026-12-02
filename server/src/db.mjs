@@ -680,6 +680,38 @@ const MIGRATIONS = [
     ) AS ranked WHERE ranked.id = users.id
   );
   `,
+
+  // 20: the stream of thought: what is written on Stream is kept, whether or not it went to a chat
+  `
+  -- Something the main admin wrote on Stream: its words, the names of the files that went with
+  -- it, and the chats it was sent to, as a list of each chat's name and service. All of that is
+  -- kept as it was at the time, since how a thing went to each chat is remembered only for a
+  -- while (dispatches, of which 'dispatch_id' names the one this was while that lasts) and the
+  -- files themselves only until they have gone. One sent to no chat was written to be kept here.
+  CREATE TABLE thoughts (
+    id          INTEGER PRIMARY KEY,
+    user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    body        TEXT NOT NULL,
+    files       TEXT NOT NULL DEFAULT '[]',
+    sent_to     TEXT NOT NULL DEFAULT '[]',
+    dispatch_id INTEGER,
+    created_at  TEXT NOT NULL
+  );
+  CREATE INDEX thoughts_by_dispatch ON thoughts (dispatch_id);
+
+  -- What is remembered of what was sent before now begins the stream, the oldest first.
+  INSERT INTO thoughts (user_id, body, files, sent_to, dispatch_id, created_at)
+  SELECT
+    sent.user_id,
+    sent.body,
+    (SELECT json_group_array(name) FROM (SELECT name FROM dispatch_files WHERE dispatch_id = sent.id ORDER BY id)),
+    (SELECT json_group_array(json_object('name', chat_name, 'platform', platform))
+       FROM (SELECT chat_name, platform FROM deliveries WHERE dispatch_id = sent.id ORDER BY id)),
+    sent.id,
+    sent.created_at
+  FROM dispatches AS sent
+  ORDER BY sent.id;
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
