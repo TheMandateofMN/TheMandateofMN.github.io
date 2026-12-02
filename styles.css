@@ -1060,8 +1060,15 @@ html.is-reading .stage__head::after {
 /* the contents ---------------------------------------------------------------- */
 
 /* down the right-hand edge: a line with a numeral where each section begins, a tick for each
-   step, and as much of it lit as has been read. Any of them can be pressed to go there. */
+   step, and as much of it lit as has been read. Any of them can be pressed to go there. It is
+   there from the first page on, so that what is below can be seen and gone to from the cover:
+   drawn on the paper in the palette's camel and copper, and by night in the night's golds. */
 .toc {
+  /* what has not been read, what has, where the reader is, and the page it is drawn on */
+  --toc-faint: var(--rule);
+  --toc-soft: var(--ink-soft);
+  --toc-lit: var(--line);
+  --toc-ground: var(--paper);
   position: fixed;
   z-index: 3;
   top: 50%;
@@ -1069,16 +1076,14 @@ html.is-reading .stage__head::after {
   translate: 0 -50%;
   font-size: 0.86rem;
   line-height: 1;
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity 600ms ease, visibility 0s 600ms;
 }
 
 html.is-reading .toc {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity 900ms ease 500ms, visibility 0s;
+  --toc-faint: var(--night-rule);
+  --toc-soft: var(--night-soft);
+  --toc-lit: var(--night-gold);
+  --toc-ground: var(--night);
 }
 
 .toc__list {
@@ -1090,12 +1095,12 @@ html.is-reading .toc {
 .toc__item {
   display: flex;
   justify-content: flex-end;
-  border-right: 1px solid var(--night-rule);
+  border-right: 1px solid var(--toc-faint);
   transition: border-color 500ms ease;
 }
 
 .toc__item.is-past {
-  border-right-color: var(--night-soft);
+  border-right-color: var(--toc-soft);
 }
 
 .toc__link {
@@ -1107,7 +1112,7 @@ html.is-reading .toc {
   min-width: 1.7rem;
   height: var(--tick);
   padding: 0 0.85rem 0 0.4rem;
-  color: var(--night-rule);
+  color: var(--toc-faint);
   text-decoration: none;
   pointer-events: auto;
   transition: color 400ms ease;
@@ -1126,13 +1131,13 @@ html.is-reading .toc {
 }
 
 .toc__item.is-past .toc__link {
-  color: var(--night-soft);
+  color: var(--toc-soft);
 }
 
 .toc__link:hover,
 .toc__link:focus-visible,
 .toc__item.is-here .toc__link {
-  color: var(--night-gold);
+  color: var(--toc-lit);
 }
 
 .toc__link:hover::before,
@@ -1149,7 +1154,7 @@ html.is-reading .toc {
 .toc__item--chapter .toc__link,
 .toc__item--home .toc__link {
   height: calc(var(--tick) * 2.3);
-  color: var(--night-soft);
+  color: var(--toc-soft);
 }
 
 .toc__item--tenet .toc__link {
@@ -1163,7 +1168,7 @@ html.is-reading .toc {
   height: 0.4rem;
   margin-top: -0.2rem;
   border: 1px solid currentColor;
-  background: var(--night);
+  background: var(--toc-ground);
   rotate: 45deg;
   transition: background-color 400ms ease;
 }
@@ -1179,7 +1184,7 @@ html.is-reading .toc {
 }
 
 .toc__item--chapter.is-current .toc__link {
-  color: var(--night-gold);
+  color: var(--toc-lit);
 }
 
 .toc__number {
@@ -1193,7 +1198,7 @@ html.is-reading .toc {
 
 /* the three tenets are places to go to as the sections are, so their numerals are never the faintest thing on the line */
 .toc__item--tenet .toc__link {
-  color: color-mix(in srgb, var(--night-soft) 62%, var(--night));
+  color: color-mix(in srgb, var(--toc-soft) 62%, var(--toc-ground));
 }
 
 .toc__item--home .toc__number {
