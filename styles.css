@@ -45,6 +45,8 @@
   --half-tile: calc(var(--border-width) * 2);
   --flourish: calc(var(--border-width) * 15 / 14);
   --wordmark: clamp(3rem, 9vw, 6.6rem);
+  /* the word's first letter: how many times the size of the rest it is */
+  --initial-size: 1.26;
   /* the vines stand in the page's margins, this far in from the edges of the window however
      wide it is, and leave the middle of the page to the figure and the word */
   --vine-edge: clamp(0.4rem, 4vw, 7rem);
@@ -218,6 +220,9 @@ body {
 }
 
 .wordmark {
+  /* a centimetre above the middle of the page */
+  position: relative;
+  bottom: 1cm;
   display: flex;
   align-items: baseline;
   justify-content: center;
@@ -226,13 +231,14 @@ body {
   font-weight: 400;
 }
 
-/* the word's first letter: a plain capital of the same face, larger than the rest, with no ornament about it */
+/* the word's first letter: a plain capital of the same face, a little larger than the rest, standing on the same line
+   as they do, with no ornament about it */
 .initial {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: calc(var(--wordmark) * 1.42);
+  font-size: calc(var(--wordmark) * var(--initial-size));
   line-height: 1;
-  margin-right: calc(var(--wordmark) * -0.015);
+  margin-right: calc(var(--wordmark) * -0.012);
   color: var(--ink);
 }
 
