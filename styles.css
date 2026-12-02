@@ -45,15 +45,10 @@
   --half-tile: calc(var(--border-width) * 2);
   --flourish: calc(var(--border-width) * 15 / 14);
   --wordmark: clamp(3rem, 9vw, 6.6rem);
-  /* on wide pages the vines are drawn in toward the word, to this distance from
-     its edge (the word is about 3.5 wordmarks across), rather than left out at
-     the edges of the window */
-  --vine-gap: clamp(9rem, 15vw, 17rem);
-  --vine-edge: clamp(0.4rem, 2.4vw, 3rem);
-  --vine-inset: max(
-    var(--vine-edge),
-    calc(50% - var(--wordmark) * 1.75 - var(--vine-gap) - var(--border-width))
-  );
+  /* the vines stand in the page's margins, this far in from the edges of the window however
+     wide it is, and leave the middle of the page to the figure and the word */
+  --vine-edge: clamp(0.4rem, 4vw, 7rem);
+  --vine-inset: var(--vine-edge);
   /* the measure a paragraph is read to, and the wider one the three tenets may take. The vines have
      gone by the time anything is read, so on a narrow window both are what the window leaves once
      the contents have their room at its right-hand edge, and as much again at the left */
@@ -132,9 +127,10 @@ body {
 .page::after {
   content: "";
   position: absolute;
-  top: 50%;
+  /* a little above the middle, so that her hem ends clear of the arrow at the foot of the page */
+  top: 48%;
   left: 50%;
-  height: min(90%, calc((100vw - 2 * var(--border-width) - 1rem) * 1015 / 560));
+  height: min(88%, calc((100vw - 2 * var(--border-width) - 1rem) * 1015 / 560));
   aspect-ratio: 560 / 1015;
   translate: -50% -50%;
   background: var(--figure);
@@ -568,10 +564,11 @@ html.js .page {
 }
 
 /*
- * The cover is the head of a longer sheet, twice the window's height: paper as far down as the
- * wordmark, then dusk in the palette's browns, and night from the foot of the window on. So the
- * first page already darkens toward its foot, where the arrow is, and says that what is below is
- * read by night. Going down, the sheet is drawn up by a window's height and the night is all there is.
+ * The cover is the head of a longer sheet, three times the window's height. Its first third is
+ * what is seen: paper, warming a little toward the foot of the window, where the arrow is, and no
+ * more than that. The dusk in the palette's browns and the night after it lie below the window, in
+ * the second third, and the last third is night alone. Going down, the sheet is drawn up by two
+ * windows' height: the dusk passes, and the night is all there is.
  */
 html.js .page::before {
   content: "";
@@ -579,24 +576,26 @@ html.js .page::before {
   top: 0;
   left: 0;
   right: 0;
-  height: 200%;
+  height: 300%;
   background: linear-gradient(
     to bottom,
     var(--paper) 0%,
-    var(--paper) 27%,
-    color-mix(in srgb, var(--warm-camel) 26%, var(--paper)) 33%,
-    color-mix(in srgb, var(--warm-camel) 70%, var(--paper)) 38%,
-    color-mix(in srgb, var(--copper-rust) 60%, var(--chestnut)) 42.5%,
-    var(--mahogany-wine) 45.5%,
-    color-mix(in srgb, var(--espresso) 55%, var(--night)) 48%,
-    var(--night) 50%,
+    var(--paper) 17%,
+    color-mix(in srgb, var(--warm-camel) 7%, var(--paper)) 24%,
+    color-mix(in srgb, var(--warm-camel) 16%, var(--paper)) 29.5%,
+    color-mix(in srgb, var(--warm-camel) 28%, var(--paper)) 33.333%,
+    color-mix(in srgb, var(--warm-camel) 70%, var(--paper)) 41%,
+    color-mix(in srgb, var(--copper-rust) 60%, var(--chestnut)) 48%,
+    var(--mahogany-wine) 54%,
+    color-mix(in srgb, var(--espresso) 55%, var(--night)) 60%,
+    var(--night) 66.667%,
     var(--night) 100%
   );
-  transition: translate 1300ms cubic-bezier(0.5, 0, 0.2, 1);
+  transition: translate 1500ms cubic-bezier(0.5, 0, 0.2, 1);
 }
 
 html.is-reading .page::before {
-  translate: 0 -50%;
+  translate: 0 -66.667%;
 }
 
 html.js .border {
@@ -613,17 +612,11 @@ html.js .descend {
   position: fixed;
 }
 
-/* here the arrow is always on the dark: the foot of the cover, or the night */
+/* on the cover the arrow is in copper on the paper, as it is where the script does not run; by night it is lit */
 html.js .descend {
   top: auto;
   bottom: clamp(0.5rem, 3vh, 1.6rem);
-  color: var(--night-bright);
   transition: color 600ms ease, opacity 600ms ease, visibility 0s;
-}
-
-html.js .descend:hover,
-html.js .descend:focus-visible {
-  color: var(--paper);
 }
 
 html.js .manifesto {
