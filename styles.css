@@ -352,8 +352,32 @@ body {
   font-style: italic;
 }
 
+/*
+ * A passage of several paragraphs is spaced out as it is said: a breath between one paragraph and
+ * the next, and a longer one before a paragraph the passage turns on (a verdict, a question),
+ * which is stepped in from the rest; where two such follow one another, the second is stepped in
+ * again and keeps close under the first.
+ */
+.step > p + p,
+.layer p + p {
+  margin-top: 0.75em;
+}
+
+.manifesto p.turn,
+.layer p.turn {
+  margin-top: 1.2em;
+  padding-left: 2.4em;
+}
+
+.manifesto p.turn + p.turn,
+.layer p.turn + p.turn {
+  margin-top: 0.2em;
+  padding-left: 4.8em;
+}
+
 /* a section opens on a large capital, two lines deep, in the colour of its numeral */
-.chapter__head + p.step::first-letter {
+.chapter__head + p.step::first-letter,
+.chapter__head + .step > p:first-child::first-letter {
   float: left;
   margin: 0.06em 0.035em 0 0;
   font-size: 3.5em;
@@ -847,8 +871,20 @@ html.is-reading .stage__head::after {
   margin-bottom: auto;
 }
 
-.layer dfn {
+.layer dfn,
+.layer p.turn {
   color: var(--night-bright);
+}
+
+/* set as lines in the middle of the page, what a passage turns on is under the rest and not stepped in from it */
+.layer--brief p + p {
+  margin-top: 0.6em;
+}
+
+.layer--brief p.turn,
+.layer--brief p.turn + p.turn {
+  margin-top: 0.9em;
+  padding-left: 0;
 }
 
 /* a section's opening paragraph begins on a large capital, two lines deep, in the gold of its numeral */

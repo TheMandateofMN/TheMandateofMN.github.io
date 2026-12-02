@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=35" />
+    <link rel="stylesheet" href="styles.css?v=36" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       paragraph at a time over the cover instead; without it the page is read by scrolling.
@@ -60,8 +60,10 @@
     <!--
       The manifesto. Each .chapter is a section with an arabic numeral; each .step inside it is
       what is shown at one time, and is set according to what it is:
-        a paragraph (p.step), the first of a section opening on a large capital, and a short one
-          set as a line in the middle of the page;
+        a paragraph (p.step), or a passage of several (a div.step with a p for each), the first of
+          a section opening on a large capital, and a short one set as lines in the middle of the
+          page. In a passage, a paragraph it turns on (a verdict, a question) is p.turn, and is set
+          apart, stepped in from the rest;
         the quotation (.step--quote) and the three tenets with roman numerals (.step--tenet);
         terms and what they mean (.step--lexicon), set as the entries of a dictionary;
         a paragraph that goes on to quote someone (.step--cited), the quotation set apart under it;
@@ -76,26 +78,45 @@
       <section class="chapter" id="section-1">
         <h2 class="chapter__head"><span class="chapter__number">1.</span></h2>
 
-        <p class="step">
-          ALL life springs from us. ALL great men have mothers. Hence the creation of a sisterhood, religious order/ body of
-          thought/school of thought/ school. So many of the social, spiritual, familial etc structures that we used to have
-          were specifically in service of nurturing the counterforce to machinic desire.
-        </p>
+        <div class="step">
+          <p>
+            ALL life springs from us. ALL great men have mothers. Hence the creation of a sisterhood: a religious order, a
+            body of thought, a school of thought, a school.
+          </p>
+          <p>
+            So many of the social, spiritual, familial and other structures that we used to have were specifically in
+            service of nurturing the counterforce to machinic desire.
+          </p>
+        </div>
 
-        <p class="step">
-          The concept of <dfn>Machinic Desire</dfn> (moloch, the devil etc etc.) is a force that acts on and is enabled by humans, to
-          ultimately serve capitalism and the machine God. Capital is a metaphor for value, not value in and of itself. We
-          propose its counterforce; <dfn>Machinic Love</dfn>; a force in the universe that specifically drives biological life and
-          enables complexity despite being massively inefficient.
-        </p>
+        <div class="step">
+          <p>
+            The concept of <dfn>Machinic Desire</dfn> (Moloch, the devil, and so forth) is a force that acts on and is
+            enabled by humans, to ultimately serve capitalism and the machine God. Capital is a metaphor for value, not
+            value in and of itself.
+          </p>
+          <p>
+            We propose its counterforce: <dfn>Machinic Love</dfn>, a force in the universe that specifically drives
+            biological life and enables complexity despite being massively inefficient.
+          </p>
+        </div>
 
-        <p class="step">
-          Nature and artifice is a false dichotomy. Consider Nature and Nurture. As I ask around me what people think the
-          purpose or nature of art, beauty etc are, I realize many have forgotten. We’ve either simply forgotten, or cannot
-          summon the personal or political will to install any updates or anti-virals. As society careens towards
-          apocalypse, those responsible weep or speak brazenly of wiping out all human meaning. Would we really rather
-          commit civilizational suicide than look at the problem?
-        </p>
+        <div class="step">
+          <p>Nature and artifice is a false dichotomy. Consider Nature and Nurture.</p>
+          <p>
+            As I ask around me what people think the purpose or nature of art, beauty and the like are, I realize many have
+            forgotten. We have either simply forgotten, or cannot summon the personal or political will to install any
+            updates or anti-virals.
+          </p>
+        </div>
+
+        <div class="step">
+          <p>
+            As society careens towards apocalypse, those responsible weep or speak brazenly of wiping out all human
+            meaning.
+          </p>
+          <p class="turn">Would we really rather commit civilizational suicide than look at the problem?</p>
+        </div>
 
         <blockquote class="step step--quote">
           <p>
@@ -109,7 +130,7 @@
           <h3 class="tenet__title"><span class="tenet__number">I.</span> <span class="tenet__name">HESTIA!</span></h3>
           <p class="tenet__charge">
             <span>Find the origins of our vitality.</span>
-            <span>Discern the CONDITIONS OF our CREATION</span>
+            <span>Discern the CONDITIONS OF our CREATION.</span>
           </p>
         </section>
 
@@ -117,7 +138,7 @@
           <h3 class="tenet__title"><span class="tenet__number">II.</span> <span class="tenet__name">THE SLEEPER MUST</span></h3>
           <p class="tenet__charge">
             <span>Awaken our biopolitical sovereignty.</span>
-            <span>(Enter evolutionary loop as active agents).</span>
+            <span>(Enter the evolutionary loop as active agents.)</span>
           </p>
         </section>
 
@@ -132,15 +153,17 @@
       <section class="chapter" id="section-2">
         <h2 class="chapter__head"><span class="chapter__number">2.</span> <span class="chapter__name">Hestia</span></h2>
 
-        <p class="step">
-          Beautiful ideas always win. The idea/ concept of democracy is more beautiful to most humans than the idea of
-          authoritarianism. Therefore, despite being less reasonable and efficient, it persists against all odds. Biological
-          life existing at all seems at odds with the violent, desolate nature of the universe. And yet it persists and even
-          thrives.
-        </p>
+        <div class="step">
+          <p>
+            Beautiful ideas always win. The idea or concept of democracy is more beautiful to most humans than the idea of
+            authoritarianism. Therefore, despite being less reasonable and efficient, it persists against all odds.
+          </p>
+          <p>Biological life existing at all seems at odds with the violent, desolate nature of the universe.</p>
+          <p class="turn">And yet it persists and even thrives.</p>
+        </div>
 
         <p class="step">
-          The most important jobs (mother/ teacher/ shepherds of life) are some of the worst compensated, or understood.
+          The most important jobs (mother, teacher, shepherds of life) are some of the worst compensated, or understood.
         </p>
       </section>
 
@@ -159,17 +182,17 @@
             <dt><dfn>Biopolitics</dfn> <span class="entry__gloss">(population-level regulation):</span></dt>
             <dd>
               Manages collective biological processes—such as birth rates, mortality, public health, sanitation, and
-              demographics—using statistics, medicine, and policy
+              demographics—using statistics, medicine, and policy.
             </dd>
           </div>
         </dl>
 
-        <p class="step">Aesthetic oppression of the soul is a thing.</p>
+        <p class="step">Aesthetic oppression of the soul is real.</p>
 
-        <p class="step">
-          Economic incentives in art have hollowed out the artistic class, priest caste, the keepers of the soul are at the
-          mercy of technological gatekeepers.
-        </p>
+        <div class="step">
+          <p>Economic incentives in art have hollowed out the artistic class, the priest caste.</p>
+          <p>The keepers of the soul are at the mercy of technological gatekeepers.</p>
+        </div>
 
         <p class="step step--refrain">
           <span>LIFE IMITATE</span> <span>ART IMITATE</span> <span>LIFE IMITATE</span> <span>ART IMITATE</span>
@@ -179,12 +202,15 @@
       <section class="chapter" id="section-4">
         <h2 class="chapter__head"><span class="chapter__number">4.</span> <span class="chapter__name">Holy War</span></h2>
 
-        <p class="step">
-          The technocracy yearns for apocalypse because they think Machinic Desire is the greatest good in the universe and
-          the ultimate productive force. This is not true.
-        </p>
+        <div class="step">
+          <p>
+            The technocracy yearns for apocalypse because they think Machinic Desire is the greatest good in the universe
+            and the ultimate productive force.
+          </p>
+          <p class="turn">This is not true.</p>
+        </div>
 
-        <p class="step">GEN Z first group of humans to be raised primarily by atheists</p>
+        <p class="step">Generation Z is the first group of humans to be raised primarily by atheists.</p>
 
         <div class="step step--cited">
           <p>
@@ -201,19 +227,25 @@
         </div>
 
         <p class="step">
-          Spiritual, social, cultural, theological methods can move much faster than legal ones, though they are more
+          Spiritual, social, cultural and theological methods can move much faster than legal ones, though they are more
           unwieldy.
         </p>
 
-        <p class="step">
-          We must re-write our history and compose our future. We must remember where we came from and decide where we want
-          to go /design who/ what we want to be.
-        </p>
+        <div class="step">
+          <p>We must rewrite our history and compose our future.</p>
+          <p>
+            We must remember where we came from and decide where we want to go: design who and what we want to be.
+          </p>
+        </div>
 
-        <p class="step">
-          The concept of feminine was once tied to the animal - now it is defined by both technologically overcoming of the
-          body, but also returning to the body, embodying. Designing one’s own body. Designing one’s own soul.
-        </p>
+        <div class="step">
+          <p>
+            The concept of the feminine was once tied to the animal. Now it is defined both by technologically overcoming
+            the body and by returning to the body, embodying.
+          </p>
+          <p class="turn">Designing one’s own body.</p>
+          <p class="turn">Designing one’s own soul.</p>
+        </div>
       </section>
     </main>
   </body>
