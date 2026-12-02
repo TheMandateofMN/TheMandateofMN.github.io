@@ -28,7 +28,7 @@
   /* What a letter is while it is neither there nor gone: Cyrillic and figures, which the page's own typeface has. */
   const CIPHER = "БГДЖЗИЛПФЦЧШЩЭЮЯбгджзилпфцчшщэюя0123456789";
   /* the colour a phone's browser draws itself in, by day and by night: --paper and --night in styles.css */
-  const PAPER = "#f3ecdc";
+  const PAPER = "#ffffff";
   const NIGHT = "#0b0a08";
 
   /*

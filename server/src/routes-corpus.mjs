@@ -1,14 +1,14 @@
 /*
  * The corpus and what it is made of besides the writing: the drawing of it
- * all, where each title stands on it, the antecedents, and the essay it is
- * drawn around.
+ * all, where each title stands on it and the shape it has there, the works
+ * of the foundations, and the essay it is drawn around.
  */
 
 import { posts } from "./db.mjs";
 import { allowed, field, form, may, member, numericId, publisher } from "./gate.mjs";
-import { FURTHEST, layout, scatter } from "./graph.mjs";
-import { HttpError, redirect, send } from "./http.mjs";
-import { corpusPage, workPage } from "./views-corpus.mjs";
+import { FURTHEST, layout, measured, NARROWEST, scatter, WIDEST } from "./graph.mjs";
+import { HttpError, redirect, send, sendJson } from "./http.mjs";
+import { corpusPage, drawnAs, workPage } from "./views-corpus.mjs";
 import { graphData, neighbourhood, postSaved } from "./weave.mjs";
 import { readCuration, readWork } from "./works.mjs";
 
@@ -20,7 +20,7 @@ function setOut({ nodes, edges }, how) {
   const key = JSON.stringify([
     how.name,
     // whatever a node's place or the room it takes is worked out from
-    nodes.map((node) => [node.id, node.kind, node.label, node.weight, node.main, node.hand, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.caps]),
+    nodes.map((node) => [node.id, node.kind, node.layer, node.label, node.weight, node.main, node.hand, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.wrap, node.caps]),
     edges,
   ]);
   let sheet = drawn.get(key);
@@ -35,7 +35,15 @@ function setOut({ nodes, edges }, how) {
 
 const REACHES = { 1: 1, 2: 2, 3: 3, all: Infinity };
 /* the layers by the names they have now, and by those they were once asked for with */
-const LAYERS = { all: "all", antecedents: "antecedents", succession: "succession", lineages: "antecedents", written: "succession" };
+const LAYERS = {
+  all: "all",
+  foundations: "foundations",
+  apocrypha: "apocrypha",
+  antecedents: "foundations",
+  succession: "apocrypha",
+  lineages: "foundations",
+  written: "apocrypha",
+};
 
 /**
  * What a form says of a work, with what those who edit say of it besides. A
@@ -94,14 +102,33 @@ function readPlaces(value) {
   return places;
 }
 
+/**
+ * The shapes the titles were given, as a form sends them: "p12:14 p7:0", each the number of
+ * letters to the line a title is set with, and 0 for one that is to be broken as every title is.
+ * Only what was shaped is sent, and a title that was not keeps the shape it has.
+ */
+function readShapes(value) {
+  const shapes = [];
+  for (const word of String(value).split(/\s+/).filter(Boolean).slice(0, 5000)) {
+    const found = /^p([1-9]\d{0,14}):(\d{1,3})$/.exec(word);
+    if (!found) throw new HttpError(400, "Those shapes could not be read.");
+    const post = posts.byId(Number(found[1]));
+    if (!post || post.status !== "published") continue;
+    const w = Number(found[2]);
+    shapes.push({ id: post.id, w: w === 0 ? null : Math.min(WIDEST, Math.max(NARROWEST, w)) });
+  }
+  return shapes;
+}
+
 export function corpusRoutes(router) {
   /**
-   * The whole corpus, of which ?layer=antecedents or ?layer=succession draws
+   * The whole corpus, of which ?layer=foundations or ?layer=apocrypha draws
    * one layer; or with ?around=p12 (a post or a work) or ?around=u3 (a
    * member) the part of it within ?reach= steps of that node, of which
    * ?show=people draws the members in. ?mark=show-tell marks the pieces that
    * both show and tell, and lets the rest fall back. With ?arrange=1, for
-   * those who edit, the titles of the whole can be dragged to where they belong.
+   * those who edit, the titles of the whole can be dragged to where they
+   * belong, several at once, and each given its shape.
    */
   router.get("/corpus", member, (ctx) => {
     const query = ctx.url.searchParams;
@@ -113,7 +140,7 @@ export function corpusRoutes(router) {
     const arranging = !around && query.get("arrange") === "1" && may(ctx, "edit");
     // every title is there to be dragged, whichever layer was being looked at
     const layer = (!around && !arranging && Object.hasOwn(LAYERS, query.get("layer")) && LAYERS[query.get("layer")]) || "all";
-    const whole = graphData({ people, written: layer !== "antecedents", antecedents: layer !== "succession" });
+    const whole = graphData({ people, apocrypha: layer !== "foundations", foundations: layer !== "apocrypha" });
     const part = around ? neighbourhood(whole, around, REACHES[reach]) : null;
     send(
       ctx.res,
@@ -133,11 +160,55 @@ export function corpusRoutes(router) {
     );
   });
 
-  /** keeps where the titles of the corpus were dragged to; or with `reset`, lets them all go back to where they would stand by themselves */
+  /**
+   * Keeps where the titles of the corpus were dragged to, and the shapes they were given; or
+   * with `reset`, lets them all go back to where they would stand by themselves, as they would
+   * be broken there.
+   */
   router.post("/corpus/arrange", allowed("edit"), form, (ctx) => {
     if (field(ctx, "reset")) posts.unplace();
-    else posts.place(readPlaces(field(ctx, "places")));
+    else {
+      // both are read before either is kept, so that what cannot be read keeps nothing
+      const places = readPlaces(field(ctx, "places"));
+      const shapes = readShapes(field(ctx, "shapes"));
+      posts.place(places);
+      posts.shape(shapes);
+    }
     redirect(ctx.res, "/corpus");
+  });
+
+  /**
+   * How one title would be drawn with ?w= letters to the line, or with ?w=0 as it would be
+   * broken by itself: what the page asks while a title is being shaped, so that it is seen as
+   * it will be kept. With ?step=-1 or ?step=1 it is the next shape narrower or wider than that
+   * which breaks its lines differently, if there is one. Nothing is kept by asking.
+   */
+  router.get("/corpus/shape", allowed("edit"), (ctx) => {
+    const query = ctx.url.searchParams;
+    const node = graphData().nodes.find((each) => each.id === query.get("id") && each.kind !== "person");
+    if (!node || !/^\d{1,3}$/.test(query.get("w") || "")) throw new HttpError(400, "That shape could not be read.");
+    const asked = Number(query.get("w"));
+    let wrap = asked === 0 ? null : Math.min(WIDEST, Math.max(NARROWEST, asked));
+    const step = { "-1": -1, 1: 1 }[query.get("step")] ?? 0;
+    if (step) {
+      // from the longest line it has now, a letter at a time, until its lines come out otherwise
+      const now = measured({ ...node, wrap }).lines;
+      for (let w = Math.max(...now.map((line) => line.length)) + step; w >= NARROWEST && w <= WIDEST; w += step) {
+        if (measured({ ...node, wrap: w }).lines.join("\n") === now.join("\n")) continue;
+        wrap = w;
+        break;
+      }
+    }
+    const round1 = (value) => Math.round(value * 10) / 10;
+    const shaped = measured({ ...node, wrap });
+    const room = { hw: round1(shaped.hw), up: round1(shaped.up), down: round1(shaped.down) };
+    sendJson(ctx.res, 200, {
+      w: wrap ?? 0,
+      // how long its longest line came to, in letters, and the room it takes: what the next shape is reckoned from
+      longest: Math.max(...shaped.lines.map((line) => line.length)),
+      ...room,
+      drawn: String(drawnAs({ ...shaped, ...room })),
+    });
   });
 
   // the corpus was the graph, and is still looked for there
@@ -149,8 +220,8 @@ export function corpusRoutes(router) {
   });
 
   /**
-   * Adding an antecedent: a work made elsewhere, which is published as it is
-   * added. It is for those who publish here, as writing a new piece is.
+   * Adding to the foundations a work made elsewhere, which is published as
+   * it is added. It is for those who publish here, as writing a new piece is.
    */
   router.get("/submit", publisher, (ctx) => send(ctx.res, 200, workView(ctx)));
 

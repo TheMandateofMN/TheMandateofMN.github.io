@@ -1,6 +1,6 @@
 /*
  * Works: the books, films and whatever else was made elsewhere that the
- * writing here descends from, the antecedents. A work is a post like any
+ * writing here descends from, which are of the foundations. A work is a post like any
  * other (see the posts table); this is what is said of one besides. Its
  * title is the work's, and its text is its annotation: what the corpus
  * says of it, which opens under its title there. When a work was made is
@@ -8,10 +8,13 @@
  */
 
 /* what type of thing a work can be said to be */
-export const MEDIA = ["Book (whole)", "Book (part)", "Essay", "Paper", "Passage", "Image", "Video", "Painting"];
+export const MEDIA = ["Book (whole)", "Book (part)", "Essay", "Paper", "Passage", "Site", "Film", "Video", "Image"];
 
 /* what one could be said to be before those were chosen: a work that was called one of these keeps the word until it is given another */
-const OLDER = ["Poem", "Play", "Music", "Talk", "Game", "Other"];
+const OLDER = ["Painting", "Poem", "Play", "Music", "Talk", "Game", "Other"];
+
+/* the two layers of the corpus: the foundations, which every work made elsewhere is of, and the apocrypha */
+export const LAYERS = ["foundations", "apocrypha"];
 
 const MOST = { title: 200, creator: 160, link: 600, body: 20_000 };
 
@@ -70,15 +73,17 @@ export function readWork(get) {
  * rest of what is kept of the piece stays as it is. `work` says the piece is one made elsewhere,
  * whose annotation is its text and is read with it, and of which the form asks whether it shows
  * and tells and whether it is for the wider public. One written here has a letter after its
- * title; and where it is the piece the corpus is drawn around, `centre`, its claims. No other
- * piece written here has anything said of it on the corpus, and whether one is for the wider
- * public is said in the list of every piece.
+ * title; which of the two layers it is of, where the form asks; and where it is the piece the
+ * corpus is drawn around, `centre`, its claims. No other piece written here has anything said of
+ * it on the corpus, and whether one is for the wider public is said in the list of every piece.
  */
 export function readCuration(get, { work, centre = false }) {
   const values = work
     ? { showTell: get("show_tell") === "1", missionaria: get("missionaria") === "1" }
     : {
         hand: oneLine(get("hand")),
+        // a form that does not ask which layer leaves the piece in the one it is of
+        ...(LAYERS.includes(get("layer")) && { layer: get("layer") }),
         ...(centre && { annotation: String(get("annotation") ?? "").replace(/\r\n?/g, "\n").trim() }),
       };
   const error =

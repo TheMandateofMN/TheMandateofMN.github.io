@@ -14,7 +14,7 @@ import { held, isSubAdmin, standing } from "./permissions.mjs";
 import { timeTag } from "./render.mjs";
 import { NEW_ROLE } from "./roles.mjs";
 import { MOST_WORDS, partsOf, WORDS } from "./texts.mjs";
-import { csrfField, html, isAdmin, memberHref, named, notice, page, plural, raw, shell, wordmark } from "./views.mjs";
+import { csrfField, grip, html, isAdmin, memberHref, named, notice, page, pinMark, plural, raw, shell, wordmark } from "./views.mjs";
 
 const TIMES = ["", "once", "twice"];
 
@@ -116,7 +116,10 @@ const roleForm = ({ session, action, id, title, roles, label }) =>
  * The member log: the members, each with their name, their screen name,
  * their number and their role, and for the admins those who have been
  * invited and have not come, with the same of each, and the way to invite
- * another. `members` is everyone; `list` is everyone on the list people are
+ * another. The main admin stands first, pinned there as the piece the
+ * corpus is drawn around is in Editorial, and nobody is pinned or unpinned
+ * from here; the rest are in the order their keeper has put them in, which
+ * an admin changes by dragging a row. `members` is everyone; `list` is everyone on the list people are
  * invited from, each with `shown`, their number covered but for its end, and
  * `address`, their address covered likewise, or null for whoever is not an
  * admin; `reach` is the same by member, for those who have come; `last` is
@@ -163,7 +166,11 @@ export function invitationsPage({
       ...(sub ? held(member).map((permission) => permission.name) : []),
       !member.active && "removed",
     ].filter(Boolean);
-    return html`<tr class="${member.active ? "" : "is-removed"}">
+    return html`<tr data-id="${member.id}" class="${member.active ? "" : "is-removed"}">
+      ${admin &&
+      html`<td class="ledger__move">
+        ${member.main ? pinMark("The main admin, who stands first") : grip(member.name)}
+      </td>`}
       <td>
         <strong><a href="${memberHref(member.username)}">${member.name}</a></strong
         >${self && html` <span class="members__you">(you)</span>`}
@@ -177,7 +184,7 @@ export function invitationsPage({
         ${more.length > 0 && html`<span class="members__can">${more.join(" · ")}</span>`}
       </td>
       <td class="members__actions">
-        ${admin && (self || !member.main) && html`<a class="link" href="/members/${member.id}/edit">Edit</a>`}
+        ${admin && html`<a class="link" href="/members/${member.id}/edit">Edit</a>`}
         ${iAmMain &&
         !self &&
         member.role === "admin" &&
@@ -272,12 +279,16 @@ export function invitationsPage({
 
   // whoever has come in is among the members above, with the number they were invited by: under them are those still to come
   const invited = (list ?? []).filter((contact) => !(contact.accepted_at && contact.user_id));
+  // the main admin stands first in a body of their own, outside the order the rest are dragged into
+  const first = members.filter((member) => member.main);
+  const rest = members.filter((member) => !member.main);
 
   return page({
     title: "Member Log",
     session,
     width: "full",
     current: "invitations",
+    scripts: admin ? ["scribe"] : [],
     main: html`
       <h1 class="page-title">Member Log</h1>
       ${notice(failed)} ${said && notice(said, "ok")} ${issuedLink(issued)} ${config.texts && runNotice(run)}
@@ -306,17 +317,24 @@ export function invitationsPage({
       <table class="members members--roles members--log">
         <thead>
           <tr>
+            ${admin && html`<th class="ledger__move"><span class="visually-hidden">Order</span></th>`}
             <th scope="col">Name</th>
             <th scope="col">Screen name</th>
             ${admin && html`<th scope="col">Phone</th>`}
-            <th scope="col">Role</th>
+            <th scope="col" class="members__role">Role</th>
             <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
-        <tbody>
-          ${members.map(memberRow)}
+        ${first.length > 0 && html`<tbody class="ledger__pinned">${first.map(memberRow)}</tbody>`}
+        <tbody ${admin && raw("data-order")}>
+          ${rest.map(memberRow)}
         </tbody>
       </table>
+      ${admin &&
+      html`<form method="post" action="/members/order" data-order-form hidden>
+        ${csrfField(session)}
+        <input type="hidden" name="ids" value="" />
+      </form>`}
 
       ${invited.length > 0 &&
       html`<h2 class="section-title" id="invited">Invited</h2>
@@ -574,19 +592,20 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
 }
 
 /**
- * Where an admin changes what a member is called, the screen name they sign
- * in with, and the number the log has for them. A member changes their own
- * screen name in their preferences; this is for when it is asked of an
- * admin. `number` is their number in full, "" if there is none and null if
- * there is one that cannot be read; `keeps` is whether one can be kept.
+ * Where an admin changes a member's line in the log: what they are called,
+ * the screen name they sign in with, the number the log has for them, and
+ * their role. A member changes their own screen name in their preferences;
+ * this is for when it is asked of an admin. `number` is their number in
+ * full, "" if there is none and null if there is one that cannot be read;
+ * `roles` is every role there is. Whether a number can be kept is said only
+ * when one is typed and cannot be.
  */
-export function memberEditPage({ session, member, number = "", keeps = false, error, values = {} }) {
+export function memberEditPage({ session, member, number = "", roles = [], error, values = {} }) {
   return page({
     title: member.name,
     session,
     current: "invite",
     main: html`
-      <p class="rubric"><a href="/invitations">Member Log</a></p>
       <h1 class="page-title">${member.name}</h1>
       <form class="form form--narrow" method="post" action="/members/${member.id}/edit">
         ${csrfField(session)} ${notice(error)}
@@ -603,16 +622,13 @@ export function memberEditPage({ session, member, number = "", keeps = false, er
           spellcheck="false"
           required
         />
-        <p class="hint">What they sign in with, and are tagged by. Tell them if you change it.</p>
-        ${keeps
-          ? html`<label for="number">Phone number</label>
-              <input id="number" name="number" value="${values.number ?? number ?? ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
-              <p class="hint">
-                ${number === null
-                  ? "The number kept for them cannot be read: it was sealed with another key. Left empty, it stays as it is; what is typed here takes its place."
-                  : "Kept sealed, and shown in the log by its end. Left empty, no number is kept for them."}
-              </p>`
-          : html`<p class="hint">A number cannot be kept or changed until NUMBERS_KEY is set on the server.</p>`}
+        <label for="number">Phone number</label>
+        <input id="number" name="number" value="${values.number ?? number ?? ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
+        ${number === null &&
+        html`<p class="hint">A number is kept for them that cannot be read here. Left empty, it stays as it is; what is typed takes its place.</p>`}
+        <div class="role role--field">
+          ${roleField({ id: "role", title: values.title ?? member.title ?? "", roles, label: "Role", plain: true })}
+        </div>
         <div class="compose__actions">
           <button class="button button--small" type="submit">Save</button>
           <a class="compose__cancel" href="/invitations">Cancel</a>
@@ -702,7 +718,7 @@ export function pieceTextPage({ session, post, words, due, already, unsendable, 
       ${unsendable && notice(unsendable)} ${notice(error)} ${runNotice(run)}
       <p class="hint">
         ${work
-          ? "An antecedent is a change to the corpus, and goes to the members who asked, in their preferences, to be notified of all changes to it."
+          ? "A work added to the foundations is a change to the corpus, and goes to the members who asked, in their preferences, to be notified of all changes to it."
           : "A new piece goes to the members who are notified of all new pieces, which is every member who has not said otherwise, and to those notified of all changes to the corpus."}
         It reaches those with a number here.
         ${already > 0 && `${plural(already, "member")} ${already === 1 ? "has" : "have"} been sent this one already, and will not be sent it again.`}

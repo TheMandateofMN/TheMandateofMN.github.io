@@ -1,5 +1,6 @@
 /*
- * The landing page: the wordmark between its vines, and under it the manifesto.
+ * The landing page: the wordmark between its vines, with the figure standing behind it in
+ * silhouette, and under it the manifesto.
  * All of it is set in Cormorant Garamond (Christian Thalmann, SIL OFL 1.1 — see
  * assets/fonts/OFL-Cormorant.txt), which the page loads from
  * assets/fonts/cormorant-garamond.css. The forum keeps EB Garamond.
@@ -10,10 +11,13 @@
  */
 
 :root {
-  /* the page, its text and the wordmark keep colours of their own */
-  --paper: #f3ecdc;
+  /* the page, its text and the wordmark keep colours of their own: the page is white */
+  --paper: #ffffff;
   --ink: #3f2e1f;
   --ink-soft: #6f6759;
+  /* the figure behind the wordmark: a shadow of the palette's camel on the paper, and no more than a breath of it on the night */
+  --figure: color-mix(in srgb, var(--warm-camel) 24%, transparent);
+  --figure-night: color-mix(in srgb, var(--warm-camel) 8%, transparent);
   /* and by night, once the manifesto is being read: the forum's night page, black with its text in pale gold */
   --night: #0b0a08;
   --night-ink: #d6c391;
@@ -114,6 +118,29 @@ body {
   padding: clamp(1.25rem, 3.5vw, 2.5rem) 0 clamp(2rem, 4vw, 3rem);
   overflow: hidden;
   background: var(--paper);
+}
+
+/* the figure --------------------------------------------------------------- */
+
+/*
+ * The woman the corpus is drawn about, in the forum, stands behind the wordmark here: her outline
+ * and nothing of the drawing (assets/figure-silhouette.webp holds only where she is), filled with
+ * one pale colour. She is as tall as the page allows and no wider than the room between the vines.
+ * The picture of her ends before her cloak and her hem do, so the outline fades there instead of
+ * being cut.
+ */
+.page::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: min(90%, calc((100vw - 2 * var(--border-width) - 1rem) * 1015 / 560));
+  aspect-ratio: 560 / 1015;
+  translate: -50% -50%;
+  background: var(--figure);
+  -webkit-mask: url("assets/figure-silhouette.webp?v=1") center / contain no-repeat;
+  mask: url("assets/figure-silhouette.webp?v=1") center / contain no-repeat;
+  pointer-events: none;
 }
 
 /* marginal vines ---------------------------------------------------------- */
@@ -490,6 +517,11 @@ html.js .border {
   transition: opacity 700ms ease;
 }
 
+/* the figure stays where she stands while the sheet is drawn up behind her, and dims to what the night will bear */
+html.js .page::after {
+  transition: background-color 1100ms ease;
+}
+
 html.js .door,
 html.js .descend {
   position: fixed;
@@ -565,6 +597,10 @@ html.is-reading .page {
 /* the vines are the cover's: they go out as the manifesto comes, and nothing is left beside what is read */
 html.is-reading .border {
   opacity: 0;
+}
+
+html.is-reading .page::after {
+  background-color: var(--figure-night);
 }
 
 html.is-reading .door {
@@ -1080,6 +1116,7 @@ html.is-reading .toc {
   html.js body,
   html.js .page,
   html.js .page::before,
+  html.js .page::after,
   html.js .border {
     transition: none;
   }

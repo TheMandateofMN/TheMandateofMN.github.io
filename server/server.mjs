@@ -3,19 +3,20 @@
  *
  * What a member comes to is the corpus (src/routes-corpus.mjs): everything
  * published here drawn about the essay at its centre. It has two layers. The
- * succession is what is written here; the antecedents are the works it
+ * apocrypha are what is written here; the foundations are the works it
  * descends from, books and passages and films, each of them a post of
- * another kind. Every member can read what is published, add margin notes
+ * another kind, and whatever written here its keeper has had join them.
+ * Every member can read what is published, add margin notes
  * to what is written here, reply to each other's notes and tag one another
  * with @name. Articles link to one another with [[Title]].
  *
  * The corpus is added to by those who keep it and by nobody else: the
  * admins, and the sub-admins given that. They have a page of their own for
- * it, Editorial, which lists every piece in two tables, the succession and
- * the antecedents, each in the order its keeper puts it in and each piece
- * with how far along it is, whether it is published and whether it is for
- * the wider public. One piece of the succession is pinned there, and is the
- * one the corpus is drawn around. The members are kept from another, the
+ * it, Editorial, which lists every piece in two tables, the apocrypha and
+ * the foundations, each in the order its keeper puts it in and each piece
+ * with whether it is published and whether it is for the wider public, and
+ * of the apocrypha how far along it is. One piece written here is pinned
+ * there, and is the one the corpus is drawn around. The members are kept from another, the
  * Member Log (src/routes-numbers.mjs), where those who are to be members
  * are invited; and the main admin has a third, Stream
  * (src/routes-relay.mjs), from which one message goes to several group
@@ -104,7 +105,7 @@ import { lapse, SCREEN_NAME, SCREEN_NAME_SAYS } from "./src/numbers.mjs";
 import { paced, sweepPace } from "./src/pace.mjs";
 import { editable, renderPost, typeset } from "./src/render.mjs";
 import { find } from "./src/search.mjs";
-import { readRole } from "./src/roles.mjs";
+import { NEW_ROLE, readRole, roles } from "./src/roles.mjs";
 import { readStage } from "./src/status.mjs";
 import { svgOf } from "./src/tex.mjs";
 import {
@@ -231,6 +232,7 @@ router.get("/", member, (ctx) => {
       // what is not published is for those who edit; anyone else here sees their own of it
       pieces: posts.ledger({ own: may(ctx, "edit") ? null : user.id }),
       pinned: posts.pinned()?.id ?? null,
+      centre: posts.centre()?.id ?? null,
       projects: config.projects ? { mine: projects.of(user.id), open: projects.openTo(user.id).length } : null,
     })
   );
@@ -279,10 +281,12 @@ router.post("/p/:id/missionaria", allowed("edit"), form, (ctx) => {
 });
 
 /**
- * Pins a piece to the head of the succession, in place of whichever was
- * pinned; or with `off`, pins none. The piece that is pinned is the one the
- * corpus is drawn around once it is published: the two are the same thing.
- * Only a piece written here that has a title can be, and no commentary.
+ * Pins a piece to the head of its table, in place of whichever was pinned;
+ * or with `off`, pins none. The piece that is pinned is the one the corpus
+ * is drawn around once it is published: the two are the same thing. Only a
+ * piece written here that has a title can be, and no commentary. The list
+ * of every piece offers it of one piece alone: the one that is pinned, to
+ * be unpinned, or while none is, the one the corpus is drawn around.
  */
 router.post("/p/:id/pin", allowed("edit"), form, (ctx) => {
   const post = posts.byId(numericId(ctx.params.id));
@@ -291,7 +295,7 @@ router.post("/p/:id/pin", allowed("edit"), form, (ctx) => {
     if (posts.pinned()?.id === post.id) posts.pin(null);
   } else {
     if (post.kind !== "writing" || post.parent_id || !post.title)
-      throw new HttpError(422, "Only a piece of the succession that has a title can be pinned.");
+      throw new HttpError(422, "Only a piece written here that has a title can be pinned.");
     posts.pin(post.id);
   }
   backToList(ctx);
@@ -347,8 +351,8 @@ const noteError = (body, what) =>
 router.post("/p/:id/notes", member, margins, form, (ctx) => {
   const post = visiblePost(ctx);
   if (post.status !== "published") throw new HttpError(403, "Notes open once this is published.");
-  // an antecedent's page is what the corpus says of it, and has no margin
-  if (post.kind === "work") throw new HttpError(403, "An antecedent has no margin to write in.");
+  // the page of a work made elsewhere is what the corpus says of it, and has no margin
+  if (post.kind === "work") throw new HttpError(403, "A work made elsewhere has no margin to write in.");
 
   const parent = ctx.form.has("parent") ? threadFor(post, field(ctx, "parent")) : null;
   const body = field(ctx, "body");
@@ -718,16 +722,28 @@ router.post("/members/:id/role", admin, form, (ctx) => {
 });
 
 /**
- * A member whose name and screen name the admin asking may change: any but
- * the main admin, whose own they are; and themselves.
+ * A member whose line in the log an admin may change: any of them, the main
+ * admin and themselves among them. The log is the admins' to keep, and what
+ * is changed in it is put down in the admin log.
  */
 function renamable(ctx) {
   const target = users.byId(numericId(ctx.params.id));
   if (!target) throw new HttpError(404, "No such member.");
-  if (target.id !== ctx.session.user.id && users.main()?.id === target.id)
-    throw new HttpError(403, "The main admin’s name is theirs to change.");
   return target;
 }
+
+/**
+ * Puts the members in the order given: `ids`, the first first. The main
+ * admin is not among them: they stand first, whatever the order of the rest.
+ */
+router.post("/members/order", admin, form, (ctx) => {
+  const ids = field(ctx, "ids").split(/[\s,]+/).filter(Boolean);
+  if (ids.length === 0 || ids.length > 5000 || new Set(ids).size !== ids.length || ids.some((id) => !/^[1-9]\d{0,14}$/.test(id)))
+    throw new HttpError(400, "That order could not be read.");
+  users.arrange(ids.map(Number));
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { ok: true });
+  redirect(ctx.res, "/invitations");
+});
 
 /** what is the matter with a screen name someone is to have, if anything; `user` is whose it is to be */
 const screenNameProblem = (username, user) =>
@@ -739,18 +755,35 @@ const screenNameProblem = (username, user) =>
 
 router.get("/members/:id/edit", admin, (ctx) => {
   const target = renamable(ctx);
-  send(ctx.res, 200, memberEditPage({ session: ctx.session, member: target, ...memberNumber(target) }));
+  send(ctx.res, 200, memberEditPage({ session: ctx.session, member: target, roles: roles(), ...memberNumber(target) }));
 });
 
 router.post("/members/:id/edit", admin, form, (ctx) => {
   const target = renamable(ctx);
-  const values = { name: field(ctx, "name").replace(/\s+/g, " "), username: field(ctx, "username"), number: field(ctx, "number") };
-  const again = (error) => send(ctx.res, 422, memberEditPage({ session: ctx.session, member: target, ...memberNumber(target), error, values }));
-  const error = !values.name || values.name.length > 80 ? "Give their name, up to 80 characters." : screenNameProblem(values.username, target);
+  // their role is read only from a form that asks for it: one that does not leaves it as it is, and
+  // so does one that asked for a new role and then typed none
+  const unsaid = !ctx.form.has("role") || (field(ctx, "role") === NEW_ROLE && !field(ctx, "new_role"));
+  const role = unsaid ? null : readRole((name) => ctx.form.get(name));
+  const values = {
+    name: field(ctx, "name").replace(/\s+/g, " "),
+    username: field(ctx, "username"),
+    number: field(ctx, "number"),
+    ...(role && !role.error && { title: role.title }),
+  };
+  const again = (error) =>
+    send(ctx.res, 422, memberEditPage({ session: ctx.session, member: target, roles: roles(), ...memberNumber(target), error, values }));
+  const error =
+    !values.name || values.name.length > 80
+      ? "Give their name, up to 80 characters."
+      : screenNameProblem(values.username, target) || role?.error || null;
   if (error) return again(error);
   // their number is kept with the list they were invited from; a form that did not ask for it changes nothing of it
   const problem = ctx.form.has("number") ? keepMemberNumber(target, values.number) : null;
   if (problem) return again(problem);
+  if (role && role.title !== (target.title || "")) {
+    users.setTitle(target.id, role.title);
+    adminLog.record({ by: ctx.session.user.id, action: "role", member: target.id, detail: role.title || "none" });
+  }
   if (values.name !== target.name) {
     users.setName(target.id, values.name);
     adminLog.record({ by: ctx.session.user.id, action: "renamed", member: target.id, detail: target.name });

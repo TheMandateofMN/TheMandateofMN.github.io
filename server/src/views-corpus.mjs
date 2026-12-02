@@ -1,8 +1,8 @@
 /*
  * The corpus: everything published here drawn about the essay at its
- * centre, the works it descends from to one side and what has been written
- * here to the other, on a sheet set out as an old survey map is (see
- * map.mjs); and the form an antecedent is added or changed with.
+ * centre, the foundations to one side and the apocrypha to the other, on a
+ * sheet set out as an old survey map is (see map.mjs); and the form a work
+ * made elsewhere is added to the foundations or changed with.
  */
 
 import { CAPS_SIZE } from "./graph.mjs";
@@ -32,11 +32,11 @@ const REACH_WORDS = [
   ["all", "everything connected"],
 ];
 
-/* the two layers of the corpus: the works it descends from, and what is written here */
+/* the two layers of the corpus: the foundations, which it descends from, and the apocrypha, which is what is written here */
 const LAYERS = [
   ["all", "All"],
-  ["antecedents", "Antecedents"],
-  ["succession", "Succession"],
+  ["foundations", "Foundations"],
+  ["apocrypha", "Apocrypha"],
 ];
 
 const round1 = (value) => Math.round(value * 10) / 10;
@@ -74,21 +74,37 @@ function words(each, marked) {
   });
 }
 
-/* how a piece is coloured: a work in one of the browns of bark, what is written here in green */
+/* how a piece is coloured: one of the foundations in one of their teals, one of the apocrypha in green */
 const coloured = (each) =>
-  each.kind === "work"
-    ? ` node--bark node--bark-${each.bark}`
-    : each.kind === "person"
-      ? ""
+  each.kind === "person"
+    ? ""
+    : each.layer === "foundations"
+      ? ` node--found node--found-${each.shade}`
       : ` node--leaf${each.tone && ` node--${each.tone}`}`;
 
 /*
- * What a title is lit or filled with that a stylesheet cannot give it by name: the glow behind a
- * work's, and the run from brown into green of a piece grafted onto an earlier author's work.
- * Both are drawn once in the sheet and pointed at from here.
+ * What a title is lit or filled with that a stylesheet cannot give it by name: the glow behind
+ * one of the foundations, and the run from teal into green of a piece grafted onto an earlier
+ * author's work. Both are drawn once in the sheet and pointed at from here.
  */
 const lit = (each) =>
-  each.kind === "work" ? raw('filter="url(#glow)"') : each.tone === "graft" ? raw('fill="url(#graft)"') : "";
+  each.layer === "foundations" ? raw('filter="url(#glow)"') : each.tone === "graft" ? raw('fill="url(#graft)"') : "";
+
+/**
+ * What a piece is drawn as, inside the link that it is: its title. Behind it is a plate, which is
+ * what is pointed at and pressed: in a part of the corpus it is of the page's own paper, and the
+ * lines end at it; in the whole of it, it is not seen. `marked` says the pieces that show and
+ * tell are being marked out. The page that arranges the corpus asks for this again, of one title
+ * at a time, while that title is being shaped.
+ */
+export const drawnAs = (each, marked = false) =>
+  html`<rect class="node__plate" x="${-each.hw}" y="${-each.up}" width="${2 * each.hw}" height="${round1(each.up + each.down)}" rx="3" />
+      ${/* a whole book is a territory: a soft, uneven border about its title, faintly filled */ ""}
+      ${each.territory && html`<path class="node__region" d="${region(each)}" />`}
+      ${/* the essay at the centre, while it waits for its title, is marked out with a dashed line as a place yet to be surveyed */ ""}
+      ${each.placeholder &&
+      html`<rect class="node__cartouche" x="${round1(-each.hw - 8)}" y="${round1(-each.up - 5)}" width="${round1(2 * each.hw + 16)}" height="${round1(each.up + each.down + 10)}" rx="7" />`}
+      <text y="${round1(each.first + each.size * 0.32)}" text-anchor="middle" font-size="${each.size}" ${lit(each)}>${words(each, marked)}</text>`;
 
 /* the size the figure behind the essay at the centre is drawn, in the units of the sheet: it is 560 by 1015 as it is kept */
 const FIGURE = { width: 248, height: 450 };
@@ -103,7 +119,8 @@ const COMPASS = html`<svg class="page-title__compass rose" viewBox="-16 -16 32 3
  * node. `layer` says which of its layers are drawn; `marked` that the pieces
  * which both show and tell are marked out, and the rest let fall back;
  * `missing` that a node was asked for which the corpus does not have; and
- * `arranging` that its keeper is dragging the titles to where they belong.
+ * `arranging` that its keeper is dragging the titles to where they belong
+ * and giving each its shape.
  *
  * The drawing is given the whole of the page, so that the essay at its
  * centre stands at the centre of the page: the title, the layers and the
@@ -131,7 +148,7 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
       data-name="${each.name}"
       ${each.kind === "work" && html`data-by="${each.by}"`}
       ${each.main && raw("data-main")}
-      ${!person && edits && raw(`data-edit="${each.href}/edit"`)}
+      ${arranging && each.wrap && raw(`data-wrap="${each.wrap}"`)}
       transform="translate(${each.x} ${each.y})"
       aria-label="${each.detail}"
     >
@@ -141,16 +158,9 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
         <rect class="node__mark" x="-5" y="-5" width="10" height="10" transform="rotate(45)" />
         <text y="19" text-anchor="middle">${each.text}</text>
       </a>`;
-    // a piece is its title. Behind it is a plate, which is what is pointed at and pressed: in a part of the
-    // corpus it is of the page's own paper, and the lines end at it; in the whole of it, it is not seen
+    // a piece is its title, and the plate behind it
     return html`${open}
-      <rect class="node__plate" x="${-each.hw}" y="${-each.up}" width="${2 * each.hw}" height="${each.up + each.down}" rx="3" />
-      ${/* a whole book is a territory: a soft, uneven border about its title, faintly filled */ ""}
-      ${each.territory && html`<path class="node__region" d="${region(each)}" />`}
-      ${/* the essay at the centre, while it waits for its title, is marked out with a dashed line as a place yet to be surveyed */ ""}
-      ${each.placeholder &&
-      html`<rect class="node__cartouche" x="${round1(-each.hw - 8)}" y="${round1(-each.up - 5)}" width="${round1(2 * each.hw + 16)}" height="${round1(each.up + each.down + 10)}" rx="7" />`}
-      <text y="${round1(each.first + each.size * 0.32)}" text-anchor="middle" font-size="${each.size}" ${lit(each)}>${words(each, marked)}</text>
+      ${drawnAs(each, marked)}
     </a>`;
   };
   // what opens when a title is chosen, kept out of sight with the drawing until then: folded under its
@@ -217,7 +227,7 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
           ${publishes &&
           html`<p class="page-head__acts">
             <a class="button button--small" href="/write">New Piece</a>
-            <a class="button button--quiet button--small" href="/submit">Antecedent</a>
+            <a class="button button--quiet button--small" href="/submit">Foundation</a>
           </p>`}
         </div>
         ${missing && notice("That is not in the corpus: it has nothing published to its name yet. Here is all of it.", "ok")}
@@ -239,12 +249,12 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
                     aria-label="A drawing of ${centre ? `what surrounds ${centre.label}` : "the corpus"}"
                   >
                     <defs>
-                      ${/* a piece grafted onto an earlier author's work is lettered from the brown of the one into the green of the other */ ""}
+                      ${/* a piece grafted onto an earlier author's work is lettered from the teal of the one into the green of the other */ ""}
                       <linearGradient id="graft" x1="0" y1="0" x2="1" y2="0">
                         <stop class="graft__from" offset="0.08" />
                         <stop class="graft__to" offset="0.92" />
                       </linearGradient>
-                      ${/* the glow behind the title of a work: its own letters, blurred and lit, laid under it */ ""}
+                      ${/* the glow behind a title of the foundations: its own letters, blurred and lit, laid under it */ ""}
                       <filter id="glow" x="-12%" y="-50%" width="124%" height="200%">
                         <feGaussianBlur in="SourceAlpha" stdDeviation="2.4" result="blur" />
                         <feFlood class="glow__light" result="light" />
@@ -282,12 +292,18 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
                 </div>
                 <div class="graph__corner">
                   <div class="graph__card" data-graph-card aria-live="polite" hidden></div>
+                  ${arranging &&
+                  html`<p class="graph__how" data-arrange-how hidden>
+                    Click titles to select them, or hold Shift and drag across several. Drag one to move all that are selected. Drag the
+                    edge of a selected title to reshape it.
+                  </p>`}
                   <div class="graph__foot">
                     ${arranging
                       ? html`<div class="graph__arrange">
                           <form method="post" action="/corpus/arrange" data-arrange-form>
                             ${csrfField(session)}
                             <input type="hidden" name="places" value="" />
+                            <input type="hidden" name="shapes" value="" />
                             <button class="button" type="submit">Save</button>
                           </form>
                           <a class="compose__cancel" href="/corpus">Cancel</a>
@@ -297,7 +313,7 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
                             <button
                               class="link link--quiet"
                               type="submit"
-                              data-confirm="Let every title go back to where it would stand by itself? Where you have set them is forgotten."
+                              data-confirm="Let every title go back to where it would stand by itself? Where you have set them, and the shapes you gave them, are forgotten."
                             >
                               Start again
                             </button>
@@ -319,10 +335,10 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
   });
 }
 
-/* ---------------------------------------------------------- an antecedent */
+/* ------------------------------------------- a work of the foundations */
 
 /**
- * The form an antecedent is added with, or with `post` changed with: its
+ * The form a work made elsewhere is added to the foundations with, or with `post` changed with: its
  * title, whose it is and what type of thing side by side, where it is to be
  * found, and its annotation. When it was made is not asked. `creators` are
  * the authors there are already, to be chosen from or added to. What is added here is published as it is added: only those who keep
@@ -343,7 +359,7 @@ export function workPage({ session, post = null, creators = [], values, error })
   const types = MEDIA.includes(v.medium) || !v.medium ? MEDIA : [...MEDIA, v.medium];
   const heading = editing ? "Edit" : "Submit";
   return page({
-    title: editing ? `Edit · ${post.title}` : "Antecedent",
+    title: editing ? `Edit · ${post.title}` : "Foundation",
     session,
     current: "submit",
     main: html`

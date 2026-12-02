@@ -36,6 +36,14 @@
  *
  * WHAT IS LEFT TO DECIDE, for whoever finishes it:
  *
+ *   - Accepting a piece. Ticking Missionaria, in Editorial or on a work's
+ *     form, must never be what publishes: a box is ticked by accident. It
+ *     proposes the piece and nothing more. What its keeper has asked for is
+ *     a Missionaria layer where the pieces proposed are listed and each is
+ *     accepted there, on purpose, before it can go. So `posts.outward()`
+ *     is what is proposed, and `send` is to take only what was accepted,
+ *     which wants a column of its own (added, never by reusing
+ *     `missionaria`). Nothing of that is built: nothing is sent at all.
  *   - Who may send, and from where: a button for the main admin, or the
  *     command alone. `send` should be recorded in the admin log either way.
  *   - How the landing page shows what it is sent. The files are data (JSON,

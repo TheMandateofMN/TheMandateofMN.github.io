@@ -1,11 +1,14 @@
 /*
- * The page the corpus is kept from. Without this it still works: each piece
- * has its status in a list and its boxes to tick, each with a button beside
- * it to set it by, and the pieces stay in the order they are in. With it, a
+ * The page the corpus is kept from, and the list of the members, which is
+ * put in order the same way. Without this they still work: each piece has
+ * its status in a list and its boxes to tick, each with a button beside it
+ * to set it by, and the rows stay in the order they are in. With it, a
  * status is saved as soon as it is chosen and a box as soon as it is ticked,
- * and a piece is moved up or down its table by the handle at the start of
- * its row, dragged or with the arrow keys. A row that is dragged goes with
- * the hand, and the rows it passes slide out of its way.
+ * and a row is moved up or down its table: by the handle at its start,
+ * dragged or with the arrow keys, or with a mouse by taking hold of the row
+ * anywhere that is not something to press and drawing it up or down. A row
+ * that is dragged goes with the hand, and the rows it passes slide out of
+ * its way.
  */
 
 (() => {
@@ -130,10 +133,11 @@
        * it settles into the gap, and only then is the table itself put in the new order.
        */
       let held = null; // { id, rows, at, to, tops, heights, grabbed, low, high, y } while a row is carried
+      let taken = null; // { id, x, y } while a row has been pressed with a mouse and not yet drawn anywhere
       const slid = (other, by) => (other.style.transform = by ? `translateY(${by}px)` : "");
 
-      grip.addEventListener("pointerdown", (event) => {
-        if (event.button > 0 || held) return;
+      /** takes the row up: `from` is where down the window the pointer took hold of it, and `by` what the pointer is kept to */
+      const lift = (event, from, by) => {
         const rows = rowsOf(body);
         const boxes = rows.map((each) => each.getBoundingClientRect());
         const at = rows.indexOf(row);
@@ -145,17 +149,56 @@
           tops: boxes.map((box) => box.top + window.scrollY),
           heights: boxes.map((box) => box.height),
           // where in the page the pointer took hold, which the row keeps under it
-          grabbed: event.clientY + window.scrollY,
+          grabbed: from + window.scrollY,
           // and how far it can be carried: no further than the first row's place, or the last's
           low: boxes[0].top - boxes[at].top,
           high: boxes[boxes.length - 1].bottom - boxes[at].bottom,
         };
         held.y = event.clientY;
-        grip.setPointerCapture(held.id);
+        by.setPointerCapture(held.id);
         row.classList.add("is-moving");
         body.classList.add("is-ordering");
+        // nothing on the page is left selected by the press that took the row up
+        window.getSelection()?.removeAllRanges();
         requestAnimationFrame(edge);
+      };
+
+      // by its handle, or anywhere in the cell the handle stands in: the row is taken up at once
+      (grip.closest("td") ?? grip).addEventListener("pointerdown", (event) => {
+        if (event.button > 0 || held) return;
+        lift(event, event.clientY, grip);
+        carry();
         event.preventDefault();
+      });
+
+      // with a mouse, anywhere else on the row that is not something to press: the row is taken up once it has
+      // been drawn a little way up or down, so that a press, or words selected along the row, is left alone.
+      // Until then the pointer is followed wherever it goes, since a quick hand is off the row before it is heard of there
+      const drawn = (event) => {
+        if (!taken || event.pointerId !== taken.id) return;
+        const dx = Math.abs(event.clientX - taken.x);
+        const dy = Math.abs(event.clientY - taken.y);
+        // drawn well along the row, it is words that are being selected
+        if (dx > 28 && dx > dy) return release();
+        if (dy < 5 || dy < 1.2 * dx) return;
+        const from = taken.y;
+        release();
+        lift(event, from, row);
+        carry();
+      };
+      const release = () => {
+        taken = null;
+        document.removeEventListener("pointermove", drawn);
+        document.removeEventListener("pointerup", release);
+        document.removeEventListener("pointercancel", release);
+      };
+      row.addEventListener("pointerdown", (event) => {
+        if (event.pointerType !== "mouse" || event.button > 0 || held || taken) return;
+        if (event.target.closest("a, button, select, input, label, textarea")) return;
+        taken = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        document.addEventListener("pointermove", drawn);
+        document.addEventListener("pointerup", release);
+        document.addEventListener("pointercancel", release);
       });
 
       /** puts the held row where the pointer has it, and has the rows it has passed make room */
@@ -163,11 +206,13 @@
         const { rows, at, tops, heights } = held;
         const by = Math.min(held.high, Math.max(held.low, held.y + window.scrollY - held.grabbed));
         slid(row, by);
-        // the place it would take: past every row whose middle its own middle has crossed
-        const middle = tops[at] + heights[at] / 2 + by;
+        // the place it would take: past every row whose middle the edge it leads with has crossed, so that a row
+        // gives way as soon as the held one is half over it, and the first place and the last can be reached
+        const top = tops[at] + by;
+        const bottom = top + heights[at];
         let to = at;
-        while (to < rows.length - 1 && middle > tops[to + 1] + heights[to + 1] / 2) to++;
-        while (to > 0 && middle < tops[to - 1] + heights[to - 1] / 2) to--;
+        if (by > 0) while (to < rows.length - 1 && bottom > tops[to + 1] + heights[to + 1] / 2) to++;
+        if (by < 0) while (to > 0 && top < tops[to - 1] + heights[to - 1] / 2) to--;
         held.to = to;
         rows.forEach((other, i) => {
           if (other === row) return;
@@ -185,7 +230,8 @@
         }
         requestAnimationFrame(edge);
       };
-      grip.addEventListener("pointermove", (event) => {
+      // what the handle is sent comes up to the row, so the row hears of both
+      row.addEventListener("pointermove", (event) => {
         if (!held || event.pointerId !== held.id) return;
         held.y = event.clientY;
         carry();
@@ -220,8 +266,8 @@
         const timer = setTimeout(finish, 220);
         slid(row, rest);
       };
-      grip.addEventListener("pointerup", drop);
-      grip.addEventListener("pointercancel", drop);
+      row.addEventListener("pointerup", drop);
+      row.addEventListener("pointercancel", drop);
 
       /* by the keys: up and down a row at a time, to the top with Home and the bottom with End */
       grip.addEventListener("keydown", (event) => {

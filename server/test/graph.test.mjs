@@ -199,6 +199,42 @@ test("a title too long for a line is set on as many as three, and under a work's
   assert.ok(at.p3.up + at.p3.down > at.p2.up + at.p2.down);
 });
 
+test("a title that has been shaped is set with as many letters to the line as it was given, and loses none of its words", () => {
+  const label = "A title of a good many words that its keeper has shaped by hand";
+  const lines = (wrap) => scatter([post(1, { main: true }), post(2, { order: 1, label, wrap })]).nodes.find((node) => node.id === "p2");
+  const byItself = lines(null);
+  for (const wrap of [12, 14, 22, 40, 60]) {
+    const shaped = lines(wrap);
+    assert.equal(shaped.lines.join(" "), label, `no word is lost at ${wrap}`);
+    // a line holds what it was given, unless one word alone is longer than that
+    for (const line of shaped.lines) assert.ok(line.length <= wrap || !line.includes(" "), `"${line}" at ${wrap}`);
+  }
+  // narrower is taller and wider is broader, and at its widest it is one line
+  assert.ok(lines(12).lines.length > lines(22).lines.length);
+  assert.ok(lines(12).up + lines(12).down > lines(22).up + lines(22).down);
+  assert.ok(lines(40).hw > lines(14).hw);
+  assert.ok(lines(12).lines.length > 3, "a shaped title is not cut at three lines");
+  assert.ok(lines(60).lines.length < byItself.lines.length, "and can be given fewer than it would take by itself");
+  // so narrow that it would run to more than eight lines, it is cut there as any title is cut at its last line
+  assert.ok(lines(4).lines.length === 8 && lines(4).lines.at(-1).endsWith("…"));
+  // a shape out of all measure is brought within it, and none at all is the title as it would be by itself
+  assert.deepEqual(lines(1).lines, lines(4).lines);
+  assert.deepEqual(lines(500).lines, lines(60).lines);
+  assert.deepEqual(lines(0).lines, byItself.lines);
+});
+
+test("a piece written here that has joined the foundations stands with the works, to the left", () => {
+  const drawn = scatter([
+    post(1, { main: true, label: "The essay" }),
+    post(2, { order: 1, label: "Of the apocrypha", layer: "apocrypha" }),
+    post(3, { order: 2, label: "Joined the foundations", layer: "foundations" }),
+    work(1, { label: "A work", layer: "foundations" }),
+  ]);
+  const at = Object.fromEntries(drawn.nodes.map((node) => [node.id, node]));
+  assert.ok(at.p2.x > at.p1.x, "what is of the apocrypha is to the right");
+  assert.ok(at.p3.x < at.p1.x && at.p101.x < at.p1.x, "what is of the foundations is to the left, whether it was written here or not");
+});
+
 test("around one piece, a line to a title ends at the title, not under it", () => {
   const drawn = layout([post(1, { main: true }), post(2)], [{ kind: "link", from: "p2", to: "p1" }]);
   const at = Object.fromEntries(drawn.nodes.map((node) => [node.id, node]));
