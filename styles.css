@@ -1,6 +1,6 @@
 /*
- * The landing page: the wordmark between its vines, with the figure standing behind it drawn
- * in faint line, and under it the manifesto.
+ * The landing page: the wordmark, with the figure standing behind it drawn in faint line, and
+ * under it the manifesto. (The vines that stand either side of it are put away for now.)
  * All of it is set in Cormorant Garamond (Christian Thalmann, SIL OFL 1.1 — see
  * assets/fonts/OFL-Cormorant.txt), which the page loads from
  * assets/fonts/cormorant-garamond.css. The forum keeps EB Garamond.
@@ -49,6 +49,9 @@
      wide it is, and leave the middle of the page to the figure and the word */
   --vine-edge: clamp(0.4rem, 4vw, 7rem);
   --vine-inset: var(--vine-edge);
+  /* how much of the page's width the two vines take from what stands between them: nothing while
+     they are put away (see .border below), and calc(2 * var(--border-width)) when they are shown */
+  --vine-room: 0px;
   /* the measure a paragraph is read to, and the wider one the three tenets may take. The vines have
      gone by the time anything is read, so on a narrow window both are what the window leaves once
      the contents have their room at its right-hand edge, and as much again at the left */
@@ -130,7 +133,7 @@ body {
   /* a little above the middle, so that her hem ends clear of the arrow at the foot of the page */
   top: 48%;
   left: 50%;
-  height: min(88%, calc((100vw - 2 * var(--border-width) - 1rem) * 1015 / 560));
+  height: min(88%, calc((100vw - var(--vine-room) - 1rem) * 1015 / 560));
   aspect-ratio: 560 / 1015;
   translate: -50% -50%;
   background: var(--figure);
@@ -140,6 +143,15 @@ body {
 }
 
 /* marginal vines ---------------------------------------------------------- */
+
+/*
+ * The vines are put away for now: they are still in the page and still drawn by the rules below,
+ * and only not shown. To bring them back, take this rule out and give --vine-room, above, the
+ * width they take.
+ */
+.border {
+  display: none !important;
+}
 
 .border {
   position: absolute;
