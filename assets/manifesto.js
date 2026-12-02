@@ -2,7 +2,8 @@
  * The landing page's one script: it stages the manifesto.
  *
  * index.html holds the manifesto as plain text, in sections (.chapter) made of steps (.step):
- * a paragraph, the quotation, or one of the three tenets. Left alone, the page is the cover
+ * a paragraph, the quotation, one of the three tenets, the entries of a dictionary, and so on;
+ * styles.css sets each kind as what it is. Left alone, the page is the cover
  * with that text under it, read by scrolling. This script keeps the page scrolling exactly so,
  * a window's height to each step, but hides the text where it lies and letters the step the
  * scrolling has reached onto a stage in front of the cover instead: the section's heading at
@@ -139,12 +140,20 @@
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const texts = [];
       while (walker.nextNode()) texts.push(walker.currentNode);
+      let open = false; // whether the last word so far has nothing after it yet, not even a space
       for (const text of texts) {
         const set = document.createDocumentFragment();
         for (const run of text.data.split(/(\s+)/)) {
           if (!run) continue;
           if (/^\s+$/.test(run)) {
             set.append(" ");
+            open = false;
+            continue;
+          }
+          // a mark that closes a word which was the last thing in an element (a term in italic, and the
+          // semicolon after it) belongs to that word: on its own it could begin the next line
+          if (open && !set.hasChildNodes() && /^[,.;:!?)\]’”]+$/.test(run)) {
+            words.at(-1).textContent += run;
             continue;
           }
           // a word is not broken across lines, so one joined by a dash is two: a line may still end at the dash
@@ -154,6 +163,7 @@
             set.append(w);
             words.push(w);
           }
+          open = true;
         }
         text.replaceWith(set);
       }
@@ -165,19 +175,41 @@
     /** the step at stop `i`, as a layer for the stage */
     function bodyLayer(i) {
       const from = stops[i].el;
-      const kind = from.classList.contains("step--tenet") ? "tenet" : from.classList.contains("step--quote") ? "quote" : "text";
+      // what kind of step it is, as the page says (step--quote, step--lexicon…); a paragraph that says nothing of itself is text
+      const kind = (from.className.match(/(?:^|\s)step--([a-z]+)/) || [])[1] || "text";
       const el = make("div", `layer peel layer--${kind}`);
-      // a short passage is not set as a paragraph under the heading but as a line in the middle of the page, larger the shorter it is
+      // a short passage is not set as a paragraph but as a line in the middle of the page, larger the shorter it is
       const length = from.textContent.trim().replace(/\s+/g, " ").length;
-      if (kind === "text" && length <= BRIEF) el.classList.add("layer--brief");
-      if (kind === "text" && length <= LINE) el.classList.add("layer--line");
-      if (from.matches("p")) {
+      const brief = kind === "text" && length <= BRIEF;
+      if (brief) el.classList.add("layer--brief");
+      if (brief && length <= LINE) el.classList.add("layer--line");
+      if (from.matches("p, dl")) {
         const copy = from.cloneNode(true);
         copy.removeAttribute("class");
         el.append(copy);
       } else for (const child of from.children) el.append(child.cloneNode(true));
       for (const named of el.querySelectorAll("[id]")) named.removeAttribute("id");
-      return layerOf(el, i);
+      const layer = layerOf(el, i);
+      // the paragraph a section opens on begins with a large capital: its first letter, made a word of its own
+      if (kind === "text" && !brief && stops[i - 1].chapter !== stops[i].chapter) versal(layer);
+      return layer;
+    }
+
+    /** takes the first letter of a layer's first word out of it, to be set as a large capital */
+    function versal(layer) {
+      const first = layer.words[0];
+      const text = first ? first.textContent : "";
+      if (!/^[A-Za-zÀ-ÖØ-öø-ÿ]/.test(text)) return;
+      const capital = make("span", "w versal");
+      capital.textContent = text[0];
+      first.before(capital);
+      if (text.length > 1) {
+        first.textContent = text.slice(1);
+        layer.words.unshift(capital);
+      } else {
+        first.remove();
+        layer.words[0] = capital;
+      }
     }
 
     /** a section's numeral and name, as a layer for the head of the stage */
@@ -195,9 +227,14 @@
     /** makes a step's text smaller until it fits under the heading, on a window too small for it as it is */
     function fit(layer) {
       const el = layer.el;
+      const first = el.firstElementChild;
+      const last = el.lastElementChild;
+      if (!first) return;
+      // from the top of its first line to the foot of its last, whatever room is kept above and below it
+      const tall = () => last.offsetTop + last.offsetHeight - first.offsetTop;
       let scale = 1;
       el.style.setProperty("--fit", "1");
-      while (scale > 0.6 && el.scrollHeight > el.clientHeight + 1) {
+      while (scale > 0.6 && tall() > el.clientHeight + 1) {
         scale -= 0.04;
         el.style.setProperty("--fit", scale.toFixed(2));
       }
