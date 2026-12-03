@@ -124,13 +124,19 @@ body {
 
 /*
  * The woman the corpus is drawn about, in the forum, stands behind the wordmark here, as a study
- * in line: the outlines of her and of what she wears, faint, in one ink, as a figure is drawn in a
- * notebook (assets/figure-lines.webp holds only where the lines are; the ink is --figure). She is
- * as tall as the page allows and no wider than the room between the vines. The picture of her ends
- * before her cloak and her hem do, so the lines fade there instead of being cut.
+ * in line: the outlines of her and of what she wears, faint, in brown ink, as a figure is drawn in
+ * a notebook (assets/figure-lines.webp holds only where the lines are; the ink is --figure). She
+ * is as tall as the page allows and no wider than the room between the vines. The picture of her
+ * ends before her cloak and her hem do, so the lines fade there instead of being cut.
+ *
+ * Here and there she is touched with colour (.figure-colour, assets/figure-hues.webp, laid under
+ * the ink and under the word): a wash on her halo, her mouth and her crosses, and the lines of
+ * her cloak and of her trimmings left in the colours they have in her picture, the sage and the
+ * pink, faded. All of it is in the palette's autumn colours (amber, cinnabar, oxblood, rust,
+ * terracotta, olive, rose copper), which are the ones dark enough to be seen on white.
  */
-.page::after {
-  content: "";
+.page::after,
+.figure-colour {
   position: absolute;
   /* a little above the middle, so that her hem ends clear of the arrow at the foot of the page */
   top: 48%;
@@ -138,10 +144,18 @@ body {
   height: min(88%, calc((100vw - var(--vine-room) - 1rem) * 1015 / 560));
   aspect-ratio: 560 / 1015;
   translate: -50% -50%;
+  pointer-events: none;
+}
+
+.page::after {
+  content: "";
   background: var(--figure);
   -webkit-mask: url("assets/figure-lines.webp?v=1") center / contain no-repeat;
   mask: url("assets/figure-lines.webp?v=1") center / contain no-repeat;
-  pointer-events: none;
+}
+
+.figure-colour {
+  background: url("assets/figure-hues.webp?v=1") center / contain no-repeat;
 }
 
 /* marginal vines ---------------------------------------------------------- */
@@ -649,6 +663,10 @@ html.js .page::after {
   transition: background-color 1100ms ease;
 }
 
+html.js .figure-colour {
+  transition: opacity 1100ms ease;
+}
+
 html.js .door,
 html.js .descend {
   position: fixed;
@@ -722,6 +740,11 @@ html.is-reading .border {
 
 html.is-reading .page::after {
   background-color: var(--figure-night);
+}
+
+/* her colours are the cover's: by night they are down to embers */
+html.is-reading .figure-colour {
+  opacity: 0.2;
 }
 
 html.is-reading .door {
@@ -1313,6 +1336,7 @@ html.is-reading .toc {
   html.js .page,
   html.js .page::before,
   html.js .page::after,
+  html.js .figure-colour,
   html.js .border {
     transition: none;
   }
