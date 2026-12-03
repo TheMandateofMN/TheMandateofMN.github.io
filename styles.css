@@ -130,10 +130,10 @@ body {
  * ends before her cloak and her hem do, so the lines fade there instead of being cut.
  *
  * Here and there she is touched with colour (.figure-colour, assets/figure-hues.webp, laid under
- * the ink and under the word): a wash on her halo, her mouth and her crosses, and the lines of
- * her cloak and of her trimmings left in the colours they have in her picture, the sage and the
- * pink, faded. All of it is in the palette's autumn colours (amber, cinnabar, oxblood, rust,
- * terracotta, olive, rose copper), which are the ones dark enough to be seen on white.
+ * the ink and under the word), and no more than touched: a thin wash on her halo and her mouth,
+ * and the lines of her cloak and of her trimmings left in the colours they have in her picture,
+ * the sage and the pink, faded. Her crosses are left in ink. All of it is in the palette's autumn
+ * colours (amber, cinnabar, olive, rose copper), which are the ones that can be seen on white.
  */
 .page::after,
 .figure-colour {
@@ -155,7 +155,7 @@ body {
 }
 
 .figure-colour {
-  background: url("assets/figure-hues.webp?v=1") center / contain no-repeat;
+  background: url("assets/figure-hues.webp?v=2") center / contain no-repeat;
 }
 
 /* marginal vines ---------------------------------------------------------- */
