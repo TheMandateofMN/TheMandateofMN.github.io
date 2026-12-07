@@ -2367,6 +2367,8 @@
   } catch {
     way = null;
   }
-  // the page is what is shown, unless the plain text was chosen the last time
-  setView(way === "text" || !M ? "write" : "page", false);
+  // the page is what is shown, unless the plain text was chosen the last time: and where the list of what
+  // the editor shows is put away, it is the page whatever was chosen, since there is no way back to it
+  const chooses = !viewName.closest(".editor__views")?.hidden;
+  setView((chooses && way === "text") || !M ? "write" : "page", false);
 })();

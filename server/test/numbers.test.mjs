@@ -25,6 +25,7 @@ process.env.NUMBERS_KEY = "a key for these tests and for nothing else, long enou
 const auth = await import("../src/auth.mjs");
 const { adminLog, db, posts, users } = await import("../src/db.mjs");
 const numbers = await import("../src/numbers.mjs");
+const { roleList } = await import("../src/roles.mjs");
 const texts = await import("../src/texts.mjs");
 
 const freePort = () =>
@@ -229,7 +230,7 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
     assert.match(page, /<h1 class="page-title">Member Log<\/h1>/);
     // the members are listed there, each by name, screen name, number and role, and under them whoever is invited, by the same
     assert.match(page, /Mira Okafor/);
-    assert.match(page, /<td class="members__username">mira<\/td>/);
+    assert.match(page, /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="mira"[^>]*>mira<\/span\s*>\s*<\/td>/);
     for (const table of page.match(/<table class="members members--roles members--log[^"]*">[\s\S]*?<\/thead>/g))
       assert.deepEqual(
         [...table.matchAll(/<th scope="col"[^>]*>([A-Z][^<]+)/g)].map((found) => found[1]).slice(0, 4),
@@ -251,9 +252,10 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
     assert.match(await read("/", who), /href="\/invitations"/);
     assert.equal(sentTo(await get("/members", who)), "/invitations");
   }
-  // the chats the main admin sends to are still hers alone
-  assert.match(await read("/", "lillian"), /href="\/stream"/);
-  assert.doesNotMatch(await read("/", "zan"), /href="\/stream"/);
+  // the stream is read by everyone; the chats the main admin sends it to are still hers alone
+  for (const who of ["lillian", "zan"]) assert.match(await read("/", who), /href="\/stream"/);
+  assert.equal((await get("/stream/chats", "lillian")).status, 200);
+  assert.equal((await get("/stream/chats", "zan")).status, 404);
 
   // a sub-admin given everything there is to give, the members included, sees the members and nobody who is only invited
   const hers = await read("/invitations", "mira");
@@ -414,7 +416,7 @@ test("a link leads to a page where the account is taken up with a password, and 
   assert.equal(users.byUsername("ada.second"), undefined);
   // she is among the members from then on, with the end of the number she was invited by, and no longer among those invited
   const [members, invited = ""] = (await read("/invitations", "lillian")).split('id="invited"');
-  assert.match(members, /<strong><a href="\/m\/ada\.quill">Ada Quill<\/a><\/strong[\s\S]*?<td class="members__username">ada\.quill<\/td>\s*<td class="numbers__number">•+ 0101/);
+  assert.match(members, /<strong><a href="\/m\/ada\.quill">Ada Quill<\/a><\/strong[\s\S]*?<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="ada\.quill"[^>]*>ada\.quill<\/span\s*>\s*<\/td>\s*<td class="numbers__number"><span\s+class="cell cell--number"[^>]*data-fetch[^>]*>•+ 0101/);
   assert.doesNotMatch(invited, /Ada Quill/);
   // and she is not written to about it again
   assert.equal((await post(`/invitations/${numbers.contacts.all()[0].id}/tell`, "lillian")).status, 409);
@@ -785,7 +787,7 @@ test("someone is invited with a screen name proposed for them, an address and a 
   const list = await read("/invitations", "zan");
   assert.match(list, /n•••@example\.org/);
   assert.doesNotMatch(list, /nel@example\.org/);
-  assert.match(list, /<td class="members__username">SisterNel<\/td>/);
+  assert.match(list, /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="SisterNel"[^>]*>SisterNel<\/span\s*>\s*<\/td>/);
   assert.match(await read(`/invitations/${nel.id}`, "zan"), /value="nel@example\.org"/);
 
   // a role there is not yet is made by typing it, and is in every list from then on
@@ -802,9 +804,96 @@ test("someone is invited with a screen name proposed for them, an address and a 
   assert.equal(quiet.status, 200);
   assert.deepEqual(await quiet.json(), { ok: true });
   assert.equal(numbers.contacts.byId(nel.id).title, "Outer Party");
-  // a role nobody has any longer is not one, unless it is one of the three there always are
-  assert.doesNotMatch(await read("/invitations/new", "zan"), /Acolyte/);
+  // a role that was typed is one from then on, though nobody has it any longer: it is offered, and can be chosen again
+  assert.match(await read("/invitations/new", "zan"), /<option value="Acolyte"\s*>Acolyte<\/option>/);
+  assert.equal(sentTo(await post(`/invitations/${nel.id}/role`, "zan", { role: "acolyte" })), "/invitations");
+  assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
+  // the last thing on the list is not a role: it leads to where the roles are renamed and deleted, and changes nothing
+  assert.match(await read("/invitations", "zan"), /<option value="~" data-href="\/invitations\/roles">Edit roles…<\/option>/);
+  assert.equal(sentTo(await post(`/invitations/${nel.id}/role`, "zan", { role: "~" })), "/invitations/roles");
+  assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
+
+  // there an admin renames a role, for everyone who has it and everyone who is to, or deletes it, which leaves them with none
+  const roleId = (name) => roleList().find((role) => role.name === name)?.id;
+  const roles = await read("/invitations/roles", "zan");
+  assert.match(roles, /<h1 class="page-title">Roles<\/h1>/);
+  assert.match(roles, new RegExp(`<form class="roles__name" method="post" action="/invitations/roles/${roleId("Acolyte")}">[\\s\\S]*?name="name" value="Acolyte"`));
+  assert.equal(roleList().find((role) => role.name === "Acolyte").held, 1);
+  for (const [name, why] of [["", /Give the role a name/], ["x".repeat(41), /under 40 characters/], ["outer party", /a role of that name already/]]) {
+    const refused = await post(`/invitations/roles/${roleId("Acolyte")}`, "zan", { name });
+    assert.equal(refused.status, 422, name);
+    assert.match(await refused.text(), why);
+  }
+  assert.equal(sentTo(await post(`/invitations/roles/${roleId("Acolyte")}`, "zan", { name: " Acolyte  of the Order " })), "/invitations/roles?done=role");
+  assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte of the Order");
+  // typed over where it stands, it is saved without the page being left, and what is the matter with it is said
+  const typed = (name) =>
+    fetch(`${base}/invitations/roles/${roleId("Acolyte of the Order") ?? roleId("Acolyte")}`, {
+      method: "POST",
+      headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
+      body: new URLSearchParams({ name, _csrf: people.zan.csrf }),
+    });
+  assert.deepEqual(await (await typed("Sister (QUB)")).json(), { error: "There is a role of that name already." });
+  assert.deepEqual(await (await typed("Acolyte")).json(), { ok: true, value: "Acolyte", shown: "Acolyte" });
+  assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
+  // a new one is added at the foot of the list, and is offered from then on
+  assert.equal(sentTo(await post("/invitations/roles", "zan", { name: "Novice" })), "/invitations/roles?done=role");
+  assert.equal((await post("/invitations/roles", "zan", { name: "novice" })).status, 422);
+  assert.deepEqual(roleList().map((role) => role.name).slice(-2), ["Acolyte", "Novice"]);
+  // deleted, a role is offered no longer, and whoever had it has none; the three the forum began with can be deleted as any can
+  const asked = await read("/invitations/roles", "zan");
+  assert.match(asked, /data-confirm="Delete the role Acolyte\? The one person who has it is left with no role\."/);
+  assert.match(asked, /data-confirm="Delete the role Novice\? Nobody has it\."/);
+  assert.equal(sentTo(await post(`/invitations/roles/${roleId("Acolyte")}/remove`, "zan")), "/invitations/roles?done=role-gone");
+  assert.equal(numbers.contacts.byId(nel.id).title, null);
+  for (const name of ["Novice", "Reverend Mother"]) sentTo(await post(`/invitations/roles/${roleId(name)}/remove`, "zan"));
+  assert.doesNotMatch(await read("/invitations/new", "zan"), /Acolyte|Novice|Reverend Mother/);
   assert.equal((await post(`/invitations/${nel.id}/role`, "zan", { role: "Acolyte" })).status, 422);
+  assert.equal((await post("/invitations/roles/999999", "zan", { name: "Nothing" })).status, 404);
+  // the roles are the admins' to change: to anyone else the page is not there
+  assert.equal((await get("/invitations/roles", "mira")).status, 404);
+  assert.equal((await post("/invitations/roles", "mira", { name: "Hers" })).status, 404);
+  sentTo(await post("/invitations/roles", "zan", { name: "Reverend Mother" }));
+  sentTo(await post(`/invitations/${nel.id}/role`, "zan", { role: "Outer Party" }));
+
+  // what is kept of someone invited is typed over where they stand in the log, one thing at a time: the screen name proposed
+  // for them and their number, each saved as it is left, and what is the matter with what was typed said in the answer
+  const cell = (path, fields, who = "zan") =>
+    fetch(`${base}${path}`, {
+      method: fields ? "POST" : "GET",
+      headers: { Origin: base, Cookie: people[who].cookie, Accept: "application/json" },
+      ...(fields && { body: new URLSearchParams({ ...fields, _csrf: people[who].csrf }) }),
+    });
+  const name = `/invitations/${nel.id}/screen-name`;
+  for (const [typed, error] of [["no spaces", numbers.SCREEN_NAME_SAYS], ["mira", "That screen name is a member’s already. Propose another."]]) {
+    const refused = await cell(name, { screen_name: typed });
+    assert.equal(refused.status, 422);
+    assert.deepEqual(await refused.json(), { error });
+  }
+  assert.equal(numbers.contacts.byId(nel.id).screen_name, "SisterNel");
+  assert.deepEqual(await (await cell(name, { screen_name: "Sister.Nel" })).json(), { ok: true, value: "Sister.Nel", shown: "Sister.Nel" });
+  assert.equal(numbers.contacts.byId(nel.id).screen_name, "Sister.Nel");
+  assert.equal((await cell(name, { screen_name: "SisterNel" })).status, 200);
+  // the log shows only the end of a number: the whole of it is asked for by the admin who is about to type over it
+  const number = `/invitations/${nel.id}/number`;
+  assert.deepEqual(await (await cell(number)).json(), { value: "", unread: false, keeps: true });
+  const wrong = await cell(number, { number: "not a number" });
+  assert.equal(wrong.status, 422);
+  assert.match((await wrong.json()).error, /not a telephone number/);
+  assert.deepEqual(await (await cell(number, { number: "+1 415 555 0190" })).json(), { ok: true, shown: "••••••• 0190" });
+  assert.equal(numbers.open(numbers.contacts.byId(nel.id).number), "+14155550190");
+  assert.deepEqual(await (await cell(number)).json(), { value: "+14155550190", unread: false, keeps: true });
+  assert.match(await read("/invitations", "zan"), /<span\s+class="cell cell--number"\s+data-cell\s+data-action="\/invitations\/\d+\/number"\s+data-name="number"\s+data-fetch\s+data-label="Phone number of Nel Ward"\s*>•+ 0190<\/span/);
+  // emptied, none is kept; and nothing else of her is touched by any of it
+  assert.deepEqual(await (await cell(number, { number: "" })).json(), { ok: true, shown: null });
+  const after = numbers.contacts.byId(nel.id);
+  assert.deepEqual([after.number, after.name, after.screen_name, after.title, numbers.open(after.email)], [null, "Nel Ward", "SisterNel", "Outer Party", "nel@example.org"]);
+  // it is the admins' to do, with the page's own token
+  for (const path of [name, number]) {
+    assert.equal((await cell(path, { screen_name: "Hers", number: "+14155550191" }, "mira")).status, 404, path);
+    assert.equal((await fetch(`${base}${path}`, { method: "POST", headers: { Origin: base, Cookie: people.zan.cookie }, body: new URLSearchParams({ number: "+14155550191" }) })).status, 403);
+  }
+  assert.equal((await cell(number, undefined, "mira")).status, 404);
 
   // the page the link leads to proposes the screen name, which is hers to keep or to change
   assert.match(await read(pathOf(link)), /name="username"\s+value="SisterNel"/);
@@ -896,7 +985,7 @@ test("the log keeps a number for a member as it does for someone invited: an adm
   // the log shows its end in her row, and not among those invited; in full it is only on the page it is changed on
   for (const who of ["lillian", "zan"]) {
     const [members, invited = ""] = (await read("/invitations", who)).split('id="invited"');
-    assert.match(members, /<td class="members__username">mira<\/td>\s*<td class="numbers__number">•+ 0177/);
+    assert.match(members, /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="mira"[^>]*>mira<\/span\s*>\s*<\/td>\s*<td class="numbers__number"><span\s+class="cell cell--number"[^>]*data-fetch[^>]*>•+ 0177/);
     assert.doesNotMatch(members + invited, /4155550177/);
     assert.doesNotMatch(invited, /Mira Okafor/);
   }
@@ -911,7 +1000,26 @@ test("the log keeps a number for a member as it does for someone invited: an adm
   sentTo(await save({ number: "" }));
   assert.equal(hers().number, null);
   assert.equal(users.byId(people.mira.id).name, "Mira Okafor");
-  assert.match(await read("/invitations", "zan"), /<td class="members__username">mira<\/td>\s*<td class="numbers__number"><span class="members__none">—<\/span>/);
+  assert.match(await read("/invitations", "zan"), /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="mira"[^>]*>mira<\/span\s*>\s*<\/td>\s*<td class="numbers__number"><span\s+class="cell cell--number"[^>]*data-fetch[^>]*><span class="members__none">—<\/span>/);
+  // it is also typed over where it stands in the log: the whole of it is asked for by the admin about to, and saved as it is left
+  const cell = (fields, who = "zan") =>
+    fetch(`${base}/members/${people.mira.id}/number`, {
+      method: fields ? "POST" : "GET",
+      headers: { Origin: base, Cookie: people[who].cookie, Accept: "application/json" },
+      ...(fields && { body: new URLSearchParams({ ...fields, _csrf: people[who].csrf }) }),
+    });
+  assert.deepEqual(await (await cell()).json(), { value: "", unread: false, keeps: true });
+  const wrong = await cell({ number: "12" });
+  assert.equal(wrong.status, 422);
+  assert.match((await wrong.json()).error, /not a telephone number/);
+  assert.equal(hers().number, null);
+  assert.deepEqual(await (await cell({ number: "+1 (415) 555-0179" })).json(), { ok: true, shown: "••••••• 0179" });
+  assert.equal(numbers.open(hers().number), "+14155550179");
+  assert.deepEqual(await (await cell()).json(), { value: "+14155550179", unread: false, keeps: true });
+  assert.deepEqual(await (await cell({ number: "" })).json(), { ok: true, shown: null });
+  assert.equal(hers().number, null);
+  assert.equal((await cell(undefined, "mira")).status, 403);
+  assert.equal((await cell({ number: "+14155550179" }, "mira")).status, 403);
   // it is an admin's to do: a sub-admin who manages the members has no way to
   assert.equal((await get(edit, "mira")).status, 403);
   assert.equal((await save({ number: "+14155550179" }, "mira")).status, 403);

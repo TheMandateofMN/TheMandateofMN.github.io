@@ -39,7 +39,7 @@ export function html(strings, ...values) {
 }
 
 /* the stylesheet and scripts are cached hard, so their address changes with them */
-const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "icon-192.png", "figure.webp", "grain.png"]
+const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "log.js", "icon-192.png", "figure.webp", "gayumars.webp", "grain.png"]
   .reduce((hash, file) => hash.update(readFileSync(join(SERVER_ROOT, "public", file))), createHash("sha1"))
   .digest("hex")
   .slice(0, 10);
@@ -174,8 +174,8 @@ const vine = (side) =>
 /**
  * A signed-in page. `current` names the page this is, which says which entry
  * of the menu it stands under: Editorial, for those who keep the corpus;
- * Corpus; the Member Log, for those who keep the members; Stream, which is
- * the main admin's; and Preferences. `width` is "wide" for tables, "full" for
+ * Corpus; the Member Log, for those who keep the members; Stream, which
+ * the main admin writes and everyone reads; and Preferences. `width` is "wide" for tables, "full" for
  * the widest of those, "ledger" for the list of every piece, "piece" for a
  * piece's own page, "desk" for the page a piece is written on, and "sheet"
  * for the corpus. The formula stylesheet comes with any page that has a formula
@@ -215,7 +215,7 @@ export function page({ title, session, main, width = "", current = "", scripts =
         <nav class="masthead__nav" aria-label="Site">
           ${keeps && item("editorial", "editorial", "/", "Editorial")} ${item("corpus", "corpus", "/corpus", "Corpus")}
           ${may(session, "members") && item("invitations", "invitations", "/invitations", "Member Log")}
-          ${session.main && item("stream", "stream", "/stream", "Stream")}
+          ${item("stream", "stream", "/stream", "Stream")}
           ${item("preferences", "account", "/account", "Preferences")}
         </nav>
         <div class="masthead__you">
@@ -428,8 +428,14 @@ function shelf({ mine, open }) {
  * and the few pieces written here that have joined them, and their table has no such column.
  */
 export const LAYERS = [
-  { layer: "apocrypha", name: "Apocrypha", none: "Nothing has been written yet.", status: true },
-  { layer: "foundations", name: "Foundations", none: "Nothing has been added to the foundations yet.", status: false },
+  { layer: "apocrypha", name: "Apocrypha", none: "Nothing has been written yet.", status: true, add: { href: "/write", label: "New Piece" } },
+  {
+    layer: "foundations",
+    name: "Foundations",
+    none: "Nothing has been added to the foundations yet.",
+    status: false,
+    add: { href: "/submit", label: "Add Foundation" },
+  },
 ];
 
 /** the name of the layer a piece is of */
@@ -518,13 +524,16 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
       </td>
     </tr>`;
   };
-  const table = ({ layer, name, none, status }) => {
+  const table = ({ layer, name, none, status, add }) => {
     const all = pieces.filter((post) => post.layer === layer);
     // the piece that is pinned stands first in a body of its own, outside the order the rest are dragged into
     const first = all.filter((post) => post.id === pinned);
     const rows = all.filter((post) => post.id !== pinned);
     const each = (post) => row(post, status);
-    return html`<table class="members ledger ledger--${layer}">
+    // over each table, at its right-hand end, the way to add to it: a piece to the apocrypha, a work to the foundations
+    return html`${(writes || edits) &&
+      html`<p class="page-head__acts page-head__acts--end"><a class="button button--small" href="${add.href}">${add.label}</a></p>`}
+      <table class="members ledger ledger--${layer}">
         <thead>
           <tr>
             ${edits && html`<th class="ledger__move"><span class="visually-hidden">Order</span></th>`}
@@ -554,8 +563,6 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
         <h1 class="page-title">Editorial</h1>
         ${searchBox()}
       </div>
-      ${(writes || edits) &&
-      html`<p class="page-head__acts page-head__acts--end"><a class="button button--small" href="/write">New Piece</a></p>`}
       ${projects && shelf(projects)}
       ${LAYERS.map(table)}
       ${edits &&
@@ -801,6 +808,17 @@ const pieceActs = ({ post, mayEdit, numbers }) =>
   ].filter(Boolean);
 
 /**
+ * The way back from a piece's page, at its bottom right: to Editorial for those who keep the
+ * corpus from there, and to the corpus for everyone else, which is where they came from.
+ */
+const pieceFoot = (session) =>
+  html`<p class="page-foot page-foot--piece">
+    ${scribes(session.user)
+      ? html`<a class="button button--quiet button--small" href="/">Return to Editorial</a>`
+      : html`<a class="button button--quiet button--small" href="/corpus">Return to Corpus</a>`}
+  </p>`;
+
+/**
  * The page of a work made elsewhere, which is all the corpus says of it and nothing more:
  * its title, whose it is and what type of thing, and its annotation, folded
  * away under them until it is asked for. Beside the title, the way to where
@@ -845,7 +863,13 @@ export function postPage({
   const mayEdit = may(session, "edit") || (session.user.id === post.author_id && may(session, "write"));
   const work = post.kind === "work";
   if (work)
-    return page({ title: post.title, session, width: "piece", current: "work", main: workArticle({ post, mayEdit, numbers }) });
+    return page({
+      title: post.title,
+      session,
+      width: "piece",
+      current: "work",
+      main: html`${workArticle({ post, mayEdit, numbers })} ${pieceFoot(session)}`,
+    });
 
   // the margins of a piece, and the commentaries that answer it, are put away with a switch
   const margins = config.margins;
@@ -950,6 +974,7 @@ export function postPage({
           <button class="button" type="submit">Add note</button>
         </form>`}
       </section>`}
+      ${pieceFoot(session)}
     `,
   });
 }
@@ -1025,8 +1050,15 @@ const pictured = (name, title) =>
  * page there is nothing but, when something goes wrong, the word of it.
  * `needed` says the text cannot be left empty; a piece that is so far only
  * its title can.
+ *
+ * The buttons that put something into the text (a link, another article, a
+ * picture, a formula, a diagram) and the list of what the editor can show
+ * are put away (EDITOR_TOOLS): they are still part of the bar, which the
+ * script counts on, and are not shown. What they made is still written by
+ * its marks, and is drawn as it was.
  */
 export function editorField({ body = "", rows = 18, needed = true }) {
+  const away = !config.editorTools && raw("hidden");
   return html`<div class="editor" data-view="write">
       <div class="editor__bar" role="toolbar" aria-label="Formatting" hidden>
         <span class="editor__group">
@@ -1050,14 +1082,14 @@ export function editorField({ body = "", rows = 18, needed = true }) {
         <span class="editor__group">
           ${pictured("list", "List")} ${pictured("numbered", "Numbered list")} ${pictured("quote", "Quotation")}
         </span>
-        <span class="editor__group">
+        <span class="editor__group editor__inserts" ${away}>
           ${tool(["link", "Link", "Link to a web page", "K"])}
           ${tool(["article", "Article", "Link to another article here"])}
           ${tool(["picture", "Picture", "Add pictures from this device"])}
           ${tool(["formula", "Formula", "A formula"])}
           ${tool(["diagram", "Diagram", "A diagram, drawn from LaTeX (TikZ)"])}
         </span>
-        <span class="editor__group editor__views menu">
+        <span class="editor__group editor__views menu" ${away}>
           <button class="tool tool--menu" type="button" data-opens="views" aria-haspopup="true" aria-expanded="false" title="What the editor shows">
             <span data-view-name>Page</span>
           </button>
@@ -1190,6 +1222,7 @@ export function writePage({ session, post, on, values, error, centre = false }) 
           <a class="compose__cancel" href="${back}">Cancel</a>
         </div>
       </form>
+      ${/* deleting is a form of its own, and stands at the bottom right, under what the piece is saved with */ ""}
       ${editing &&
       html`<form class="compose__delete" method="post" action="/p/${post.id}/delete">
         ${csrfField(session)}
@@ -1544,6 +1577,8 @@ export function accountPage({ session, error, nameError, username, said, texts =
     session,
     current: "account",
     main: html`
+      ${/* the page is its title and one narrow run of things under it, the two together at the middle of the page */ ""}
+      <div class="sheet-form sheet-form--preferences">
       <h1 class="page-title page-title--preferences">Preferences</h1>
       ${said && notice(said, "ok")}
 
@@ -1619,6 +1654,7 @@ export function accountPage({ session, error, nameError, username, said, texts =
         html`<p class="hint">Sent as a text to the number you were invited by. With neither ticked you are sent nothing.</p>`}
         <p class="form__end"><button class="button button--small" type="submit">Save</button></p>
       </form>
+      </div>
       </div>
     `,
   });

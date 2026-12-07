@@ -383,17 +383,30 @@ export function layout(nodes, edges) {
  * from one piece to another it links to or answers are drawn; the line from
  * every work in to the centre is not, since where a work stands says it.
  *
+ * With `ring`, the pieces are those of one layer, drawn on a sheet of their
+ * own: there is no other layer to keep a side for, and those that have not
+ * been given a place are found one all the way round the middle, each
+ * alternate one to the left and the rest to the right.
+ *
  * Returns what layout() does, and `origin`: where on the sheet the middle
  * is, which is what a place is measured from.
  */
-export function scatter(nodes, edges = []) {
+export function scatter(nodes, edges = [], { ring = false } = {}) {
   const all = nodes.filter((node) => node.kind !== "person").map(measured);
   const main = all.find((node) => node.main) ?? null;
   const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
-  const sides = [
-    [-1, all.filter((node) => founding(node) && node !== main).sort(byOrder)],
-    [1, all.filter((node) => !founding(node) && node !== main).sort(byOrder)],
-  ];
+  const rest = all.filter((node) => node !== main).sort(byOrder);
+  const sides = ring
+    ? [
+        [-1, rest.filter((_, i) => i % 2 === 1)],
+        [1, rest.filter((_, i) => i % 2 === 0)],
+      ]
+    : [
+        [-1, rest.filter(founding)],
+        [1, rest.filter((node) => !founding(node))],
+      ];
+  // which side of the middle each was found a place on, which it keeps to while it is eased clear of the others
+  const sideOf = new Map(sides.flatMap(([sign, side]) => side.map((node) => [node, sign])));
   const within = (place) => ({ x: clamp(place.x, -FURTHEST, FURTHEST), y: clamp(place.y, -FURTHEST, FURTHEST) });
   if (main) Object.assign(main, { x: 0, y: 0, held: true });
 
@@ -431,7 +444,7 @@ export function scatter(nodes, edges = []) {
   part(
     set,
     (node) => {
-      const sign = founding(node) ? -1 : 1;
+      const sign = sideOf.get(node) ?? 1;
       node.x = sign * Math.max(sign * node.x, node.hw + ASIDE);
     },
     (node) => Boolean(node.held)

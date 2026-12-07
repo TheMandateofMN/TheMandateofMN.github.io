@@ -2,19 +2,21 @@
  * Stream: the main admin's stream of thought, and the sending of it to the
  * group chats kept elsewhere. The page it is written on, where everything
  * written there is kept under the box; the taking of the files that go with
- * it; and the page the accounts are linked and the chats chosen on. All of
- * it is the main admin's alone, since it is as the main admin that
- * everything here is sent.
+ * it; and the page the accounts are linked and the chats chosen on. The
+ * writing and the sending are the main admin's alone, since it is as the
+ * main admin that everything here is sent. The reading is every member's:
+ * whoever is signed in has the stream, and may say something under a
+ * thought, which they or the main admin may take away again.
  */
 
 import { createHash } from "node:crypto";
 import { csrfMatches } from "./auth.mjs";
 import { config } from "./config.mjs";
-import { field, form, mainAdmin, NOT_FOUND, numericId, text } from "./gate.mjs";
+import { field, form, isMainAdmin, mainAdmin, member, NOT_FOUND, numericId, text } from "./gate.mjs";
 import { HttpError, redirect, send, sendJson } from "./http.mjs";
 import { dialled } from "./numbers.mjs";
 import { chats, deliveries, dispatch, dispatches, files, forgetGroups, groupsOn, PLATFORMS, retry, states } from "./relay.mjs";
-import { thoughts } from "./stream.mjs";
+import { MOST_REPLY, replies, thoughts } from "./stream.mjs";
 import { chatsPage, sendPage } from "./views-relay.mjs";
 
 function platformFor(ctx) {
@@ -31,12 +33,16 @@ async function sendView(ctx, extra = {}) {
   // what has only now been sent, said again above the box while it is still remembered how it went
   const just = /^[1-9]\d{0,14}$/.test(query.get("sent") || "") ? dispatches.byId(Number(query.get("sent"))) : null;
   const before = /^[1-9]\d{0,14}$/.test(query.get("before") || "") ? Number(query.get("before")) : null;
+  // the chats and their accounts are the business of whoever writes here: a reader is shown none of it
+  const writes = isMainAdmin(ctx);
   return sendPage({
     session: ctx.session,
-    chats: chats.all(),
-    states: await states(),
+    writes,
+    chats: writes ? chats.all() : [],
+    states: writes ? await states() : {},
     stream: thoughts.page({ before }),
-    just: just && { ...just, deliveries: deliveries.of(just.id) },
+    before,
+    just: writes && just && { ...just, deliveries: deliveries.of(just.id) },
     ...extra,
   });
 }
@@ -75,10 +81,13 @@ async function chatsView(ctx, extra = {}) {
   });
 }
 
+/* the part of the stream someone was reading when they answered: they are sent back to it */
+const backTo = (ctx) => (/^[1-9]\d{0,14}$/.test(field(ctx, "before")) ? `/stream?before=${field(ctx, "before")}` : "/stream");
+
 export function relayRoutes(router) {
   /* ---------------------------------------------------------- sending */
 
-  router.get("/stream", mainAdmin, async (ctx) => send(ctx.res, 200, await sendView(ctx)));
+  router.get("/stream", member, async (ctx) => send(ctx.res, 200, await sendView(ctx)));
   // where the page stood while it was called Send: an address kept from then still leads to it
   router.get("/send", mainAdmin, (ctx) => redirect(ctx.res, "/stream"));
   router.get("/send/chats", mainAdmin, (ctx) => redirect(ctx.res, "/stream/chats"));
@@ -103,11 +112,12 @@ export function relayRoutes(router) {
     sendJson(ctx.res, 201, { id: file.id, name: file.name, bytes: file.bytes });
   });
 
-  /** what is written goes to the chats that are ticked, and is kept in the stream */
+  /** what is written is kept in the stream, and goes to the chats that are ticked, if any is */
   router.post("/stream", mainAdmin, form, async (ctx) => {
     const body = text(ctx, "body").trim();
     const all = chats.all();
-    const to = ctx.form.getAll("to").map(Number).filter((id) => all.some((chat) => chat.id === id));
+    const named = ctx.form.getAll("to");
+    const to = named.map(Number).filter((id) => all.some((chat) => chat.id === id));
     const attached = [...new Set(ctx.form.getAll("file"))]
       .map((id) => (/^[1-9]\d{0,14}$/.test(id) ? files.byId(Number(id)) : null))
       .filter((file) => file && file.dispatch_id === null && !file.removed_at);
@@ -118,13 +128,20 @@ export function relayRoutes(router) {
           ? `Keep it under ${config.maxSendLength} characters.`
           : attached.length > config.maxSendFiles
             ? `At most ${config.maxSendFiles} files go with one thing sent.`
-            : to.length === 0
-              ? all.length === 0
-                ? "No chat is set up to send to yet."
-                : "Choose at least one chat to send it to."
-              : null;
+            : // a chat was named that is not on the list: it was meant to go somewhere, so it is not quietly kept instead
+              named.length > 0 && to.length === 0
+              ? "That chat is not on the list any longer. Choose another, or untick them all to keep it here only."
+              : // a file is not kept here, only its name: it has to have a chat to go to
+                to.length === 0 && attached.length > 0
+                ? "Files go to a chat and are not kept here: choose a chat for them, or take them off."
+                : null;
     if (error) return send(ctx.res, 422, await sendView(ctx, { error, values: { body, to, files: attached } }));
     const userId = ctx.session.user.id;
+    // with no chat ticked it is written only to be kept here
+    if (to.length === 0) {
+      thoughts.keep({ userId, body });
+      return redirect(ctx.res, "/stream#sent");
+    }
     const id = dispatch({ userId, body, fileIds: attached.map((file) => file.id), chatIds: to });
     thoughts.keep({
       userId,
@@ -158,6 +175,28 @@ export function relayRoutes(router) {
     if (thought.sending) dispatches.remove(thought.sending.id);
     thoughts.remove(thought.id);
     redirect(ctx.res, "/stream#sent");
+  });
+
+  /* ---------------------------------------------------------- answering */
+
+  /** a member says something under a thought */
+  router.post("/stream/thoughts/:id/replies", member, form, (ctx) => {
+    const thought = thoughts.byId(numericId(ctx.params.id));
+    if (!thought) throw new HttpError(404, NOT_FOUND);
+    const body = text(ctx, "body").trim();
+    if (!body) throw new HttpError(422, "There is nothing to say: write something.");
+    if (body.length > MOST_REPLY) throw new HttpError(422, `Keep it under ${MOST_REPLY} characters.`);
+    const id = replies.add({ thoughtId: thought.id, userId: ctx.session.user.id, body });
+    redirect(ctx.res, `${backTo(ctx)}#reply-${id}`);
+  });
+
+  /** takes a reply away: its author does, or the main admin, and nobody else */
+  router.post("/stream/replies/:id/remove", member, form, (ctx) => {
+    const reply = replies.byId(numericId(ctx.params.id));
+    if (!reply) throw new HttpError(404, NOT_FOUND);
+    if (reply.user_id !== ctx.session.user.id && !isMainAdmin(ctx)) throw new HttpError(403, "Only its author or the main admin can remove this.");
+    replies.remove(reply.id);
+    redirect(ctx.res, `${backTo(ctx)}#thought-${reply.thought_id}`);
   });
 
   /* ------------------------------------------------- the accounts and chats */

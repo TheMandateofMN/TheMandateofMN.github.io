@@ -45,9 +45,9 @@ import {
   TEXT_KEYS,
   wantsOf,
 } from "./numbers.mjs";
-import { readRole, roles } from "./roles.mjs";
+import { addRole, EDIT_ROLES, readRole, removeRole, renameRole, roleById, roleList, roles } from "./roles.mjs";
 import * as texts from "./texts.mjs";
-import { invitationsPage, invitePage, numberPage, pieceTextPage, textsPage, welcomePage } from "./views-numbers.mjs";
+import { invitationsPage, invitePage, numberPage, pieceTextPage, rolesPage, textsPage, welcomePage } from "./views-numbers.mjs";
 
 const NO_KEY = "No number or address can be kept yet: NUMBERS_KEY is not set on the server, or is shorter than 32 characters.";
 
@@ -68,6 +68,8 @@ function sealable() {
 }
 
 const SAID = {
+  role: "The roles are saved.",
+  "role-gone": "The role is deleted.",
   added: "They are put down.",
   saved: "Saved.",
   removed: "They are off the list, and what was kept to reach them by is deleted.",
@@ -302,9 +304,94 @@ export function numberRoutes(router) {
     redirect(ctx.res, "/invitations?done=begun");
   });
 
+  /* ------------------------------------------------------------- the roles */
+
+  const rolesView = (ctx, extra = {}) =>
+    rolesPage({ session: ctx.session, list: roleList(), said: SAID[ctx.url.searchParams.get("done")] ?? null, ...extra });
+
+  function roleFor(ctx) {
+    const role = roleById(numericId(ctx.params.id));
+    if (!role) throw new HttpError(404, "There is no such role.");
+    return role;
+  }
+
+  /** the roles there are, each to be renamed or deleted, and the way to add one */
+  router.get("/invitations/roles", admins, (ctx) => send(ctx.res, 200, rolesView(ctx)));
+
+  router.post("/invitations/roles", admins, form, (ctx) => {
+    const error = addRole(field(ctx, "name"));
+    if (error) return send(ctx.res, 422, rolesView(ctx, { error, typed: field(ctx, "name") }));
+    adminLog.record({ by: ctx.session.user.id, action: "role-added", detail: field(ctx, "name") });
+    redirect(ctx.res, "/invitations/roles?done=role");
+  });
+
+  /** renames a role, for everyone who has it */
+  router.post("/invitations/roles/:id", admins, form, (ctx) => {
+    const role = roleFor(ctx);
+    const error = renameRole(role.id, field(ctx, "name"));
+    if (error) return wantsJson(ctx.req) ? sendJson(ctx.res, 422, { error }) : send(ctx.res, 422, rolesView(ctx, { error }));
+    const now = roleById(role.id).name;
+    if (now !== role.name) adminLog.record({ by: ctx.session.user.id, action: "role-renamed", detail: `${role.name} → ${now}` });
+    if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { ok: true, value: now, shown: now });
+    redirect(ctx.res, "/invitations/roles?done=role");
+  });
+
+  /** deletes a role: whoever had it has none */
+  router.post("/invitations/roles/:id/remove", admins, form, (ctx) => {
+    const role = roleFor(ctx);
+    removeRole(role.id);
+    adminLog.record({ by: ctx.session.user.id, action: "role-removed", detail: role.name });
+    redirect(ctx.res, "/invitations/roles?done=role-gone");
+  });
+
   /* ------------------------------------------------------------ one of them */
 
   router.get("/invitations/:id", admins, (ctx) => send(ctx.res, 200, editView(ctx, contactFor(ctx))));
+
+  /*
+   * What is kept of someone invited is also changed where they stand in the log, one thing at a
+   * time: the screen name proposed for them and their number are typed over there
+   * (public/log.js), and saved as each is left.
+   */
+  router.post("/invitations/:id/screen-name", admins, form, (ctx) => {
+    const contact = contactFor(ctx);
+    const screenName = field(ctx, "screen_name");
+    const error = contact.accepted_at
+      ? "They have come: their screen name is changed where the members are."
+      : screenName && !SCREEN_NAME.test(screenName)
+        ? SCREEN_NAME_SAYS
+        : screenName && users.byUsername(screenName)
+          ? "That screen name is a member’s already. Propose another."
+          : null;
+    if (error) return sendJson(ctx.res, 422, { error });
+    contacts.change(contact.id, { name: contact.name, screenName });
+    sendJson(ctx.res, 200, { ok: true, value: screenName, shown: screenName });
+  });
+
+  /** their number in full, for the admin who is about to type over it: the log shows only its end */
+  router.get("/invitations/:id/number", admins, (ctx) => {
+    const number = numberOf(contactFor(ctx));
+    sendJson(ctx.res, 200, { value: number ?? "", unread: number === null, keeps: canKeep() });
+  });
+
+  router.post("/invitations/:id/number", admins, form, (ctx) => {
+    const contact = contactFor(ctx);
+    const typed = field(ctx, "number");
+    const was = numberOf(contact);
+    const number = typed ? dialled(typed) : null;
+    const error =
+      typed && !canKeep()
+        ? NO_KEY
+        : typed && !number
+          ? "That is not a telephone number. Write it with its country code: +1 415 555 0100."
+          : number && contacts.taken(number, contact.id)
+            ? "That number is on the list already."
+            : null;
+    if (error) return sendJson(ctx.res, 422, { error });
+    // nothing typed over a number that cannot be read is not a wish to be rid of it
+    if (!(typed === "" && was === null) && number !== was) contacts.change(contact.id, { name: contact.name, number });
+    sendJson(ctx.res, 200, { ok: true, shown: endOf(contacts.byId(contact.id)) });
+  });
 
   router.post("/invitations/:id", admins, form, (ctx) => {
     const contact = contactFor(ctx);
@@ -328,6 +415,8 @@ export function numberRoutes(router) {
   /** the role someone is to have when they come, chosen from the list as a piece's status is */
   router.post("/invitations/:id/role", admins, form, (ctx) => {
     const contact = contactFor(ctx);
+    // the last thing on the list is not a role: it leads to where the roles are renamed and deleted
+    if (field(ctx, "role") === EDIT_ROLES && !field(ctx, "new_role")) return redirect(ctx.res, "/invitations/roles");
     const { title, error } = readRole((name) => ctx.form.get(name));
     if (error) throw new HttpError(422, error);
     contacts.setTitle(contact.id, title);
@@ -457,13 +546,14 @@ export function numberRoutes(router) {
 }
 
 /**
- * A member's number as the log keeps it, for the page an admin changes it on: { number, keeps }.
+ * A member's number as the log keeps it, for the page an admin changes it on: { number, shown, keeps }.
  * `number` is "" where there is none and null where there is one that cannot be read; `keeps`
  * is whether a number can be kept at all.
  */
 export function memberNumber(user) {
   const contact = contacts.byUser(user.id);
-  return { number: contact ? numberOf(contact) : "", keeps: canKeep() };
+  // and `shown`, its end, which is as much of it as the log puts on the page: null where there is none
+  return { number: contact ? numberOf(contact) : "", shown: contact ? endOf(contact) : null, keeps: canKeep() };
 }
 
 /**

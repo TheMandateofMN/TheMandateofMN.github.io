@@ -1,14 +1,22 @@
 /*
- * The corpus. Without this it is a drawing in which every title is a link,
- * under the page's title and over the few things that are done to it. With
- * it, the drawing is given the whole of the page, so that the essay at its
+ * The corpus. Without this it is its drawings, in each of which every title
+ * is a link, under the page's title and over the few things that are done to
+ * them. The whole corpus is two drawings, the foundations and under them the
+ * apocrypha; a part of it is one. With this, each drawing is given the whole
+ * width of the page and the height of the window, so that the essay at its
  * centre stands at the centre of the page, with the title lying over its
  * top and the rest over its bottom corner; it can be zoomed and moved
  * about; and selecting a title says what it is: its name, who made it and
  * what kind of thing it is, and folded under that what is said of it on the
  * corpus (a work's annotation, the claims of the essay at the centre), with
- * the way to its own page, which is where it is changed from. Where the
+ * the way to its own page, which is where it is changed from. Where a
  * drawing has lines, pointing at a title picks out what it touches.
+ *
+ * Behind the drawings of the whole corpus is the figure the essay at the
+ * centre is kept by. She is not part of either: she is told here where the
+ * middle of a drawing comes when it fills the window, and stands there, the
+ * same size, while the page is scrolled from one to the other and whatever
+ * is done to them.
  *
  * Those who keep the corpus can also arrange it: the page then comes marked
  * data-arrange, and every title can be dragged to where it belongs (or moved
@@ -23,16 +31,73 @@
 (() => {
   "use strict";
 
-  const graph = document.querySelector("[data-graph]");
-  if (!graph) return;
+  const graphs = [...document.querySelectorAll("[data-graph]")];
+  if (graphs.length === 0) return;
+  const page = graphs[0].closest("[data-corpus]");
+  const footer = document.querySelector(".footer");
+  const figure = page?.querySelector("[data-corpus-figure]");
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+
+  /*
+   * How tall every drawing is: what is left of the window under the menu and over the foot of the
+   * page, measured where the first of them begins, so that one drawing fills the window and its
+   * middle is the middle of the page. The figure behind them is told where that middle is.
+   */
+  function room() {
+    const top = graphs[0].parentElement.getBoundingClientRect().top + window.scrollY;
+    const height = Math.max(380, window.innerHeight - top - (footer?.offsetHeight ?? 0) - 6);
+    if (figure) {
+      page.style.setProperty("--figure-y", `${Math.round(top + height / 2)}px`);
+      page.style.setProperty("--sheet-height", `${Math.round(height)}px`);
+    }
+    return height;
+  }
+
+  /* where the size the chosen title's box was drawn out to is kept, so that it is that size the next time */
+  const CARD_KEY = "gesserit.corpus.card";
+
+  // every drawing on the page, as what the page asks of it: see the end of live()
+  const sheets = graphs.map(live);
+
+  /*
+   * A page that links to a piece's place on the corpus (/corpus#p12) arrives with it chosen, in the
+   * drawing it is of: the essay at the centre is in both, and is chosen among the apocrypha, which
+   * it is one of. The drawing is brought up the window, and the box that says what the piece is is
+   * ringed with light for a moment, so that it is seen.
+   */
+  function arrive() {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!/^p\d+$/.test(id)) return;
+    const having = sheets.filter((each) => each.nodes.has(id));
+    const found = having.find((each) => !each.nodes.get(id).hasAttribute("data-main")) ?? having.at(-1);
+    if (!found || !found.choose) return;
+    for (const each of sheets) if (each !== found) each.choose?.(null);
+    found.choose(id, { lit: true });
+    found.bringIntoView(found.nodes.get(id));
+    // a drawing that is not the first is brought to where the first stands when the page is at its top, which
+    // is where the figure behind it is
+    if (found !== sheets[0]) {
+      const first = graphs[0].parentElement.getBoundingClientRect().top;
+      const its = found.graph.parentElement.getBoundingClientRect().top;
+      window.scrollTo({ top: window.scrollY + its - Math.max(0, first + window.scrollY) });
+    }
+  }
+  arrive();
+  window.addEventListener("hashchange", arrive);
+
+  // a page come back to (with the browser's Back, which keeps a page as it was left) shows all of each drawing again
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    for (const each of sheets) each.reset();
+  });
+
+  /** everything that is done with one drawing; gives back what the page asks of it */
+  function live(graph) {
   const sheet = graph.querySelector("svg");
   const frame = graph.parentElement;
-  const page = graph.closest("[data-corpus]");
   const tools = frame.querySelector("[data-graph-tools]");
   const card = frame.querySelector("[data-graph-card]");
-  const footer = document.querySelector(".footer");
 
-  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   // the corpus is being arranged: its titles are there to be moved, not chosen
   const arranging = graph.hasAttribute("data-arrange");
 
@@ -87,7 +152,7 @@
   tools.hidden = false;
 
   /* how much of the frame, top and bottom, what lies over the drawing takes: the whole of it is fitted between */
-  const OVERLAID = 58;
+  const OVERLAID = 76;
 
   /** the window that shows the whole drawing, centred, in the frame's own proportions */
   function whole() {
@@ -153,9 +218,7 @@
     if (!width) return;
     // the drawing takes what is left of the window under the menu and over the foot of the page,
     // so that its middle is the middle of the page
-    const top = frame.getBoundingClientRect().top + window.scrollY;
-    const height = Math.max(380, window.innerHeight - top - (footer?.offsetHeight ?? 0) - 6);
-    sheet.style.height = `${Math.round(height)}px`;
+    sheet.style.height = `${Math.round(room())}px`;
     const all = whole();
     if (before) {
       const w = all.w / before.zoom;
@@ -287,10 +350,16 @@
     else if (event.key === "ArrowRight") moveBy(-step, 0);
     else if (event.key === "ArrowUp") moveBy(0, step);
     else if (event.key === "ArrowDown") moveBy(0, -step);
-    else if (event.key === "Escape") choose(null);
+    else if (event.key === "Escape") choose?.(null);
     else return;
     event.preventDefault();
   });
+
+  /** shows all of the drawing again, with nothing chosen: as the page first came */
+  function reset() {
+    show(whole());
+    choose?.(null);
+  }
 
   /* ------------------------------------------------ arranging the corpus */
 
@@ -301,6 +370,7 @@
    */
   const [originX, originY] = (graph.dataset.origin || "0 0").split(" ").map(Number);
   const arrangeForm = frame.querySelector("form[data-arrange-form]");
+  let choose = null; // selects a title and says what it is; while the corpus is arranged there is no such thing
   const SVG = "http://www.w3.org/2000/svg";
   let moved = false; // something was moved or shaped, and is not saved yet
   let carried = null; // { id, node, x, y, scale, travelled } while titles are carried
@@ -518,7 +588,7 @@
    */
   function nudge(event) {
     const focused = document.activeElement?.closest?.(".node");
-    const set = selected.size > 0 ? [...selected] : piece(focused) ? [focused] : [];
+    const set = selected.size > 0 ? [...selected] : piece(focused) && graph.contains(focused) ? [focused] : [];
     if (event.key === "Escape" && selected.size > 0) {
       selectNone();
       event.preventDefault();
@@ -544,29 +614,34 @@
 
   if (arranging && arrangeForm) {
     graph.classList.add("is-arranging");
-    const how = frame.querySelector("[data-arrange-how]");
-    if (how) how.hidden = false;
-    arrangeForm.addEventListener("submit", () => {
-      // every title is kept where it is seen to stand, the ones that were not touched as well
-      const places = [];
+    /** where every title of this drawing is seen to stand, the ones that were not touched as well */
+    const places = () => {
+      const all = [];
       for (const [id, node] of nodes) {
         if (!movable(node)) continue;
         const { x, y } = placeOf(node);
-        places.push(`${id}:${(x - originX).toFixed(1)},${(y - originY).toFixed(1)}`);
+        all.push(`${id}:${(x - originX).toFixed(1)},${(y - originY).toFixed(1)}`);
       }
-      arrangeForm.elements.places.value = places.join(" ");
-      // and the shapes that were given here, which leave the rest as they are
-      arrangeForm.elements.shapes.value = [...shaped].map(([id, w]) => `${id}:${w}`).join(" ");
-      moved = false;
+      return all;
+    };
+    /** the shapes that were given here, which leave the rest as they are */
+    const shapes = () => [...shaped].map(([id, w]) => `${id}:${w}`);
+    // saving from either drawing keeps both: every title on the page, where it stands and as it was shaped
+    arrangeForm.addEventListener("submit", () => {
+      const kept = sheets.filter((each) => each.places);
+      arrangeForm.elements.places.value = kept.flatMap((each) => each.places()).join(" ");
+      arrangeForm.elements.shapes.value = kept.flatMap((each) => each.shapes()).join(" ");
+      for (const each of kept) each.saved();
     });
     // leaving with titles moved and not saved is asked about first
     window.addEventListener("beforeunload", (event) => {
       if (moved) event.preventDefault();
     });
-    // the keys move what is selected wherever on the page the keyboard is, unless it is in something that is typed in or pressed
+    // the keys move what is selected wherever on the page the keyboard is, unless it is in a drawing, which
+    // hears of them itself, or in something that is typed in or pressed
     document.addEventListener("keydown", (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (frame.contains(event.target) || event.target.closest?.("input, textarea, select, button, a")) return;
+      if (event.target.closest?.(".graph-frame, input, textarea, select, button, a")) return;
       nudge(event);
     });
     // a handle pressed twice lets its title go back to how it would be broken by itself
@@ -585,7 +660,7 @@
       },
       true
     );
-    return;
+    return { graph, nodes, bringIntoView, reset, places, shapes, saved: () => (moved = false) };
   }
 
   /* --------------------------------------------------- selecting a node */
@@ -597,14 +672,96 @@
     return made;
   }
 
-  /** selects a node, or with null lets go of the one selected */
-  function choose(id) {
+  /*
+   * The box that says what the chosen title is can be drawn out to any size by its top left-hand
+   * corner, since its other corner is where it is kept: the size is remembered by the browser,
+   * for every piece and each drawing, until the corner is pressed twice, when it is as it came.
+   */
+  const sized = () => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(CARD_KEY));
+      return kept && kept.w > 0 && kept.h > 0 ? kept : null;
+    } catch {
+      return null;
+    }
+  };
+  function size(to) {
+    card.style.width = to ? `${to.w}px` : "";
+    card.style.height = to ? `${to.h}px` : "";
+    card.classList.toggle("is-sized", Boolean(to));
+  }
+  function grip() {
+    const made = element("button", "graph__card-grip");
+    made.type = "button";
+    made.title = "Drag to resize; double-click to reset";
+    made.setAttribute("aria-label", "Resize this box: drag, or use the arrow keys");
+    let from = null;
+    const within = (w, h) => {
+      const most = frame.getBoundingClientRect();
+      return { w: Math.round(clamp(w, 180, most.width - 20)), h: Math.round(clamp(h, 96, most.height - 70)) };
+    };
+    const keep = (to) => {
+      size(to);
+      try {
+        if (to) localStorage.setItem(CARD_KEY, JSON.stringify(to));
+        else localStorage.removeItem(CARD_KEY);
+      } catch {
+        // a browser that keeps nothing still shows the box at the size it was drawn to
+      }
+    };
+    made.addEventListener("pointerdown", (event) => {
+      if (event.button > 0) return;
+      const box = card.getBoundingClientRect();
+      from = { id: event.pointerId, x: event.clientX, y: event.clientY, w: box.width, h: box.height, to: null };
+      made.setPointerCapture(event.pointerId);
+      card.classList.add("is-sizing");
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    made.addEventListener("pointermove", (event) => {
+      if (!from || event.pointerId !== from.id) return;
+      // the corner goes with the hand: up and to the left is larger
+      from.to = within(from.w - (event.clientX - from.x), from.h - (event.clientY - from.y));
+      size(from.to);
+    });
+    const done = (event) => {
+      if (!from || event.pointerId !== from.id) return;
+      if (from.to) keep(from.to);
+      from = null;
+      card.classList.remove("is-sizing");
+    };
+    made.addEventListener("pointerup", done);
+    made.addEventListener("pointercancel", done);
+    made.addEventListener("dblclick", () => keep(null));
+    made.addEventListener("keydown", (event) => {
+      const by = { ArrowLeft: [24, 0], ArrowRight: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const box = card.getBoundingClientRect();
+      keep(within(box.width + by[0], box.height + by[1]));
+    });
+    return made;
+  }
+
+  /** selects a node, or with null lets go of the one selected; `lit` rings the box that says what it is, for a moment */
+  choose = (id, { lit = false } = {}) => {
     chosen = id && nodes.has(id) ? id : null;
     pick(chosen);
+    for (const was of graph.querySelectorAll(".node.is-chosen")) was.classList.remove("is-chosen");
     card.hidden = !chosen;
     card.replaceChildren();
+    card.classList.remove("is-arrived");
     if (!chosen) return;
     id = chosen;
+    nodes.get(id).classList.add("is-chosen");
+    size(sized());
+    if (lit) {
+      // (read, so that a box that was ringed a moment ago is ringed again)
+      void card.offsetWidth;
+      card.classList.add("is-arrived");
+    }
+    card.append(grip());
 
     const node = nodes.get(id);
     const name = node.dataset.name;
@@ -645,17 +802,7 @@
       note.append(kept.content.cloneNode(true));
       card.append(note);
     }
-  }
-
-  // a page that links to a piece's place on the corpus (/corpus#p12) arrives with it chosen
-  function arrive() {
-    const id = decodeURIComponent(window.location.hash.slice(1));
-    if (!/^p\d+$/.test(id) || !nodes.has(id)) return;
-    choose(id);
-    bringIntoView(nodes.get(id));
-  }
-  arrive();
-  window.addEventListener("hashchange", arrive);
+  };
 
   graph.addEventListener(
     "click",
@@ -682,4 +829,7 @@
     event.preventDefault();
     zoomAt(event.shiftKey ? 1 / 1.8 : 1.8, event.clientX, event.clientY);
   });
+
+  return { graph, nodes, choose, bringIntoView, reset };
+  }
 })();

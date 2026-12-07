@@ -94,3 +94,18 @@ export function rose(r = 12) {
   };
   return `<circle class="rose__ring" r="${round1(r * 0.62)}" /><path class="rose__lesser" transform="rotate(45)" d="${star(r * 0.6, r * 0.13)}" /><path class="rose__points" d="${star(r * 0.86, r * 0.17)}" /><path class="rose__north" d="M0 ${-round1(r)}L${round1(r * 0.17)} ${-round1(r * 0.17)}L${-round1(r * 0.17)} ${-round1(r * 0.17)}Z" />`;
 }
+
+/**
+ * A pocket compass, as the inside of an SVG about its own middle: the rose
+ * above, `r` units to the tip of its north point, inside the case it is
+ * carried in, with the stem at the top of the case and the ring it hangs
+ * by. The stem and the ring say which way up it is, so that one set down
+ * at a tilt is seen to be tilted. It reaches `r * 1.62` above its middle and
+ * `r * 1.14` to every other side.
+ */
+export function compass(r = 10) {
+  const rim = round1(r * 1.14);
+  const neck = round1(r * 1.3);
+  const bow = round1(r * 0.17);
+  return `<circle class="rose__case" r="${rim}" /><path class="rose__stem" d="M0 ${-rim}V${-neck}" /><circle class="rose__bow" cy="${-round1(r * 1.3 + r * 0.17)}" r="${bow}" />${rose(r)}`;
+}
