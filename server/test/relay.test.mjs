@@ -7,7 +7,7 @@
  */
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -25,7 +25,7 @@ process.env.DATA_DIR = scratch;
 const auth = await import("../src/auth.mjs");
 const { db, users } = await import("../src/db.mjs");
 const relay = await import("../src/relay.mjs");
-const { thoughts, SHOWN } = await import("../src/stream.mjs");
+const { replies, thoughts, SHOWN } = await import("../src/stream.mjs");
 
 const freePort = () =>
   new Promise((done, fail) => {
@@ -189,9 +189,16 @@ const PDF = Buffer.from("%PDF-1.4\n% a file that is not a picture\n");
 
 /* ------------------------------------------------------------ whose it is */
 
-test("sending to the chats is the main admin's: to another admin, a sub-admin or a stranger it is not there", async () => {
+test("the stream is read by every member, and writing it and sending to the chats is the main admin's: to another admin or a sub-admin that is not there", async () => {
   for (const who of ["zan", "mira"]) {
-    for (const path of ["/stream", "/stream/chats", "/stream/state"]) assert.equal((await get(path, who)).status, 404, `${path} for ${who}`);
+    // the page is theirs to read, with nothing on it to write in, to send by, or that leads to the chats
+    const page = await get("/stream", who);
+    assert.equal(page.status, 200, `/stream for ${who}`);
+    const said = await page.text();
+    assert.match(said, /<h1 class="page-title">Stream<\/h1>/);
+    assert.match(said, /Nothing has been written here yet\./);
+    assert.doesNotMatch(said, /data-send|name="to"|href="\/stream\/chats"|relay\.js|action="\/stream"|data-forget/);
+    for (const path of ["/stream/chats", "/stream/state", "/send", "/send/chats"]) assert.equal((await get(path, who)).status, 404, `${path} for ${who}`);
     assert.equal((await post("/stream", who, { body: "As someone else" })).status, 404);
     assert.equal((await post("/stream/chats", who, { platform: "signal", address: "x" })).status, 404);
     assert.equal((await post("/stream/accounts/signal/link", who)).status, 404);
@@ -199,22 +206,55 @@ test("sending to the chats is the main admin's: to another admin, a sub-admin or
     assert.equal((await post("/stream/deliveries/1/again", who)).status, 404);
     assert.equal((await post("/stream/thoughts/1/forget", who)).status, 404);
     assert.equal((await upload(who, DOT, "dot.png", "image/png")).status, 404);
-    assert.doesNotMatch(await read("/", who), /href="\/stream"/);
+    assert.match(await read("/", who), /<a href="\/stream"\s*>Stream<\/a>/);
   }
   assert.match(await read("/"), /href="\/stream"/);
+  // behind it all, still, is the picture: the court of Gayumars, which stays where it is as the page is read
+  assert.match(await read("/stream", "mira"), /<img class="stream__court" src="\/static\/gayumars\.webp\?v=\w+" alt="" width="1000" height="1449" aria-hidden="true" \/>/);
+  const picture = await fetch(`${base}/static/gayumars.webp`);
+  assert.equal(picture.status, 200);
+  assert.equal(picture.headers.get("content-type"), "image/webp");
+  // it is read by those who are signed in, and nobody else
   assert.match(sentTo(await get("/stream")), /^\/login/);
+  assert.equal(thoughts.count(), 0);
   // nothing was begun by any of that
   assert.deepEqual(asked("signal"), []);
   assert.deepEqual(asked("whatsapp"), []);
   assert.deepEqual(inOutbox(), []);
 });
 
-test("until an account is linked there is nothing to send to, and the page says where to begin", async () => {
+test("until an account is linked there is nothing to send to: what is written is kept in the stream, and the page says where the chats are", async () => {
   const page = await read("/stream");
-  assert.match(page, /No chat is set up to send to yet/);
-  assert.doesNotMatch(page, /<textarea/);
-  const refused = await post("/stream", "lillian", { body: "Into the air" });
+  assert.match(page, /<form class="form send" method="post" action="\/stream" data-send data-most="\d+" data-kept>/);
+  assert.match(page, /<button class="button" type="submit">Keep<\/button>/);
+  assert.match(page, /It is kept in the stream below, where every member reads it\./);
+  assert.match(page, /<a href="\/stream\/chats">The chats and their accounts<\/a>/);
+  assert.doesNotMatch(page, /name="to"|Send to/);
+  assert.match(page, /Nothing has been written yet\./);
+  // nothing written is nothing kept
+  const refused = await post("/stream", "lillian", { body: "  " });
   assert.equal(refused.status, 422);
+  assert.match(await refused.text(), /There is nothing to send/);
+  // a file is not kept here, only its name, so with no chat for it to go to it is not taken
+  const file = await uploaded(DOT, "for no chat.png", "image/png");
+  const none = await post("/stream", "lillian", [["body", "With a picture"], ["file", file]]);
+  assert.equal(none.status, 422);
+  assert.match(await none.text(), /Files go to a chat and are not kept here/);
+  assert.equal(thoughts.count(), 0);
+  db.prepare("UPDATE dispatch_files SET created_at = ? WHERE id = ?").run(new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(), file);
+  assert.equal(relay.files.sweep(), 1);
+  assert.deepEqual(inOutbox(), []);
+  // what is written is kept, as it was typed, and is there for every member; nothing is sent anywhere
+  assert.equal(sentTo(await post("/stream", "lillian", { body: " Into the air,\n\nand <kept> there. " })), "/stream#sent");
+  const [kept] = thoughts.page().thoughts;
+  assert.deepEqual([kept.body, kept.sent_to, kept.files, kept.dispatch_id, kept.origin, kept.sending], ["Into the air,\n\nand <kept> there.", [], [], null, null, null]);
+  for (const who of ["lillian", "zan", "mira"])
+    assert.match(await read("/stream", who), /<p class="sent__body" data-typed>Into the air,\n\nand &lt;kept&gt; there\.<\/p>/, who);
+  assert.deepEqual([...signalSends(), ...whatsappSends()], []);
+  // and is forgotten by her, as anything in the stream is
+  assert.equal((await post(`/stream/thoughts/${kept.id}/forget`, "zan")).status, 404);
+  assert.equal(sentTo(await post(`/stream/thoughts/${kept.id}/forget`, "lillian")), "/stream#sent");
+  assert.equal(thoughts.count(), 0);
 
   const chats = await read("/stream/chats");
   assert.match(chats, /<section class="account" id="signal">[\s\S]*Not linked[\s\S]*<section class="account" id="whatsapp">[\s\S]*Not linked/);
@@ -330,7 +370,9 @@ test("what is written goes to every chat unless one is unticked", async () => {
   // every chat is ticked to begin with
   assert.match(page, new RegExp(`name="to"\\s+value="${signal.id}"\\s+checked`));
   assert.match(page, new RegExp(`name="to"\\s+value="${whatsapp.id}"\\s+checked`));
-  assert.match(page, /Nothing has been sent yet/);
+  assert.match(page, /Nothing has been written yet\./);
+  assert.match(page, /<button class="button" type="submit">Send<\/button>/);
+  assert.doesNotMatch(page, /data-kept/);
 
   const thought = "Anisogamy is not a metaphor.\n\n“It's” typed as it's typed — and -m is not a flag.";
   const both = new URLSearchParams([["body", thought], ["to", signal.id], ["to", whatsapp.id], ["_csrf", people.lillian.csrf]]);
@@ -373,21 +415,38 @@ test("what is written goes to every chat unless one is unticked", async () => {
   assert.equal(signalSends().length, 1);
   assert.equal(whatsappSends().at(-1).text, "For the one chat only.");
 
-  // with nothing to send, or nowhere to send it, nothing goes; and what was written is still in the box
+  // with nothing to send, nothing goes
   const nothing = await post("/stream", "lillian", { body: "   ", to: signal.id });
   assert.equal(nothing.status, 422);
   assert.match(await nothing.text(), /There is nothing to send/);
-  const nowhere = await post("/stream", "lillian", { body: "Kept in the box." });
+  // with every chat unticked it is written only to be kept: it is in the stream, and goes nowhere
+  assert.match(page, /With none ticked it is only kept here\./);
+  const sends = [signalSends().length, whatsappSends().length];
+  assert.equal(sentTo(await post("/stream", "lillian", { body: "For the stream alone." })), "/stream#sent");
+  const [alone] = thoughts.page().thoughts;
+  assert.deepEqual([alone.body, alone.sent_to, alone.dispatch_id], ["For the stream alone.", [], null]);
+  assert.deepEqual([signalSends().length, whatsappSends().length], sends);
+  const shown = entry(await read("/stream"), "For the stream alone.");
+  assert.doesNotMatch(shown, /sent__to|data-delivery|Send it again/);
+  assert.match(shown, /data-forget/);
+  // a file has to have a chat to go to, and what was written with it is still in the box
+  const picture = await uploaded(DOT, "nowhere to go.png", "image/png");
+  const nowhere = await post("/stream", "lillian", [["body", "Kept in the box."], ["file", picture]]);
   assert.equal(nowhere.status, 422);
   const kept = await nowhere.text();
-  assert.match(kept, /Choose at least one chat/);
+  assert.match(kept, /Files go to a chat and are not kept here: choose a chat for them, or take them off\./);
   assert.match(kept, /<textarea[^>]*>\s*Kept in the box\.<\/textarea/);
-  // a chat that is not on the list is not one
-  assert.equal((await post("/stream", "lillian", { body: "To a chat there is not.", to: "999" })).status, 422);
+  assert.match(kept, /<input type="hidden" name="file" value="\d+" \/>\s*<span class="send__name">nowhere to go\.png<\/span>/);
+  db.prepare("UPDATE dispatch_files SET created_at = ? WHERE id = ?").run(new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(), picture);
+  assert.equal(relay.files.sweep(), 1);
+  // a chat that is not on the list is not one: what was meant for it is not kept instead, since it was meant to go
+  const gone = await post("/stream", "lillian", { body: "To a chat there is not.", to: "999" });
+  assert.equal(gone.status, 422);
+  assert.match(await gone.text(), /That chat is not on the list any longer/);
   assert.equal(signalSends().length, 1);
   assert.equal(whatsappSends().length, 2);
   // and nothing that was refused is in the stream
-  assert.deepEqual(thoughts.page().thoughts.map((each) => each.body), ["For the one chat only.", thought]);
+  assert.deepEqual(thoughts.page().thoughts.map((each) => each.body), ["For the stream alone.", "For the one chat only.", thought]);
 });
 
 test("pictures and files go with it, under their own names, and are deleted here once they have gone", async () => {
@@ -630,7 +689,9 @@ test("a code to scan is drawn in black on white, whatever it says", async () => 
 /* ------------------------------------------------------ the stream kept */
 
 /** the entry of the stream, on a page, that has these words in it */
-const entry = (page, words) => page.split('<li class="sent__one"').slice(1).find((part) => part.includes(words));
+function entry(page, words) {
+  return page.split('<li class="sent__one"').slice(1).find((part) => part.includes(words));
+}
 
 test("everything sent stays in the stream of thought, after how it went is no longer remembered", async () => {
   const { config } = await import("../src/config.mjs");
@@ -706,4 +767,155 @@ test("everything sent stays in the stream of thought, after how it went is no lo
   assert.equal(sentTo(await post(`/stream/thoughts/${waiting}/forget`, "lillian")), "/stream#sent");
   assert.equal(thoughts.byId(waiting), null);
   assert.equal(relay.dispatches.byId(going), null);
+});
+
+/* -------------------------------------------------------------- answering */
+
+test("any member says something under a thought, and takes back what they said; the keeper of the stream may take any of it", async () => {
+  const thought = thoughts.keep({ userId: people.lillian.id, body: "A thought to be answered." });
+  const under = async (who) => entry(await read("/stream", who), "A thought to be answered.");
+  // under every thought there is the way to answer it, for whoever reads it
+  for (const who of ["lillian", "zan", "mira"])
+    assert.match(await under(who), new RegExp(`<details class="fold replies__add">\\s*<summary>Reply</summary>\\s*<form class="form replies__form" method="post" action="/stream/thoughts/${thought}/replies">`), who);
+  assert.doesNotMatch(await under("mira"), /class="replies"/);
+
+  // what is said is kept as it was typed, under the thought, the oldest first, with who said it
+  const said = sentTo(await post(`/stream/thoughts/${thought}/replies`, "mira", { body: "  Is it <so>?\n\nI had thought otherwise. " }));
+  const [first] = replies.of(thought);
+  assert.equal(said, `/stream#reply-${first.id}`);
+  assert.deepEqual([first.body, first.user_id, first.author], ["Is it <so>?\n\nI had thought otherwise.", people.mira.id, "Mira Okafor"]);
+  sentTo(await post(`/stream/thoughts/${thought}/replies`, "zan", { body: "It is." }));
+  const second = replies.of(thought)[1];
+  const shown = await under("zan");
+  assert.match(shown, new RegExp(`<li class="replies__one" id="reply-${first.id}">[\\s\\S]*<a href="/m/mira">Mira Okafor</a>[\\s\\S]*<p class="replies__body" data-typed>Is it &lt;so&gt;\\?\\n\\nI had thought otherwise\\.</p>[\\s\\S]*<li class="replies__one" id="reply-${second.id}">[\\s\\S]*It is\\.`));
+  // nothing said is nothing kept, nor is too much, nor what is said under a thought there is not
+  assert.equal((await post(`/stream/thoughts/${thought}/replies`, "mira", { body: " \n " })).status, 422);
+  assert.equal((await post(`/stream/thoughts/${thought}/replies`, "mira", { body: "x".repeat(4001) })).status, 422);
+  assert.equal((await post("/stream/thoughts/999999/replies", "mira", { body: "To nothing." })).status, 404);
+  assert.ok((await post(`/stream/thoughts/${thought}/replies`, null, { body: "From outside." })).status >= 300);
+  assert.equal(replies.of(thought).length, 2);
+  // it goes to no chat: it is said here
+  const sends = [signalSends().length, whatsappSends().length];
+
+  // a reply is taken away by whoever wrote it, or by the keeper of the stream, and by nobody else: an admin has no more say than a member
+  const offered = async (who) => [...(await under(who)).matchAll(/action="\/stream\/replies\/(\d+)\/remove"/g)].map((found) => Number(found[1]));
+  assert.deepEqual(await offered("zan"), [second.id], "an admin is offered the taking away of his own alone");
+  assert.deepEqual(await offered("mira"), [first.id]);
+  assert.deepEqual(await offered("lillian"), [first.id, second.id]);
+  assert.equal((await post(`/stream/replies/${first.id}/remove`, "zan")).status, 403);
+  assert.equal((await post(`/stream/replies/${second.id}/remove`, "mira")).status, 403);
+  assert.equal((await post("/stream/replies/999999/remove", "mira")).status, 404);
+  assert.equal(replies.of(thought).length, 2);
+  assert.equal(sentTo(await post(`/stream/replies/${first.id}/remove`, "mira")), `/stream#thought-${thought}`);
+  assert.deepEqual(replies.of(thought).map((each) => each.id), [second.id]);
+  assert.equal(sentTo(await post(`/stream/replies/${second.id}/remove`, "lillian")), `/stream#thought-${thought}`);
+  assert.deepEqual(replies.of(thought), []);
+
+  // from an earlier page of the stream, one is brought back to that page
+  sentTo(await post(`/stream/thoughts/${thought}/replies`, "mira", { body: "From further back.", before: "7" }));
+  const [back] = replies.of(thought);
+  assert.equal(sentTo(await post(`/stream/replies/${back.id}/remove`, "mira", { before: "7" })), `/stream?before=7#thought-${thought}`);
+
+  // a thought that is forgotten takes what was said under it with it, which the keeper is told before she does; nothing else goes
+  sentTo(await post(`/stream/thoughts/${thought}/replies`, "mira", { body: "Soon gone." }));
+  const other = thoughts.keep({ userId: people.lillian.id, body: "Another, which stays." });
+  sentTo(await post(`/stream/thoughts/${other}/replies`, "zan", { body: "And so does this." }));
+  assert.match(await under("lillian"), /data-confirm="Forget this here\? It is taken out of the stream for good, and the reply under it goes with it\./);
+  assert.equal(sentTo(await post(`/stream/thoughts/${thought}/forget`, "lillian")), "/stream#sent");
+  assert.deepEqual(replies.of(thought), []);
+  assert.deepEqual(replies.of(other).map((each) => each.body), ["And so does this."]);
+  // someone who is no longer a member leaves what they said, without their name
+  db.prepare("UPDATE thought_replies SET user_id = NULL WHERE thought_id = ?").run(other);
+  assert.match(entry(await read("/stream", "mira"), "Another, which stays."), /someone no longer here[\s\S]*And so does this\./);
+  assert.deepEqual([signalSends().length, whatsappSends().length], sends);
+  sentTo(await post(`/stream/thoughts/${other}/forget`, "lillian"));
+});
+
+/* ------------------------------------------------------------- bringing over */
+
+test("a chat kept elsewhere is brought into the stream, each thought at the time it was written, and brought twice is kept once", async () => {
+  const run = (...args) => {
+    const done = spawnSync(process.execPath, [join(HERE, "..", "bin", "stream-import.mjs"), ...args], { env: { ...process.env, DATA_DIR: scratch }, encoding: "utf8" });
+    return { code: done.status, said: done.stdout + done.stderr };
+  };
+  const chat = join(scratch, "chat.md");
+  writeFileSync(
+    chat,
+    [
+      "[2025-03-01 21:14] Me: The first thing said there,",
+      "which ran over two lines.",
+      "(- Mira: 👍 -)",
+      "[2025-03-01 21:16] Mira: An answer, which is not a thought of hers.",
+      "[2025-03-02 08:05] Me: ![a photo.jpg](./media/a photo.jpg)",
+      "[2025-03-02 08:06] Me: Words with a picture ![margin.png](./media/margin.png) and a [link](https://example.org/paper).",
+      "[2025-03-02 08:06] Me: ",
+      "",
+    ].join("\n")
+  );
+  const before = thoughts.page().thoughts;
+  const count = thoughts.count();
+
+  // asked without --write it says what would be kept, and keeps nothing
+  const dry = run(chat);
+  assert.equal(dry.code, 0, dry.said);
+  assert.match(dry.said, /5 messages, from Me, Mira/);
+  assert.match(dry.said, /2 would be thoughts of Lillian Tern's; 0 of them are in the stream already\./);
+  assert.match(dry.said, /Nothing was kept\. Run it again with --write/);
+  assert.equal(thoughts.count(), count);
+
+  // kept, they are the main admin's, said to be from Signal, at the time each was written: so they stand before what was written here since
+  const kept = run(chat, "--write");
+  assert.equal(kept.code, 0, kept.said);
+  assert.match(kept.said, new RegExp(`2 kept\\. The stream has ${count + 2} thoughts\\.`));
+  const brought = db.prepare("SELECT * FROM thoughts WHERE origin = 'signal' ORDER BY created_at").all();
+  assert.deepEqual(
+    brought.map((each) => [each.body, each.user_id, JSON.parse(each.files), JSON.parse(each.sent_to), each.dispatch_id, each.created_at]),
+    [
+      ["The first thing said there,\nwhich ran over two lines.", people.lillian.id, [], [], null, new Date("2025-03-01T21:14").toISOString()],
+      // a picture is not brought over, only its name; a link is words
+      ["Words with a picture  and a [link](https://example.org/paper).", people.lillian.id, ["margin.png"], [], null, new Date("2025-03-02T08:06").toISOString()],
+    ]
+  );
+  // nothing that was in the stream is changed by it, and it is still in the order it was in
+  const everything = db.prepare("SELECT id FROM thoughts ORDER BY created_at DESC, id DESC").all().map((each) => each.id);
+  assert.deepEqual(everything.slice(0, -2), db.prepare("SELECT id FROM thoughts WHERE origin IS NULL ORDER BY created_at DESC, id DESC").all().map((each) => each.id));
+  assert.deepEqual(everything.slice(-2), [brought[1].id, brought[0].id]);
+  assert.deepEqual(thoughts.page().thoughts.map((each) => each.id), before.map((each) => each.id));
+  for (const each of before) assert.deepEqual({ ...thoughts.byId(each.id), replies: each.replies }, each);
+  // every member reads them where they fall, and may answer them as any other
+  const shown = entry(await read(`/stream?before=${everything.at(-3)}`, "mira"), "The first thing said there,");
+  assert.match(shown, /<span class="sent__from">· from Signal<\/span>/);
+  assert.match(shown, new RegExp(`action="/stream/thoughts/${brought[0].id}/replies"`));
+
+  // brought over again, nothing is kept twice; with more in the file, only what is new is
+  writeFileSync(chat, `${readFileSync(chat, "utf8")}[2025-03-03 10:00] Me: One more, since.\n`);
+  const again = run(chat, "--write");
+  assert.match(again.said, /3 would be thoughts of Lillian Tern's; 2 of them are in the stream already\./);
+  assert.match(again.said, /1 kept\./);
+  assert.equal(thoughts.count(), count + 3);
+  assert.match(run(chat, "--write").said, /There is nothing new to keep\.|0 kept\./);
+  assert.equal(thoughts.count(), count + 3);
+
+  // whose messages are the thoughts can be said; and where none of them is anybody's, nothing is kept and it says so
+  const none = run(chat, "--from", "Nobody", "--write");
+  assert.equal(none.code, 1);
+  assert.match(none.said, /None of them is from nobody/);
+  assert.equal(thoughts.count(), count + 3);
+
+  // a file of JSON is read as well: an array of messages, each with when, who and what
+  const json = join(scratch, "messages.json");
+  writeFileSync(
+    json,
+    JSON.stringify([
+      { sent_at: Date.parse("2025-04-01T12:00:00Z"), sender: "Lillian", body: "From the other kind of file." },
+      { sent_at: Date.parse("2025-04-01T12:01:00Z"), sender: "Mira", body: "Not hers." },
+      { timestamp: "not a time", sender: "Lillian", body: "Never written at any time." },
+    ])
+  );
+  const other = run(json, "--from", "lillian", "--write");
+  assert.equal(other.code, 0, other.said);
+  assert.match(other.said, /1 kept\./);
+  const last = db.prepare("SELECT body, created_at, origin FROM thoughts WHERE body = 'From the other kind of file.'").get();
+  assert.deepEqual({ ...last }, { body: "From the other kind of file.", created_at: "2025-04-01T12:00:00.000Z", origin: "signal" });
+  assert.equal(thoughts.count(), count + 4);
 });

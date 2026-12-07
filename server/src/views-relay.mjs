@@ -1,15 +1,17 @@
 /*
- * The pages of what is sent to the group chats kept elsewhere: the one it
- * is written on, with the stream of thought beneath, which is everything
- * that was written there; and the one where the accounts are linked and the
- * chats chosen.
+ * The pages of Stream: the one the stream of thought is read on, which is
+ * everything the main admin has written there, each thought with what
+ * members have said under it, and over it for the main admin the box it is
+ * written in and the chats kept elsewhere that it is sent to; and the one
+ * where the accounts are linked and the chats chosen.
  */
 
 import { config } from "./config.mjs";
 import { qrSvg } from "./qr.mjs";
 import { PLATFORMS } from "./relay.mjs";
 import { timeTag } from "./render.mjs";
-import { csrfField, html, notice, page, plural, raw } from "./views.mjs";
+import { MOST_REPLY } from "./stream.mjs";
+import { asset, csrfField, html, memberHref, notice, page, plural, raw } from "./views.mjs";
 
 const nameOf = (platform) => PLATFORMS[platform]?.name ?? platform;
 
@@ -18,18 +20,60 @@ const sized = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes 
 
 const STATES = { waiting: "On its way", sent: "Sent", failed: "Did not go" };
 
+const FROM = { signal: "Signal" };
+
+/** what members have said under a thought, and the way to say something more; `before` is the part of the stream being read */
+function repliesTo(session, thought, before) {
+  const mine = (reply) => reply.user_id === session.user.id;
+  return html`<div class="sent__replies">
+    ${thought.replies.length > 0 &&
+    html`<ol class="replies">
+      ${thought.replies.map(
+        (reply) =>
+          html`<li class="replies__one" id="reply-${reply.id}">
+            <div class="replies__by">
+              ${reply.author
+                ? html`<a href="${memberHref(reply.author_username)}">${reply.author}</a>`
+                : html`<span class="members__none">someone no longer here</span>`}
+              <span class="replies__when">${raw(timeTag(reply.created_at, "stamp"))}</span>
+              ${(mine(reply) || session.main) &&
+              html`<form class="replies__remove" method="post" action="/stream/replies/${reply.id}/remove">
+                ${csrfField(session)} ${before && html`<input type="hidden" name="before" value="${before}" />`}
+                <button class="link" type="submit" data-confirm="Remove this reply? It is deleted for good.">Remove</button>
+              </form>`}
+            </div>
+            <p class="replies__body" data-typed>${reply.body}</p>
+          </li>`
+      )}
+    </ol>`}
+    <details class="fold replies__add">
+      <summary>Reply</summary>
+      <form class="form replies__form" method="post" action="/stream/thoughts/${thought.id}/replies">
+        ${csrfField(session)} ${before && html`<input type="hidden" name="before" value="${before}" />`}
+        <label class="visually-hidden" for="reply-to-${thought.id}">Your reply</label>
+        <textarea id="reply-to-${thought.id}" name="body" rows="3" maxlength="${MOST_REPLY}" required></textarea>
+        <p class="form__end"><button class="button button--small" type="submit">Reply</button></p>
+      </form>
+    </details>
+  </div>`;
+}
+
 /**
- * One thought in the stream. While it is remembered how it went (`thought.sending`), that is
- * said chat by chat, and what did not go can be sent again; after that, the chats it was for.
+ * One thought in the stream, with what has been said under it. To whoever writes the stream
+ * (`writes`) it says more: while it is remembered how it went (`thought.sending`), that, chat
+ * by chat, and what did not go can be sent again; after that, the chats it was for; and the
+ * way to forget it. A reader has its words and when they were written.
  */
-function thoughtOne(session, thought) {
-  const sending = thought.sending;
+function thoughtOne(session, thought, { writes, before }) {
+  const sending = writes && thought.sending;
   const settled = !sending || sending.deliveries.every((each) => each.state !== "waiting");
   return html`<li class="sent__one" id="thought-${thought.id}">
-    <p class="sent__when">${raw(timeTag(thought.created_at, "stamp"))}</p>
+    <p class="sent__when">
+      ${raw(timeTag(thought.created_at, "stamp"))}${FROM[thought.origin] && html` <span class="sent__from">· from ${FROM[thought.origin]}</span>`}
+    </p>
     ${thought.body && html`<p class="sent__body" data-typed>${thought.body}</p>`}
     ${thought.files.length > 0 &&
-    html`<p class="sent__files">${plural(thought.files.length, "file")}: ${thought.files.join(", ")}</p>`}
+    html`<p class="sent__files">${plural(thought.files.length, "file")}${writes && `: ${thought.files.join(", ")}`}</p>`}
     ${sending
       ? html`<ul class="sent__to">
           ${sending.deliveries.map(
@@ -46,7 +90,8 @@ function thoughtOne(session, thought) {
               </li>`
           )}
         </ul>`
-      : thought.sent_to.length > 0 &&
+      : writes &&
+        thought.sent_to.length > 0 &&
         html`<ul class="sent__to">
           ${thought.sent_to.map(
             (chat) =>
@@ -56,36 +101,44 @@ function thoughtOne(session, thought) {
               </li>`
           )}
         </ul>`}
-    <form class="sent__forget" method="post" action="/stream/thoughts/${thought.id}/forget" data-forget ${!settled && raw("hidden")}>
+    ${repliesTo(session, thought, before)}
+    ${writes &&
+    html`<form class="sent__forget" method="post" action="/stream/thoughts/${thought.id}/forget" data-forget ${!settled && raw("hidden")}>
       ${csrfField(session)}
       <button
         class="link"
         type="submit"
-        data-confirm="Forget this here? It is taken out of the stream for good. It stays in the chats it was sent to."
+        data-confirm="Forget this here? It is taken out of the stream for good${thought.replies.length > 0 &&
+        `, and ${thought.replies.length === 1 ? "the reply under it goes" : `the ${thought.replies.length} replies under it go`} with it`}.${thought
+          .sent_to.length > 0 && " It stays in the chats it was sent to."}"
       >
         Forget
       </button>
-    </form>
+    </form>`}
   </li>`;
 }
 
 /**
- * Stream: where something is written and sent, and where all of it is kept. `chats` are the
- * chats there are, `states` how each service's account stands, and `stream` the thoughts to
- * show, newest first, with `earlier` to ask for the ones before them by. `values` is what was
- * being sent when something was the matter with it, and `just` what has only now been sent,
- * said again at the top.
+ * Stream: where the stream of thought is read, and for whoever writes it (`writes`, the main
+ * admin) where something is written, kept and sent. `chats` are the chats there are, `states`
+ * how each service's account stands, and `stream` the thoughts to show, newest first, with
+ * `earlier` to ask for the ones before them by. `values` is what was being sent when something
+ * was the matter with it, and `just` what has only now been sent, said again at the top.
+ * Behind the page, where it stays while the stream is scrolled, is the Court of Gayumars.
  */
-export function sendPage({ session, chats, states, stream, just = null, error, values = null }) {
+export function sendPage({ session, writes = false, chats, states, stream, just = null, error, values = null, before = null }) {
   const ready = (chat) => Boolean(states[chat.platform]?.linked);
   const chosen = (chat) => (values ? values.to.includes(chat.id) : true);
   return page({
     title: "Stream",
     session,
     current: "stream",
-    scripts: ["relay"],
+    scripts: writes ? ["relay"] : [],
     main: html`
+      <img class="stream__court" src="${asset("gayumars.webp")}" alt="" width="1000" height="1449" aria-hidden="true" />
+      <div class="stream">
       <h1 class="page-title">Stream</h1>
+      ${writes && html`
       ${just &&
       html`<div class="notice notice--ok send__just" role="status">
         <ul class="sent__to">
@@ -99,11 +152,7 @@ export function sendPage({ session, chats, states, stream, just = null, error, v
           )}
         </ul>
       </div>`}
-      ${chats.length === 0
-        ? html`<p class="notice notice--ok" role="status">
-            No chat is set up to send to yet. <a href="/stream/chats">Link an account and choose its chats</a>
-          </p>`
-        : html`<form class="form send" method="post" action="/stream" data-send data-most="${config.maxSendFiles}">
+      <form class="form send" method="post" action="/stream" data-send data-most="${config.maxSendFiles}" ${chats.length === 0 && raw("data-kept")}>
             ${csrfField(session)} ${notice(error)}
             <label class="visually-hidden" for="send-body">What to send</label>
             <textarea
@@ -133,7 +182,8 @@ ${values?.body ?? ""}</textarea
                 <span class="hint">or paste a screenshot, or drop files on the page</span>
               </p>
             </div>
-            <fieldset class="options grants send__to">
+            ${chats.length > 0 &&
+            html`<fieldset class="options grants send__to">
               <legend>Send to</legend>
               ${chats.map(
                 (chat) =>
@@ -152,26 +202,33 @@ ${values?.body ?? ""}</textarea
                     ></label
                   >`
               )}
-            </fieldset>
+            </fieldset>`}
             <div class="compose__actions">
-              <button class="button" type="submit">Send</button>
+              <button class="button" type="submit">${chats.length > 0 ? "Send" : "Keep"}</button>
               <span class="send__progress" data-progress role="status"></span>
             </div>
-          </form>`}
+            <p class="hint send__says">
+              ${chats.length > 0
+                ? "It is kept in the stream below, where every member reads it, and goes to the chats that are ticked. With none ticked it is only kept here."
+                : "It is kept in the stream below, where every member reads it."}
+            </p>
+          </form>
       <p class="views send__chats"><a href="/stream/chats">The chats and their accounts</a></p>
 
-      <h2 class="section-title" id="sent">Stream of thought</h2>
+      <h2 class="section-title" id="sent">Stream of thought</h2>`}
       ${stream.thoughts.length > 0
-        ? html`<ol class="sent" data-sent>
-            ${stream.thoughts.map((each) => thoughtOne(session, each))}
+        ? html`<ol class="sent" ${!writes && raw('id="sent"')} data-sent>
+            ${stream.thoughts.map((each) => thoughtOne(session, each, { writes, before }))}
           </ol>
           ${stream.earlier && html`<p class="sent__earlier"><a href="/stream?before=${stream.earlier}#sent">Earlier</a></p>`}
-          <p class="hint">
-            Everything sent from here is kept here, in the order it was written. How each went is remembered for the last
-            ${config.sendsKept}, so that what did not go can be sent again; files go to the chats and only their names are
-            kept. Forgetting one takes nothing back from the chats.
-          </p>`
-        : html`<p class="empty empty--notes">Nothing has been sent yet.</p>`}
+          ${writes &&
+          html`<p class="hint">
+            Everything written here is kept here, in the order it was written, and is read by every member. How each went
+            to the chats is remembered for the last ${config.sendsKept}, so that what did not go can be sent again; files
+            go to the chats and only their names are kept. Forgetting one takes nothing back from the chats.
+          </p>`}`
+        : html`<p class="empty empty--notes">${writes ? "Nothing has been written yet." : "Nothing has been written here yet."}</p>`}
+      </div>
     `,
   });
 }

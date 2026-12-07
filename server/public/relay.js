@@ -27,7 +27,9 @@
     const waiting = new Map();
     let busy = false;
 
-    tray.hidden = false;
+    // files go to the chats and are not kept here: where there is no chat, there is nowhere for one to go
+    const kept = form.hasAttribute("data-kept");
+    tray.hidden = kept;
 
     const sized = (bytes) =>
       bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -43,6 +45,10 @@
 
     function add(file) {
       if (busy) return;
+      if (kept) {
+        progress.textContent = "Files go to a chat, and none is set up yet.";
+        return;
+      }
       if (list.children.length >= most) {
         progress.textContent = `At most ${most} files go with one thing sent.`;
         return;

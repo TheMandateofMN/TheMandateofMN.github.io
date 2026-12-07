@@ -6,7 +6,8 @@
  * status is saved as soon as it is chosen and a box as soon as it is ticked,
  * and a row is moved up or down its table: by the handle at its start,
  * dragged or with the arrow keys, or with a mouse by taking hold of the row
- * anywhere that is not something to press and drawing it up or down. A row
+ * anywhere on it, its title among the rest, and drawing it up or down: only
+ * a box to tick or a list to choose from is left to be what it is. A row
  * that is dragged goes with the hand, and the rows it passes slide out of
  * its way.
  */
@@ -171,20 +172,36 @@
         event.preventDefault();
       });
 
-      // with a mouse, anywhere else on the row that is not something to press: the row is taken up once it has
-      // been drawn a little way up or down, so that a press, or words selected along the row, is left alone.
-      // Until then the pointer is followed wherever it goes, since a quick hand is off the row before it is heard of there
+      // with a mouse, anywhere else on the row, its title and the links at its end included: the row is taken up
+      // once it has been drawn a very little way up or down, so that a press is still a press, and words selected
+      // along the row are left alone. Until then the pointer is followed wherever it goes, since a quick hand is
+      // off the row before it is heard of there
       const drawn = (event) => {
         if (!taken || event.pointerId !== taken.id) return;
         const dx = Math.abs(event.clientX - taken.x);
         const dy = Math.abs(event.clientY - taken.y);
         // drawn well along the row, it is words that are being selected
-        if (dx > 28 && dx > dy) return release();
-        if (dy < 5 || dy < 1.2 * dx) return;
+        if (dx > 28 && dx > 1.5 * dy) return release();
+        if (dy < 3 || dy < dx) return;
         const from = taken.y;
+        const link = taken.link;
         release();
+        // a title that was taken hold of is not followed when it is let go
+        if (link) unpressed();
         lift(event, from, row);
         carry();
+      };
+      /** the press that carried a row is not also a press on the link it began on */
+      const unpressed = () => {
+        const stop = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        };
+        document.addEventListener("click", stop, { capture: true, once: true });
+        // and if no press follows, as when the row is let go off the link, nothing later is stopped in its place
+        const clear = () => setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 80);
+        document.addEventListener("pointerup", clear, { once: true });
+        document.addEventListener("pointercancel", clear, { once: true });
       };
       const release = () => {
         taken = null;
@@ -192,10 +209,13 @@
         document.removeEventListener("pointerup", release);
         document.removeEventListener("pointercancel", release);
       };
+      // (a link taken hold of with a mouse would otherwise be dragged off the page as a link is)
+      row.addEventListener("dragstart", (event) => event.preventDefault());
       row.addEventListener("pointerdown", (event) => {
         if (event.pointerType !== "mouse" || event.button > 0 || held || taken) return;
-        if (event.target.closest("a, button, select, input, label, textarea")) return;
-        taken = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (event.target.closest("button, select, input, label, textarea")) return;
+        taken = { id: event.pointerId, x: event.clientX, y: event.clientY, link: Boolean(event.target.closest("a")) };
         document.addEventListener("pointermove", drawn);
         document.addEventListener("pointerup", release);
         document.addEventListener("pointercancel", release);

@@ -49,11 +49,26 @@ function beforeTheNineteenth(db) {
  * is kept in. (Here only, as above.)
  */
 function beforeTheTwentieth(db) {
+  beforeTheTwentyFirst(db);
   db.exec("DROP TABLE thoughts");
 }
 
-/** what everything() gives, without the table the twentieth step added */
-const beforeThoughts = ({ thoughts: _thoughts, ...rest }) => rest;
+/**
+ * And back to how one stood before the twenty-first and the twenty-second, which made the roles a
+ * list that is kept, added what is noted of a member and what members say under a thought, and
+ * gave a thought where it came from. (Here only, as above.)
+ */
+function beforeTheTwentyFirst(db) {
+  for (const table of LATER) db.exec(`DROP TABLE IF EXISTS ${table}`);
+  const columns = db.prepare(`PRAGMA table_info("thoughts")`).all().map((column) => column.name);
+  if (columns.includes("origin")) db.exec("ALTER TABLE thoughts DROP COLUMN origin");
+}
+
+/* the tables the twenty-first and twenty-second steps added */
+const LATER = ["thought_replies", "member_notes", "roles"];
+
+/** what everything() gives, without the tables the twentieth step and those after it added */
+const beforeThoughts = ({ thoughts: _thoughts, thought_replies: _replies, member_notes: _notes, roles: _roles, ...rest }) => rest;
 
 /** the rows of a table as kept by everything(), read back, by id; and the pieces and the members without what the nineteenth step added to each */
 const rowsOf = (kept) => kept.map((row) => JSON.parse(row)).sort((a, b) => a.id - b.id);
@@ -271,14 +286,14 @@ test("the twentieth step begins the stream of thought with what is remembered of
   const after = read();
 
   // one table more, and every table there was is exactly as it was, to the row: what was sent, how it went, its files
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts"].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER].sort());
   assert.deepEqual(beforeThoughts(after), before);
   for (const table of ["dispatches", "deliveries", "dispatch_files", "outside_chats"]) assert.ok(before[table].length > 0, table);
 
   // the stream begins with each thing that was sent, the oldest first: its words and its date, the names of its files, the chats it was for
   const stream = rowsOf(after.thoughts).map((thought) => ({ ...thought, files: JSON.parse(thought.files), sent_to: JSON.parse(thought.sent_to) }));
   assert.deepEqual(
-    stream.map(({ id: _id, ...rest }) => rest),
+    stream.map(({ id: _id, origin: _origin, ...rest }) => rest),
     [
       {
         user_id: keeper,
@@ -324,4 +339,68 @@ test("the twentieth step begins the stream of thought with what is remembered of
   assert.equal(rowsOf(kept.thoughts).at(-1).sent_to, JSON.stringify([{ name: "HAREM CHIC", platform: "signal" }]));
   // forgetting a thought took nothing else with it
   assert.deepEqual(beforeThoughts(kept), before);
+});
+
+test("the twenty-first and twenty-second steps make the roles a list that is kept and let the stream be answered, and change nothing else", () => {
+  // what a forum holds of roles: some of the three it began with, and others that were typed, for members and for someone invited
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 22);
+  db.exec("UPDATE users SET title = 'Sister (QUB)' WHERE username = 'mira'");
+  db.exec("UPDATE users SET title = 'Scribe' WHERE username = 'zed'");
+  db.exec("UPDATE users SET title = 'archivist' WHERE username = 'abe'");
+  db.prepare("INSERT INTO contacts (position, name, title, created_at) VALUES (1, 'Someone Invited', 'Archivist', '2026-11-05T09:00:00.000Z')").run();
+  db.prepare("INSERT INTO contacts (position, name, title, created_at) VALUES (2, 'Another Invited', 'Novice', '2026-11-05T09:01:00.000Z')").run();
+  db.exec("PRAGMA user_version = 20");
+  beforeTheTwentyFirst(db);
+  const before = everything(db);
+  for (const table of LATER) assert.ok(!(table in before), table);
+  assert.ok(before.thoughts.length > 0 && before.users.length > 0 && before.contacts.length > 0);
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // three tables more, and every table there was is exactly as it was, to the row: every member and their role, everyone invited
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER].sort());
+  for (const table of Object.keys(before)) if (table !== "thoughts") assert.deepEqual(after[table], before[table], table);
+  // a thought is what it was, and is said to have come from nowhere else
+  assert.deepEqual(rowsOf(after.thoughts).map(({ origin: _origin, ...rest }) => rest), rowsOf(before.thoughts));
+  assert.ok(rowsOf(after.thoughts).every((thought) => thought.origin === null));
+
+  // the roles begin as they were offered: the three the forum began with, and after them every other that anyone has, once each
+  // however it is capitalised, by the alphabet
+  const roles = rowsOf(after.roles).sort((a, b) => a.position - b.position).map((role) => role.name);
+  assert.deepEqual(roles.slice(0, 3), ["Reverend Mother", "Sister (QUB)", "Outer Party"]);
+  assert.deepEqual(roles.slice(3).map((role) => role.toLowerCase()), ["archivist", "novice", "scribe"]);
+  // and nothing has been noted of anyone, or said under any thought
+  assert.deepEqual([after.member_notes, after.thought_replies], [[], []]);
+
+  // started again, the forum changes nothing: the list is begun once
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+  // so a role its keeper deletes stays deleted, and one renamed stays renamed, for everyone who had it
+  forum(`
+    const { db } = await import("./src/db.mjs");
+    const { removeRole, renameRole } = await import("./src/roles.mjs");
+    const id = (name) => db.prepare("SELECT id FROM roles WHERE name = ?").get(name).id;
+    removeRole(id("Outer Party"));
+    renameRole(id("Scribe"), "Amanuensis");
+  `);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept);
+  const names = rowsOf(kept.roles).map((role) => role.name);
+  assert.ok(!names.includes("Outer Party") && !names.includes("Scribe") && names.includes("Amanuensis"));
+  assert.equal(rowsOf(kept.users).find((member) => member.username === "zed").title, "Amanuensis");
+  assert.equal(rowsOf(kept.users).find((member) => member.username === "mira").title, "Sister (QUB)");
 });

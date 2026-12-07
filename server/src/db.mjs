@@ -712,6 +712,59 @@ const MIGRATIONS = [
   FROM dispatches AS sent
   ORDER BY sent.id;
   `,
+
+  // 21: the roles as a list that is kept, so that one can be renamed or deleted; and what is noted of a member
+  `
+  -- The roles there are: until now the three the forum began with and whatever anyone had been
+  -- given. They are kept as a list from here on, in the order they are offered in, so that a
+  -- role can be renamed, or deleted, where the members are kept. The list begins as it was
+  -- offered until now: the three, and after them every other that someone has, by the alphabet.
+  -- What anyone's role is stays where it was, in users.title and contacts.title, untouched.
+  CREATE TABLE roles (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    position   INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  INSERT INTO roles (name, position, created_at) VALUES
+    ('Reverend Mother', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('Sister (QUB)', 2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    ('Outer Party', 3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+  INSERT OR IGNORE INTO roles (name, position, created_at)
+  SELECT title, 3 + ROW_NUMBER() OVER (ORDER BY title COLLATE NOCASE), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  FROM (
+    SELECT title FROM users WHERE title IS NOT NULL AND trim(title) <> ''
+    UNION
+    SELECT title FROM contacts WHERE title IS NOT NULL AND trim(title) <> ''
+  );
+
+  -- What the admins have noted of a member, where their line in the log is changed. It is kept
+  -- apart from the member, so that it goes nowhere a member's name and screen name go.
+  CREATE TABLE member_notes (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    body       TEXT NOT NULL DEFAULT '',
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
+
+  // 22: Stream is read by every member, who may answer a thought; and a thought can have come from elsewhere
+  `
+  -- What a member says under a thought on Stream. It is its author's to take away, or the main
+  -- admin's, one at a time; and it goes with the thought it is under, if that is forgotten.
+  CREATE TABLE thought_replies (
+    id         INTEGER PRIMARY KEY,
+    thought_id INTEGER NOT NULL REFERENCES thoughts(id) ON DELETE CASCADE,
+    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    body       TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX thought_replies_by_thought ON thought_replies (thought_id, id);
+
+  -- Where a thought came from, when it was not written here: 'signal' for one brought over from
+  -- a chat kept there (bin/stream-import.mjs). Nothing is said of those written on Stream.
+  ALTER TABLE thoughts ADD COLUMN origin TEXT;
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -813,6 +866,15 @@ export const users = {
   setUsername: (id, username) => db.prepare("UPDATE users SET username = ? WHERE id = ?").run(username, id),
   /** the role a member has, in its keeper's words, or none */
   setTitle: (id, title) => db.prepare("UPDATE users SET title = ? WHERE id = ?").run(title || null, id),
+  /** what the admins have noted of a member, where their line in the log is changed: "" where nothing has been */
+  notes: (id) => db.prepare("SELECT body FROM member_notes WHERE user_id = ?").get(id)?.body ?? "",
+  setNotes: (id, body, by = null) =>
+    db
+      .prepare(
+        `INSERT INTO member_notes (user_id, body, updated_by, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET body = excluded.body, updated_by = excluded.updated_by, updated_at = excluded.updated_at`
+      )
+      .run(id, body, by, now()),
   /** how the pages look to this member: "night" or "paper" */
   setTheme: (id, theme) => db.prepare("UPDATE users SET theme = ? WHERE id = ?").run(theme, id),
   /** what a member is told of on their devices, as the keys of src/push.mjs */
@@ -1000,8 +1062,9 @@ export const posts = {
   /**
    * With `parentId`, a commentary on that post; with `work`, a work, of which that says the rest.
    * `stage` is how far along it is, which is what is said of it until it is published. It goes
-   * to the head of the list of every piece. A work is of the foundations; what is written here
-   * is of the apocrypha unless `layer` says it is of the foundations.
+   * to the foot of its table in the list of every piece, under what is there already, where its
+   * keeper finds it and moves it from. A work is of the foundations; what is written here is of
+   * the apocrypha unless `layer` says it is of the foundations.
    */
   create({ authorId, title, body, status, stage = "in-progress", parentId = null, work = null, layer = null }) {
     const at = now();
@@ -1009,7 +1072,7 @@ export const posts = {
       .prepare(
         `INSERT INTO posts (author_id, parent_id, title, body, status, stage, position, created_at, published_at, updated_at,
                             kind, creator, medium, link, layer)
-         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MIN(position), 0) - 1 FROM posts), ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM posts), ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         authorId,

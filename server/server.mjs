@@ -89,7 +89,7 @@ import {
   wantsJson,
 } from "./src/http.mjs";
 import { hangUp } from "./src/chat.mjs";
-import { admin, allowed, field, form, isAdmin, isMainAdmin, may, member, NOT_FOUND, numericId, publisher, publishes, slowDown } from "./src/gate.mjs";
+import { admin, allowed, field, form, isAdmin, isMainAdmin, may, member, NOT_FOUND, numericId, publisher, publishes, slowDown, text } from "./src/gate.mjs";
 import { isSubAdmin, permissionKeys, scribes } from "./src/permissions.mjs";
 import { projects } from "./src/projects.mjs";
 import { chatRoutes } from "./src/routes-chat.mjs";
@@ -105,7 +105,7 @@ import { lapse, SCREEN_NAME, SCREEN_NAME_SAYS } from "./src/numbers.mjs";
 import { paced, sweepPace } from "./src/pace.mjs";
 import { editable, renderPost, typeset } from "./src/render.mjs";
 import { find } from "./src/search.mjs";
-import { NEW_ROLE, readRole, roles } from "./src/roles.mjs";
+import { EDIT_ROLES, NEW_ROLE, readRole, roles } from "./src/roles.mjs";
 import { readStage } from "./src/status.mjs";
 import { svgOf } from "./src/tex.mjs";
 import {
@@ -711,6 +711,8 @@ router.get("/members", keeper, (ctx) => redirect(ctx.res, "/invitations"));
 router.post("/members/:id/role", admin, form, (ctx) => {
   const target = users.byId(numericId(ctx.params.id));
   if (!target) throw new HttpError(404, "No such member.");
+  // the last thing on the list is not a role: it leads to where the roles are renamed and deleted
+  if (field(ctx, "role") === EDIT_ROLES && !field(ctx, "new_role")) return redirect(ctx.res, "/invitations/roles");
   const { title, error } = readRole((name) => ctx.form.get(name));
   if (error) throw new HttpError(422, error);
   if (title !== (target.title || "")) {
@@ -753,29 +755,69 @@ const screenNameProblem = (username, user) =>
       ? "That screen name is taken. Choose another."
       : null;
 
+/* how much may be noted of a member */
+const MOST_NOTES = 20000;
+
+const memberEditView = (ctx, target, extra = {}) =>
+  memberEditPage({ session: ctx.session, member: target, roles: roles(), notes: users.notes(target.id), ...memberNumber(target), ...extra });
+
 router.get("/members/:id/edit", admin, (ctx) => {
+  send(ctx.res, 200, memberEditView(ctx, renamable(ctx)));
+});
+
+/*
+ * A member's line in the log is also changed where it stands, one thing at a time: their screen
+ * name and their number are typed over in the log itself (public/log.js), and saved as each is
+ * left. What is the matter with what was typed is said in the answer, and nothing is changed.
+ */
+const cellProblem = (ctx, error) => sendJson(ctx.res, 422, { error });
+
+router.post("/members/:id/username", admin, form, (ctx) => {
   const target = renamable(ctx);
-  send(ctx.res, 200, memberEditPage({ session: ctx.session, member: target, roles: roles(), ...memberNumber(target) }));
+  const username = field(ctx, "username");
+  const error = screenNameProblem(username, target);
+  if (error) return cellProblem(ctx, error);
+  if (username !== target.username) {
+    users.setUsername(target.id, username);
+    adminLog.record({ by: ctx.session.user.id, action: "screen-name", member: target.id, detail: target.username });
+  }
+  sendJson(ctx.res, 200, { ok: true, value: username, shown: username });
+});
+
+/** a member's number in full, for the admin who is about to type over it: the log shows only its end */
+router.get("/members/:id/number", admin, (ctx) => {
+  const { number, keeps } = memberNumber(renamable(ctx));
+  sendJson(ctx.res, 200, { value: number ?? "", unread: number === null, keeps });
+});
+
+router.post("/members/:id/number", admin, form, (ctx) => {
+  const target = renamable(ctx);
+  const error = keepMemberNumber(target, field(ctx, "number"));
+  if (error) return cellProblem(ctx, error);
+  sendJson(ctx.res, 200, { ok: true, shown: memberNumber(target).shown });
 });
 
 router.post("/members/:id/edit", admin, form, (ctx) => {
   const target = renamable(ctx);
   // their role is read only from a form that asks for it: one that does not leaves it as it is, and
   // so does one that asked for a new role and then typed none
-  const unsaid = !ctx.form.has("role") || (field(ctx, "role") === NEW_ROLE && !field(ctx, "new_role"));
+  const unsaid = !ctx.form.has("role") || ([NEW_ROLE, EDIT_ROLES].includes(field(ctx, "role")) && !field(ctx, "new_role"));
   const role = unsaid ? null : readRole((name) => ctx.form.get(name));
   const values = {
     name: field(ctx, "name").replace(/\s+/g, " "),
     username: field(ctx, "username"),
     number: field(ctx, "number"),
+    // what is noted of them is read only from a form that asks for it: one that does not leaves it as it is
+    ...(ctx.form.has("notes") && { notes: text(ctx, "notes").trim() }),
     ...(role && !role.error && { title: role.title }),
   };
-  const again = (error) =>
-    send(ctx.res, 422, memberEditPage({ session: ctx.session, member: target, roles: roles(), ...memberNumber(target), error, values }));
+  const again = (error) => send(ctx.res, 422, memberEditView(ctx, target, { error, values }));
   const error =
     !values.name || values.name.length > 80
       ? "Give their name, up to 80 characters."
-      : screenNameProblem(values.username, target) || role?.error || null;
+      : screenNameProblem(values.username, target) ||
+        role?.error ||
+        ((values.notes ?? "").length > MOST_NOTES ? `Keep the notes under ${MOST_NOTES} characters.` : null);
   if (error) return again(error);
   // their number is kept with the list they were invited from; a form that did not ask for it changes nothing of it
   const problem = ctx.form.has("number") ? keepMemberNumber(target, values.number) : null;
@@ -791,6 +833,9 @@ router.post("/members/:id/edit", admin, form, (ctx) => {
   if (values.username !== target.username) {
     users.setUsername(target.id, values.username);
     adminLog.record({ by: ctx.session.user.id, action: "screen-name", member: target.id, detail: target.username });
+  }
+  if (values.notes !== undefined && values.notes !== users.notes(target.id)) {
+    users.setNotes(target.id, values.notes, ctx.session.user.id);
   }
   redirect(ctx.res, "/invitations?done=saved");
 });

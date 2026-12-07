@@ -33,6 +33,12 @@ function setOut({ nodes, edges }, how) {
   return { ...sheet, nodes: sheet.nodes.map((node) => ({ ...node, ...now.get(node.id) })) };
 }
 
+/** one layer of the whole corpus, on a sheet of its own: its titles all the way round the essay at the centre */
+const ring = (nodes, edges) => scatter(nodes, edges, { ring: true });
+
+/* the two sections the whole corpus is drawn in, in the order they stand on the page */
+const SECTIONS = ["foundations", "apocrypha"];
+
 const REACHES = { 1: 1, 2: 2, 3: 3, all: Infinity };
 /* the layers by the names they have now, and by those they were once asked for with */
 const LAYERS = {
@@ -122,8 +128,8 @@ function readShapes(value) {
 
 export function corpusRoutes(router) {
   /**
-   * The whole corpus, of which ?layer=foundations or ?layer=apocrypha draws
-   * one layer; or with ?around=p12 (a post or a work) or ?around=u3 (a
+   * The whole corpus, in its two sections, of which ?layer=foundations or
+   * ?layer=apocrypha draws one alone; or with ?around=p12 (a post or a work) or ?around=u3 (a
    * member) the part of it within ?reach= steps of that node, of which
    * ?show=people draws the members in. ?mark=show-tell marks the pieces that
    * both show and tell, and lets the rest fall back. With ?arrange=1, for
@@ -142,13 +148,20 @@ export function corpusRoutes(router) {
     const layer = (!around && !arranging && Object.hasOwn(LAYERS, query.get("layer")) && LAYERS[query.get("layer")]) || "all";
     const whole = graphData({ people, apocrypha: layer !== "foundations", foundations: layer !== "apocrypha" });
     const part = around ? neighbourhood(whole, around, REACHES[reach]) : null;
+    // a part of it is set out freely, on one sheet; the whole of it section by section, each layer about
+    // the centre on a sheet of its own, every title where it was put
+    const sheets = part
+      ? [{ key: null, graph: setOut(part, layout) }]
+      : SECTIONS.filter((key) => layer === "all" || layer === key).map((key) => ({
+          key,
+          graph: setOut(graphData({ apocrypha: key === "apocrypha", foundations: key === "foundations" }), ring),
+        }));
     send(
       ctx.res,
       200,
       corpusPage({
         session: ctx.session,
-        // a part of it is set out freely; the whole of it about its centre, each title where it was put
-        graph: part ? setOut(part, layout) : setOut(whole, scatter),
+        sheets,
         counts: whole.counts,
         people,
         layer,

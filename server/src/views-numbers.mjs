@@ -12,7 +12,7 @@ import { config } from "./config.mjs";
 import { canLink, canTell, linkStands } from "./numbers.mjs";
 import { held, isSubAdmin, standing } from "./permissions.mjs";
 import { timeTag } from "./render.mjs";
-import { NEW_ROLE } from "./roles.mjs";
+import { EDIT_ROLES, NEW_ROLE } from "./roles.mjs";
 import { MOST_WORDS, partsOf, WORDS } from "./texts.mjs";
 import { csrfField, grip, html, isAdmin, memberHref, named, notice, page, pinMark, plural, raw, shell, wordmark } from "./views.mjs";
 
@@ -89,8 +89,9 @@ const runNotice = (run) =>
  * and at the end of them the way to a new one, which is typed. Without the
  * script the box to type in stands beside the list with a button; with it
  * the role is saved as it is chosen, and the box is there only when a new
- * role is asked for. `plain` leaves the form out, for a list that is part
- * of a larger form.
+ * role is asked for; and the last thing on a list in the log leads to where
+ * the roles themselves are renamed and deleted. `plain` leaves the form
+ * out, for a list that is part of a larger form.
  */
 export function roleField({ id, title, roles, label, plain = false }) {
   const known = roles.some((role) => role === title);
@@ -101,10 +102,29 @@ export function roleField({ id, title, roles, label, plain = false }) {
         ${title && !known && html`<option value="${title}" selected>${title}</option>`}
         ${roles.map((role) => html`<option value="${role}" ${role === title && raw("selected")}>${role}</option>`)}
         <option value="${NEW_ROLE}">New role…</option>
+        ${!plain && html`<option value="${EDIT_ROLES}" data-href="/invitations/roles">Edit roles…</option>`}
       </select>
       <input class="role__new" name="new_role" maxlength="40" autocomplete="off" placeholder="New role" aria-label="A new role, typed" data-role-new />
     </span>`;
 }
+
+/**
+ * Something in the log that is typed over where it stands, as a cell of a
+ * sheet is (public/log.js): `shown` is what the log says, `value` what is
+ * typed over, where that is the same thing, and `fetch` says it is asked
+ * for instead, as a number is, of which the log shows only the end. Without
+ * the script it is what it says and no more, and is changed under Edit.
+ */
+const cell = ({ action, name, shown, value, fetch = false, label, kind = "" }) =>
+  html`<span
+    class="cell${kind && ` cell--${kind}`}"
+    data-cell
+    data-action="${action}"
+    data-name="${name}"
+    ${fetch ? raw("data-fetch") : html`data-value="${value ?? ""}"`}
+    data-label="${label}"
+    >${shown || html`<span class="members__none">—</span>`}</span
+  >`;
 
 const roleForm = ({ session, action, id, title, roles, label }) =>
   html`<form class="role" method="post" action="${action}" data-autosave>
@@ -151,11 +171,15 @@ export function invitationsPage({
   const busy = Boolean(run && !run.over);
   const texting = config.texts && !blocked && !unsendable;
   const none = html`<span class="members__none">—</span>`;
-  /* what someone is reached by, as the log shows it: the end of their number, and under it their address covered */
-  const reached = (contact) =>
-    contact?.shown || contact?.address
-      ? html`${contact.shown ?? none}${contact.address && html`<span class="numbers__address">${contact.address}</span>`}`
-      : none;
+  /*
+   * What someone is reached by, as the log shows it: the end of their number, which is typed over
+   * where it stands (`action` is where that is sent), and under it their address covered.
+   */
+  const reached = (contact, action, name) => html`${blocked
+    ? // with no key to seal one with, no number can be read or kept: there is nothing to type over
+      (contact?.shown ?? none)
+    : cell({ action, name: "number", shown: contact?.shown, fetch: true, label: `Phone number of ${name}`, kind: "number" })}${contact?.address &&
+  html`<span class="numbers__address">${contact.address}</span>`}`;
 
   const memberRow = (member) => {
     const self = member.id === session.user.id;
@@ -175,8 +199,12 @@ export function invitationsPage({
         <strong><a href="${memberHref(member.username)}">${member.name}</a></strong
         >${self && html` <span class="members__you">(you)</span>`}
       </td>
-      <td class="members__username">${member.username}</td>
-      ${admin && html`<td class="numbers__number">${reached(reach.get(member.id))}</td>`}
+      <td class="members__username">
+        ${admin
+          ? cell({ action: `/members/${member.id}/username`, name: "username", shown: member.username, value: member.username, label: `Screen name of ${member.name}` })
+          : member.username}
+      </td>
+      ${admin && html`<td class="numbers__number">${reached(reach.get(member.id), `/members/${member.id}/number`, member.name)}</td>`}
       <td class="members__role">
         ${admin
           ? roleForm({ session, action: `/members/${member.id}/role`, id: `role-m${member.id}`, title: member.title || "", roles, label: `Role of ${member.name}` })
@@ -239,8 +267,10 @@ export function invitationsPage({
 
   const invitedRow = (contact) => html`<tr>
     <td><strong>${contact.name}</strong></td>
-    <td class="members__username">${contact.screen_name || none}</td>
-    <td class="numbers__number">${reached(contact)}</td>
+    <td class="members__username">
+      ${cell({ action: `/invitations/${contact.id}/screen-name`, name: "screen_name", shown: contact.screen_name, value: contact.screen_name, label: `Screen name proposed for ${contact.name}` })}
+    </td>
+    <td class="numbers__number">${reached(contact, `/invitations/${contact.id}/number`, contact.name)}</td>
     <td class="members__role">
       ${roleForm({ session, action: `/invitations/${contact.id}/role`, id: `role-c${contact.id}`, title: contact.title || "", roles, label: `Role of ${contact.name}` })}
     </td>
@@ -288,7 +318,7 @@ export function invitationsPage({
     session,
     width: "full",
     current: "invitations",
-    scripts: admin ? ["scribe"] : [],
+    scripts: admin ? ["scribe", "log"] : [],
     main: html`
       <h1 class="page-title">Member Log</h1>
       ${notice(failed)} ${said && notice(said, "ok")} ${issuedLink(issued)} ${config.texts && runNotice(run)}
@@ -361,8 +391,81 @@ export function invitationsPage({
       ${admin &&
       html`<p class="invitations__foot">
         ${config.texts && html`<a class="link" href="/invitations/texts">Texts</a>`}
+        <a class="link" href="/invitations/roles">Roles</a>
         <a class="button button--small" href="/invitations/new">Invite</a>
       </p>`}
+    `,
+  });
+}
+
+/**
+ * The roles there are, where an admin changes them: each is typed over to
+ * rename it, for everyone who has it, or deleted, which leaves whoever had
+ * it with none; and a new one is added at the foot. `list` is every role
+ * with how many have it; `typed` is a new one that could not be added.
+ */
+export function rolesPage({ session, list, error, said, typed = "" }) {
+  return page({
+    title: "Roles",
+    session,
+    current: "invitations",
+    scripts: ["log"],
+    main: html`
+      <div class="sheet-form">
+        <p class="rubric"><a href="/invitations">Member Log</a></p>
+        <h1 class="page-title">Roles</h1>
+        ${notice(error)} ${said && notice(said, "ok")}
+        <table class="members members--log roles">
+          <thead>
+            <tr>
+              <th scope="col">Role</th>
+              <th scope="col">Held by</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(
+              (role) =>
+                html`<tr>
+                  <td>
+                    <form class="roles__name" method="post" action="/invitations/roles/${role.id}">
+                      ${csrfField(session)}
+                      <label class="visually-hidden" for="role-${role.id}">Name of the role ${role.name}</label>
+                      <input class="cell__input" id="role-${role.id}" name="name" value="${role.name}" maxlength="40" autocomplete="off" required />
+                      <button class="link" type="submit">Rename</button>
+                    </form>
+                  </td>
+                  <td class="roles__held">${role.held === 0 ? html`<span class="members__none">nobody</span>` : role.held}</td>
+                  <td class="members__actions">
+                    <form method="post" action="/invitations/roles/${role.id}/remove">
+                      ${csrfField(session)}
+                      <button
+                        class="link link--danger"
+                        type="submit"
+                        data-confirm="Delete the role ${role.name}?${role.held > 0
+                          ? ` ${role.held === 1 ? "The one person who has it is" : `The ${role.held} people who have it are`} left with no role.`
+                          : " Nobody has it."}"
+                      >
+                        Delete
+                      </button>
+                    </form>
+                  </td>
+                </tr>`
+            )}
+          </tbody>
+        </table>
+        ${list.length === 0 && html`<p class="empty">There are no roles yet.</p>`}
+        <form class="form form--inline roles__add" method="post" action="/invitations/roles">
+          ${csrfField(session)}
+          <label class="visually-hidden" for="new-role">A new role</label>
+          <input id="new-role" name="name" value="${typed}" maxlength="40" autocomplete="off" placeholder="A new role" required />
+          <button class="button button--small" type="submit">Add role</button>
+        </form>
+        <p class="hint">
+          A role is a name and nothing more: what someone may do is chosen apart from it, in the log. Renaming a role
+          renames it for everyone who has it.
+        </p>
+      </div>
     `,
   });
 }
@@ -594,46 +697,51 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
 /**
  * Where an admin changes a member's line in the log: what they are called,
  * the screen name they sign in with, the number the log has for them, and
- * their role. A member changes their own screen name in their preferences;
- * this is for when it is asked of an admin. `number` is their number in
- * full, "" if there is none and null if there is one that cannot be read;
- * `roles` is every role there is. Whether a number can be kept is said only
+ * their role, and what the admins have noted of them, which only the admins
+ * see. A member changes their own screen name in their preferences; this is
+ * for when it is asked of an admin. `number` is their number in full, "" if
+ * there is none and null if there is one that cannot be read; `roles` is
+ * every role there is, and `notes` what has been noted. Whether a number can be kept is said only
  * when one is typed and cannot be.
  */
-export function memberEditPage({ session, member, number = "", roles = [], error, values = {} }) {
+export function memberEditPage({ session, member, number = "", roles = [], notes = "", error, values = {} }) {
   return page({
     title: member.name,
     session,
     current: "invite",
     main: html`
-      <h1 class="page-title">${member.name}</h1>
-      <form class="form form--narrow" method="post" action="/members/${member.id}/edit">
-        ${csrfField(session)} ${notice(error)}
-        <label for="name">Name</label>
-        <input id="name" name="name" value="${values.name ?? member.name}" maxlength="80" autocomplete="off" required />
-        <label for="username">Screen name</label>
-        <input
-          id="username"
-          name="username"
-          value="${values.username ?? member.username}"
-          maxlength="32"
-          autocomplete="off"
-          autocapitalize="none"
-          spellcheck="false"
-          required
-        />
-        <label for="number">Phone number</label>
-        <input id="number" name="number" value="${values.number ?? number ?? ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
-        ${number === null &&
-        html`<p class="hint">A number is kept for them that cannot be read here. Left empty, it stays as it is; what is typed takes its place.</p>`}
-        <div class="role role--field">
-          ${roleField({ id: "role", title: values.title ?? member.title ?? "", roles, label: "Role", plain: true })}
-        </div>
-        <div class="compose__actions">
-          <button class="button button--small" type="submit">Save</button>
-          <a class="compose__cancel" href="/invitations">Cancel</a>
-        </div>
-      </form>
+      <div class="sheet-form">
+        <h1 class="page-title">${member.name}</h1>
+        <form class="form" method="post" action="/members/${member.id}/edit">
+          ${csrfField(session)} ${notice(error)}
+          <label for="name">Name</label>
+          <input id="name" name="name" value="${values.name ?? member.name}" maxlength="80" autocomplete="off" required />
+          <label for="username">Screen name</label>
+          <input
+            id="username"
+            name="username"
+            value="${values.username ?? member.username}"
+            maxlength="32"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
+          <label for="number">Phone number</label>
+          <input id="number" name="number" value="${values.number ?? number ?? ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
+          ${number === null &&
+          html`<p class="hint">A number is kept for them that cannot be read here. Left empty, it stays as it is; what is typed takes its place.</p>`}
+          <div class="role role--field">
+            ${roleField({ id: "role", title: values.title ?? member.title ?? "", roles, label: "Role", plain: true })}
+          </div>
+          <label for="notes">Notes</label>
+          <textarea class="sheet-form__notes" id="notes" name="notes" rows="12" maxlength="20000">${values.notes ?? notes}</textarea>
+          <div class="compose__actions">
+            <button class="button button--small" type="submit">Save</button>
+            <a class="compose__cancel" href="/invitations">Cancel</a>
+          </div>
+        </form>
+      </div>
     `,
   });
 }

@@ -37,10 +37,10 @@ test("what goes out is what is written here, published and marked Missionaria, i
 
   assert.deepEqual(posts.outward().map((post) => post.id), [out]);
   assert.ok(![held, inside, work].some((id) => posts.outward().some((post) => post.id === id)));
-  // a second, which comes in at the head of the list as any new piece does
+  // a second, which comes in at the foot of the list as any new piece does
   const second = write({ title: "Also for those outside", body: "More." });
   posts.curate(second, { missionaria: true });
-  assert.deepEqual(posts.outward().map((post) => post.id), [second, out]);
+  assert.deepEqual(posts.outward().map((post) => post.id), [out, second]);
 });
 
 test("each piece is a file named by its number, and a list of them all goes with them, under one folder", () => {
@@ -53,8 +53,9 @@ test("each piece is a file named by its number, and a list of them all goes with
   const [first] = made.files;
   const said = JSON.parse(first.text);
   assert.deepEqual(Object.keys(said), ["format", "id", "slug", "title", "file", "html"]);
-  assert.equal(said.slug, "also-for-those-outside");
-  assert.match(JSON.parse(made.files[1].text).html, /Said <em>plainly<\/em>\./);
+  assert.equal(said.slug, "for-those-outside");
+  assert.match(said.html, /Said <em>plainly<\/em>\./);
+  assert.equal(JSON.parse(made.files[1].text).slug, "also-for-those-outside");
   // the list names each, and says nothing of when: no date is shown for any piece
   const list = JSON.parse(made.files.at(-1).text);
   assert.deepEqual(list.pieces.map((piece) => piece.file), pieces.map((piece) => `piece-${piece.id}.json`));

@@ -42,6 +42,12 @@
  *   MARGINS      "on" to bring back the margin notes and the
  *                commentaries under what is written here.
  *                What was said in them is kept              (default off)
+ *   EDITOR_TOOLS "on" to bring back the buttons over the page a
+ *                piece is written on that put something into
+ *                it (a link, an article, a picture, a formula,
+ *                a diagram) and the list of what the editor
+ *                shows (the page, plain text, a preview). What
+ *                they made is still read and drawn             (default off)
  *   TEXTS        "on" to bring back the texts the forum
  *                sends from a number of its own: the page
  *                they are written and sent from, and the
@@ -151,6 +157,9 @@ export const config = {
   // are sent to many from, the texting of one person, and the text about a piece. Whoever is invited
   // is handed a link by an admin, who texts it from their own telephone. What was sent is still kept.
   texts: (process.env.TEXTS || "").toLowerCase() === "on",
+  // And the buttons of the editor that put something into a piece, with the list of the ways the editor can
+  // show it: a piece is written on the page as it will look, with its headings, its lists and its emphasis.
+  editorTools: (process.env.EDITOR_TOOLS || "").toLowerCase() === "on",
   // what the numbers of those who are invited are sealed with; and the account that texts them
   numbersKey: process.env.NUMBERS_KEY || "",
   sms: {

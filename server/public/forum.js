@@ -62,15 +62,23 @@
     const fit = () => {
       // where the window has no room for them the vines are not there, and there is nothing to fit
       if (getComputedStyle(vines).display === "none") return;
-      const top = vines.firstElementChild.offsetTop;
       // how far down the last thing on the page reaches, measured as the vine is from the top of the leaf: the column
       // itself is stretched to the foot of the window, so it is what stands in it that is measured
       const from = leaf.getBoundingClientRect().top;
+      let head = Infinity;
       let foot = 0;
       for (const child of column.children) {
         if (child.classList.contains("visually-hidden") || child.offsetParent === null) continue;
-        foot = Math.max(foot, child.getBoundingClientRect().bottom - from);
+        const box = child.getBoundingClientRect();
+        head = Math.min(head, box.top - from);
+        foot = Math.max(foot, box.bottom - from);
       }
+      // what is on a page begins where the page does, unless it is a short piece standing at the middle of the
+      // window: the vines begin as far down as it does
+      const begins = parseFloat(getComputedStyle(column).paddingTop) || 0;
+      const shift = Number.isFinite(head) ? Math.max(0, Math.round(head - begins)) : 0;
+      leaf.style.setProperty("--vine-shift", `${shift}px`);
+      const top = vines.firstElementChild.offsetTop;
       const room = foot - top;
       if (!(room > 0)) return;
       const tiles = Math.max(1, Math.round((room / WIDTH - ENDS) / 2));
@@ -133,6 +141,13 @@
     typed.hidden = true;
 
     select.addEventListener("change", async () => {
+      // the last thing on the list is not a role: it leads to where the roles are renamed and deleted
+      const leads = select.selectedOptions[0]?.dataset.href;
+      if (leads) {
+        select.value = was;
+        window.location.assign(leads);
+        return;
+      }
       typed.hidden = select.value !== NEW;
       if (!typed.hidden) return typed.focus();
       typed.value = "";

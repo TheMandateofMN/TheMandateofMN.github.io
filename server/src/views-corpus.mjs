@@ -1,12 +1,12 @@
 /*
  * The corpus: everything published here drawn about the essay at its
- * centre, the foundations to one side and the apocrypha to the other, on a
- * sheet set out as an old survey map is (see map.mjs); and the form a work
- * made elsewhere is added to the foundations or changed with.
+ * centre, in two sections, the foundations and under them the apocrypha,
+ * each on a sheet set out as an old survey map is (see map.mjs); and the
+ * form a work made elsewhere is added to the foundations or changed with.
  */
 
 import { CAPS_SIZE } from "./graph.mjs";
-import { contours, region, rose } from "./map.mjs";
+import { compass, contours, region } from "./map.mjs";
 import { annotationOf, asset, csrfField, curationChecks, curationOf, html, may, notice, page, raw } from "./views.mjs";
 import { MEDIA } from "./works.mjs";
 
@@ -98,38 +98,52 @@ const lit = (each) =>
  * at a time, while that title is being shaped.
  */
 export const drawnAs = (each, marked = false) =>
-  html`<rect class="node__plate" x="${-each.hw}" y="${-each.up}" width="${2 * each.hw}" height="${round1(each.up + each.down)}" rx="3" />
+  html`<rect class="node__plate" x="${-each.hw}" y="${-each.up}" width="${2 * each.hw}" height="${round1(each.up + each.down)}" rx="${round1(Math.min(11, (each.up + each.down) / 2))}" />
       ${/* a whole book is a territory: a soft, uneven border about its title, faintly filled */ ""}
       ${each.territory && html`<path class="node__region" d="${region(each)}" />`}
       ${/* the essay at the centre, while it waits for its title, is marked out with a dashed line as a place yet to be surveyed */ ""}
       ${each.placeholder &&
-      html`<rect class="node__cartouche" x="${round1(-each.hw - 8)}" y="${round1(-each.up - 5)}" width="${round1(2 * each.hw + 16)}" height="${round1(each.up + each.down + 10)}" rx="7" />`}
+      html`<rect class="node__cartouche" x="${round1(-each.hw - 10)}" y="${round1(-each.up - 5)}" width="${round1(2 * each.hw + 20)}" height="${round1(each.up + each.down + 10)}" rx="${round1((each.up + each.down + 10) / 2)}" />`}
       <text y="${round1(each.first + each.size * 0.32)}" text-anchor="middle" font-size="${each.size}" ${lit(each)}>${words(each, marked)}</text>`;
 
-/* the size the figure behind the essay at the centre is drawn, in the units of the sheet: it is 560 by 1015 as it is kept */
-const FIGURE = { width: 248, height: 450 };
-
-/* the compass rose that stands beside the page's title, turned a little off true as one drawn by hand is */
-const COMPASS = html`<svg class="page-title__compass rose" viewBox="-16 -16 32 32" width="32" height="32" aria-hidden="true" focusable="false">
-  ${raw(rose(15))}
+/* the compass that stands beside the page's title, set down at a tilt: the ring it hangs by leans well to the east */
+const COMPASS = html`<svg class="page-title__compass rose" viewBox="-18 -18 36 36" width="36" height="36" aria-hidden="true" focusable="false">
+  ${raw(compass(10))}
 </svg>`;
 
-/**
- * The corpus, or with `focus` ({ id, reach, of }) the part of it around one
- * node. `layer` says which of its layers are drawn; `marked` that the pieces
- * which both show and tell are marked out, and the rest let fall back;
- * `missing` that a node was asked for which the corpus does not have; and
- * `arranging` that its keeper is dragging the titles to where they belong
- * and giving each its shape.
- *
- * The drawing is given the whole of the page, so that the essay at its
- * centre stands at the centre of the page: the title, the layers and the
- * buttons lie over its top, and over its bottom corner what is done to it,
- * with whatever has been chosen opening above that.
+/*
+ * The two sections the whole corpus is drawn in, the foundations over the apocrypha: what each
+ * is called, what is said where it has nothing in it yet, and how it is added to.
  */
-export function corpusPage({ session, graph, counts, people, layer = "all", marked = false, focus = null, missing = false, arranging = false }) {
-  // while the titles are being dragged the lines between them would be left behind, and are not drawn
-  const edges = arranging ? [] : [...graph.edges].sort((a, b) => EDGE_ORDER.indexOf(a.kind) - EDGE_ORDER.indexOf(b.kind));
+const SECTIONS = {
+  foundations: { name: "Foundations", none: "Nothing has been added to the foundations yet.", add: { href: "/submit", label: "Add Foundation" } },
+  apocrypha: { name: "Apocrypha", none: "Nothing has been written yet.", add: { href: "/write", label: "New Piece" } },
+};
+
+/**
+ * The corpus. The whole of it is drawn in two sections, one under the
+ * other: the foundations, and then the apocrypha, each on a sheet of its
+ * own about the essay at the centre, with its name over it and the way to
+ * add to it. `sheets` are those that are drawn, each { key, graph }: with
+ * `layer` one of the two, that one alone. Behind them all, and still while
+ * they pass over her, is the figure the essay at the centre is kept by: she
+ * is part of the page and not of either drawing, so she stands where she
+ * stands and is the size she is whichever section is shown, however it is
+ * zoomed, and while it is arranged.
+ *
+ * With `focus` ({ id, reach, of }) it is the part of the corpus around one
+ * node instead, on one sheet with no name over it. `marked` says that the
+ * pieces which both show and tell are marked out, and the rest let fall
+ * back; `missing` that a node was asked for which the corpus does not have;
+ * and `arranging` that its keeper is dragging the titles to where they
+ * belong and giving each its shape.
+ *
+ * Each drawing is given the whole width of the page and the height of the
+ * window: the page's title lies over the top of the first, the name of each
+ * section over its own, and over the bottom corner of each what is done to
+ * it, with whatever has been chosen opening above that.
+ */
+export function corpusPage({ session, sheets, counts, people, layer = "all", marked = false, focus = null, missing = false, arranging = false }) {
   const edits = may(session, "edit");
   // those who publish add to the corpus from here; nobody else adds to it at all
   const publishes = edits || may(session, "write");
@@ -175,9 +189,11 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
     </template>`;
   const view = (shown, href, label) =>
     shown ? html`<strong>${label}</strong>` : html`<a href="${href}">${label}</a>`;
-  const empty = graph.nodes.length === 0;
-  const centre = focus && graph.nodes.find((each) => each.id === focus.id);
+  const empty = sheets.every(({ graph }) => graph.nodes.length === 0);
+  const centre = focus && sheets[0].graph.nodes.find((each) => each.id === focus.id);
   const around = focus?.id ?? null;
+  // the whole corpus is what is drawn in sections, about the figure
+  const whole = !around;
   // the pieces that both show and tell can be marked out; it is offered where there is one to mark
   const marking =
     counts.showTell > 0 &&
@@ -186,9 +202,98 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
       ? html`<strong>✧ Show and Tell</strong> ·
           <a href="${corpusHref({ around, reach: focus?.reach, layer, people })}">Show all alike</a>`
       : html`<a href="${corpusHref({ around, reach: focus?.reach, layer, people, marked: true })}">✧ Show and Tell</a>`);
-  // what the contours close about: the essay in the middle, or the middle of the sheet where a part of the corpus is drawn
-  const middle = graph.origin ?? { x: graph.width / 2, y: graph.height / 2 };
-  const main = graph.origin && graph.nodes.find((each) => each.main);
+
+  /** what is done to a drawing, at its bottom right: the arranging of it and the zooming, and over them what has been chosen */
+  const corner = html`<div class="graph__corner">
+    <div class="graph__card" data-graph-card aria-live="polite" hidden></div>
+    <div class="graph__foot">
+      ${arranging
+        ? html`<div class="graph__arrange">
+            <form method="post" action="/corpus/arrange" data-arrange-form>
+              ${csrfField(session)}
+              <input type="hidden" name="places" value="" />
+              <input type="hidden" name="shapes" value="" />
+              <button class="button button--small" type="submit">Save</button>
+            </form>
+            <a class="compose__cancel" href="/corpus">Cancel</a>
+            ${/* not the same as saving: this forgets every place and shape that has ever been saved, and is asked about first */ ""}
+            <form method="post" action="/corpus/arrange">
+              ${csrfField(session)}
+              <input type="hidden" name="reset" value="1" />
+              <button
+                class="link link--quiet"
+                type="submit"
+                title="Forget every saved place and shape, and let the titles stand where they would by themselves"
+                data-confirm="Let every title go back to where it would stand by itself? Where you have set them, and the shapes you gave them, are forgotten."
+              >
+                Reset all
+              </button>
+            </form>
+          </div>`
+        : whole && edits && html`<a class="graph__arranges" href="/corpus?arrange=1">Arrange</a>`}
+      <div class="graph__tools" role="group" aria-label="Zoom" data-graph-tools hidden>
+        <button class="tool" type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button>
+        <button class="tool" type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button>
+        <button class="tool" type="button" data-zoom="fit" title="Show all of it">Fit</button>
+      </div>
+    </div>
+  </div>`;
+
+  /** one drawing: a sheet, with what is done to it over its corner */
+  const drawing = ({ key, graph }) => {
+    // while the titles are being dragged the lines between them would be left behind, and are not drawn
+    const edges = arranging ? [] : [...graph.edges].sort((a, b) => EDGE_ORDER.indexOf(a.kind) - EDGE_ORDER.indexOf(b.kind));
+    // what the contours close about: the essay in the middle, or the middle of the sheet where a part of the corpus is drawn
+    const middle = graph.origin ?? { x: graph.width / 2, y: graph.height / 2 };
+    return html`<div class="graph-frame">
+      <div
+        class="graph${marked && " graph--marked"}${whole && " graph--whole"}"
+        data-graph
+        ${key && raw(`data-layer="${key}"`)}
+        ${arranging && raw("data-arrange")}
+        ${graph.origin && raw(`data-origin="${graph.origin.x} ${graph.origin.y}"`)}
+        style="--grain:url(${asset("grain.png")})"
+      >
+        <svg
+          class="graph__sheet"
+          viewBox="0 0 ${graph.width} ${graph.height}"
+          role="group"
+          aria-label="A drawing of ${centre ? `what surrounds ${centre.label}` : key ? `the ${key}` : "the corpus"}"
+        >
+          ${/* the lie of the land: contour lines, faint, closing about the middle; every fourth is drawn a little firmer, as on a survey */ ""}
+          <g class="graph__contours" aria-hidden="true">
+            ${contours({ width: graph.width, height: graph.height, cx: middle.x, cy: middle.y }).map(
+              (d, i) => html`<path ${i % 4 === 3 && raw('class="is-index"')} d="${d}" />`
+            )}
+          </g>
+          <g>
+            ${edges.map(line)}
+          </g>
+          <g>
+            ${graph.nodes.map(node)}
+          </g>
+        </svg>
+      </div>
+      ${corner} ${graph.nodes.map(opens)}
+    </div>`;
+  };
+
+  /** a section of the whole corpus: its name and the way to add to it, over its drawing */
+  const section = (sheet) => {
+    const { name, none, add } = SECTIONS[sheet.key];
+    // a section with nothing of its own in it, the essay at the centre apart, says so under its name
+    const bare = sheet.graph.nodes.every((each) => each.main);
+    return html`<section class="corpus__section corpus__section--${sheet.key}" id="${sheet.key}" aria-labelledby="${sheet.key}-title">
+      <div class="corpus__section-head">
+        <div class="corpus__layer">
+          <h2 class="corpus__layer-name" id="${sheet.key}-title">${name}</h2>
+          ${bare && html`<p class="corpus__none">${none}</p>`}
+        </div>
+        ${publishes && html`<p class="page-head__acts"><a class="button button--small" href="${add.href}">${add.label}</a></p>`}
+      </div>
+      ${drawing(sheet)}
+    </section>`;
+  };
 
   return page({
     title: centre ? `Corpus · ${centre.label}` : "Corpus",
@@ -197,139 +302,75 @@ export function corpusPage({ session, graph, counts, people, layer = "all", mark
     current: "corpus",
     scripts: ["corpus"],
     main: html`
-      <div class="corpus" data-corpus>
+      <div class="corpus${whole && " corpus--whole"}" data-corpus>
+        ${/* behind everything, the figure the essay at the centre is kept by, cut out of her white ground and let fall back: she stays where she is while the sections pass */ ""}
+        ${whole && !empty && html`<img class="corpus__figure" src="${asset("figure.webp")}" alt="" width="560" height="1015" aria-hidden="true" data-corpus-figure />`}
         <div class="corpus__head">
-          <div class="corpus__title">
-            <h1 class="page-title">${COMPASS}Corpus</h1>
-            ${!empty &&
-            centre &&
-            html`<p class="graph__views graph__focus">
-              Around <a href="${centre.href}"><strong>${centre.label}</strong></a
-              >:
-              ${REACH_WORDS.map(
-                ([reach, name], i) =>
-                  html`${i > 0 && " · "}${view(focus.reach === reach, corpusHref({ around, reach, people, marked }), name)}`
-              )}
-              <span class="graph__all">
-                ${graph.nodes.length} of ${focus.of} shown · <a href="${corpusHref({ marked })}">The whole corpus</a>
-              </span>
-            </p>`}
-            ${!empty &&
-            !arranging &&
-            (!around || marking) &&
-            html`<p class="graph__views">
-              ${!around &&
-              html`Show:
-                ${LAYERS.map(([key, name], i) => html`${i > 0 && " · "}${view(layer === key, corpusHref({ layer: key, marked }), name)}`)}`}
-              ${marking && html`${!around && html`<span class="graph__sep" aria-hidden="true"> · </span>`}${marking}`}
-            </p>`}
-          </div>
-          ${publishes &&
+          <h1 class="page-title page-title--corpus">${COMPASS}<span>Corpus</span></h1>
+          ${!empty &&
+          centre &&
+          html`<p class="graph__views graph__focus">
+            Around <a href="${centre.href}"><strong>${centre.label}</strong></a
+            >:
+            ${REACH_WORDS.map(
+              ([reach, name], i) =>
+                html`${i > 0 && " · "}${view(focus.reach === reach, corpusHref({ around, reach, people, marked }), name)}`
+            )}
+            <span class="graph__all">
+              ${sheets[0].graph.nodes.length} of ${focus.of} shown · <a href="${corpusHref({ marked })}">The whole corpus</a>
+            </span>
+          </p>`}
+          ${!empty &&
+          !arranging &&
+          (whole || marking) &&
+          html`<p class="graph__views">
+            ${whole &&
+            html`Show:
+              ${LAYERS.map(([key, name], i) => html`${i > 0 && " · "}${view(layer === key, corpusHref({ layer: key, marked }), name)}`)}`}
+            ${marking && html`${whole && html`<span class="graph__sep" aria-hidden="true"> · </span>`}${marking}`}
+          </p>`}
+          ${/* around one piece there are no sections to add to, and both ways of adding stand with the title */ ""}
+          ${!whole &&
+          publishes &&
           html`<p class="page-head__acts">
             <a class="button button--small" href="/write">New Piece</a>
-            <a class="button button--quiet button--small" href="/submit">Foundation</a>
+            <a class="button button--small" href="/submit">Add Foundation</a>
           </p>`}
         </div>
         ${missing && notice("That is not in the corpus: it has nothing published to its name yet. Here is all of it.", "ok")}
-        ${empty
-          ? html`<p class="empty">Nothing has been published yet, so there is nothing to draw.</p>`
-          : html`
-              <div class="graph-frame">
-                <div
-                  class="graph${marked && " graph--marked"}${!around && " graph--whole"}"
-                  data-graph
-                  ${arranging && raw("data-arrange")}
-                  ${graph.origin && raw(`data-origin="${graph.origin.x} ${graph.origin.y}"`)}
-                  style="--grain:url(${asset("grain.png")})"
-                >
-                  <svg
-                    class="graph__sheet"
-                    viewBox="0 0 ${graph.width} ${graph.height}"
-                    role="group"
-                    aria-label="A drawing of ${centre ? `what surrounds ${centre.label}` : "the corpus"}"
-                  >
-                    <defs>
-                      ${/* a piece grafted onto an earlier author's work is lettered from the teal of the one into the green of the other */ ""}
-                      <linearGradient id="graft" x1="0" y1="0" x2="1" y2="0">
-                        <stop class="graft__from" offset="0.08" />
-                        <stop class="graft__to" offset="0.92" />
-                      </linearGradient>
-                      ${/* the glow behind a title of the foundations: its own letters, blurred and lit, laid under it */ ""}
-                      <filter id="glow" x="-12%" y="-50%" width="124%" height="200%">
-                        <feGaussianBlur in="SourceAlpha" stdDeviation="2.4" result="blur" />
-                        <feFlood class="glow__light" result="light" />
-                        <feComposite in="light" in2="blur" operator="in" result="halo" />
-                        <feMerge>
-                          <feMergeNode in="halo" />
-                          <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                      </filter>
-                    </defs>
-                    ${/* the lie of the land: contour lines, faint, closing about the middle; every fourth is drawn a little firmer, as on a survey */ ""}
-                    <g class="graph__contours" aria-hidden="true">
-                      ${contours({ width: graph.width, height: graph.height, cx: middle.x, cy: middle.y }).map(
-                        (d, i) => html`<path ${i % 4 === 3 && raw('class="is-index"')} d="${d}" />`
-                      )}
-                    </g>
-                    ${/* behind the essay at the centre, the figure it is kept by, cut out of her white ground and let fall back */ ""}
-                    ${main &&
-                    html`<image
-                      class="graph__figure"
-                      href="${asset("figure.webp")}"
-                      x="${round1(main.x - FIGURE.width / 2)}"
-                      y="${round1(main.y - FIGURE.height * 0.46)}"
-                      width="${FIGURE.width}"
-                      height="${FIGURE.height}"
-                      aria-hidden="true"
-                    />`}
-                    <g>
-                      ${edges.map(line)}
-                    </g>
-                    <g>
-                      ${graph.nodes.map(node)}
-                    </g>
-                  </svg>
-                </div>
-                <div class="graph__corner">
-                  <div class="graph__card" data-graph-card aria-live="polite" hidden></div>
-                  ${arranging &&
-                  html`<p class="graph__how" data-arrange-how hidden>
-                    Click titles to select them, or hold Shift and drag across several. Drag one to move all that are selected. Drag the
-                    edge of a selected title to reshape it.
-                  </p>`}
-                  <div class="graph__foot">
-                    ${arranging
-                      ? html`<div class="graph__arrange">
-                          <form method="post" action="/corpus/arrange" data-arrange-form>
-                            ${csrfField(session)}
-                            <input type="hidden" name="places" value="" />
-                            <input type="hidden" name="shapes" value="" />
-                            <button class="button" type="submit">Save</button>
-                          </form>
-                          <a class="compose__cancel" href="/corpus">Cancel</a>
-                          <form method="post" action="/corpus/arrange">
-                            ${csrfField(session)}
-                            <input type="hidden" name="reset" value="1" />
-                            <button
-                              class="link link--quiet"
-                              type="submit"
-                              data-confirm="Let every title go back to where it would stand by itself? Where you have set them, and the shapes you gave them, are forgotten."
-                            >
-                              Start again
-                            </button>
-                          </form>
-                        </div>`
-                      : !around && edits && html`<a class="graph__arranges" href="/corpus?arrange=1">Arrange</a>`}
-                    <div class="graph__tools" role="group" aria-label="Zoom" data-graph-tools hidden>
-                      <button class="tool" type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button>
-                      <button class="tool" type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button>
-                      <button class="tool" type="button" data-zoom="fit" title="Show all of it">Fit</button>
-                    </div>
-                  </div>
-                </div>
-                ${graph.nodes.map(opens)}
-              </div>
-            `}
+        ${empty && html`<p class="empty">Nothing has been published yet, so there is nothing to draw.</p>`}
+        ${!empty &&
+        html`
+          ${/* what the titles are lit and filled with, drawn once for every sheet on the page to point at */ ""}
+          <svg class="graph__defs" width="0" height="0" aria-hidden="true" focusable="false">
+            <defs>
+              ${/* a piece grafted onto an earlier author's work is lettered from the teal of the one into the green of the other */ ""}
+              <linearGradient id="graft" x1="0" y1="0" x2="1" y2="0">
+                <stop class="graft__from" offset="0.08" />
+                <stop class="graft__to" offset="0.92" />
+              </linearGradient>
+              ${/* the glow behind a title of the foundations: its own letters, blurred and lit, laid under it */ ""}
+              <filter id="glow" x="-12%" y="-50%" width="124%" height="200%">
+                <feGaussianBlur in="SourceAlpha" stdDeviation="2.4" result="blur" />
+                <feFlood class="glow__light" result="light" />
+                <feComposite in="light" in2="blur" operator="in" result="halo" />
+                <feMerge>
+                  <feMergeNode in="halo" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+          </svg>
+          ${whole ? sheets.map(section) : drawing(sheets[0])}
+        `}
+        ${/* with the corpus empty there is still the way to begin it */ ""}
+        ${empty &&
+        whole &&
+        publishes &&
+        html`<p class="page-head__acts page-head__acts--end">
+          <a class="button button--small" href="/write">New Piece</a>
+          <a class="button button--small" href="/submit">Add Foundation</a>
+        </p>`}
       </div>
     `,
   });
