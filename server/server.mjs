@@ -52,7 +52,7 @@
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { config, REPO_ROOT, SERVER_ROOT } from "./src/config.mjs";
-import { adminLog, notes, posts, revisions, users } from "./src/db.mjs";
+import { adminLog, notes, posts, remarks, revisions, users } from "./src/db.mjs";
 import { changes } from "./src/diff.mjs";
 import {
   burnPassword,
@@ -97,6 +97,7 @@ import { corpusRoutes, editWork, saveWork } from "./src/routes-corpus.mjs";
 import { projectRoutes } from "./src/routes-projects.mjs";
 import { invitationsView, keepMemberNumber, memberNumber, numberRoutes, textsOf } from "./src/routes-numbers.mjs";
 import { pushRoutes } from "./src/routes-push.mjs";
+import { houseRoutes } from "./src/routes-house.mjs";
 import { relayRoutes } from "./src/routes-relay.mjs";
 import * as relay from "./src/relay.mjs";
 import { markNamed, markNote, markSvg, markWords } from "./src/mark.mjs";
@@ -106,7 +107,7 @@ import { paced, sweepPace } from "./src/pace.mjs";
 import { editable, renderPost, typeset } from "./src/render.mjs";
 import { find } from "./src/search.mjs";
 import { EDIT_ROLES, NEW_ROLE, readRole, roles } from "./src/roles.mjs";
-import { readStage } from "./src/status.mjs";
+import { readStage, stageOf } from "./src/status.mjs";
 import { svgOf } from "./src/tex.mjs";
 import {
   accountPage,
@@ -115,9 +116,11 @@ import {
   errorPage,
   historyPage,
   memberPage,
+  MOST_REMARK,
   permissionsPage,
   picturePage,
   postPage,
+  remarkList,
   scribePage,
   searchPage,
   signInPage,
@@ -261,7 +264,7 @@ router.post("/p/:id/status", member, form, (ctx) => {
   else {
     const stage = readStage(chosen);
     if (!stage) throw new HttpError(400, "There is no such status.");
-    if (stage !== post.stage) posts.setStage(post.id, stage);
+    if (stage !== stageOf(post)) posts.setStage(post.id, stage);
   }
   backToList(ctx);
 });
@@ -487,7 +490,7 @@ router.get("/p/:id/edit", member, (ctx) => {
   const post = ownPost(ctx);
   // a work is changed with the form it was added with
   if (post.kind === "work") return editWork(ctx, post);
-  send(ctx.res, 200, writePage({ session: ctx.session, post, centre: atCentre(post) }));
+  send(ctx.res, 200, writePage({ session: ctx.session, post, centre: atCentre(post), remarks: remarksOf(ctx, post) }));
 });
 
 router.post("/p/:id/edit", member, form, (ctx) => {
@@ -495,7 +498,7 @@ router.post("/p/:id/edit", member, form, (ctx) => {
   if (post.kind === "work") return saveWork(ctx, post);
   const { values, status, stage, curation, error } = readPost(ctx, post);
   const again = (code, message) =>
-    send(ctx.res, code, writePage({ session: ctx.session, post, centre: atCentre(post), values, error: message }));
+    send(ctx.res, code, writePage({ session: ctx.session, post, centre: atCentre(post), values, error: message, remarks: remarksOf(ctx, post) }));
   if (error) return again(422, error);
   // the form says which saving of the post it began from; if someone has saved since, say so
   // rather than write over what they did. Sent again from this page, it goes through.
@@ -509,6 +512,55 @@ router.post("/p/:id/edit", member, form, (ctx) => {
   if (curation) posts.curate(post.id, curation);
   postSaved(post.id, { by: ctx.session.user.id, summary: values.summary });
   redirect(ctx.res, `/p/${post.id}`);
+});
+
+/* ------------------------------------------------------ internal comments */
+
+/*
+ * What those who edit say to one another about a piece, where it is edited. They are for the
+ * admins and the sub-admins who edit, and for nobody else: not for the other members, and not for
+ * whoever wrote the piece, unless they edit too.
+ */
+
+/** the internal comments of a piece, for those who edit; nothing, which shows nothing, for anyone else */
+const remarksOf = (ctx, post) => (may(ctx, "edit") ? remarks.byPost(post.id) : null);
+
+/** after one of them changed: the list as it now is, for the page that asked from its script, or the page again */
+const remarksNow = (ctx, postId) =>
+  wantsJson(ctx.req)
+    ? sendJson(ctx.res, 200, { html: String(remarkList({ session: ctx.session, remarks: remarks.byPost(postId) })) })
+    : redirect(ctx.res, `/p/${postId}/edit#comments`);
+
+/** a comment that is there, on a piece that is */
+function remarkAsked(ctx) {
+  const found = remarks.byId(numericId(ctx.params.id));
+  if (!found || !posts.byId(found.post_id)) throw new HttpError(404, "That comment is no longer here.");
+  return found;
+}
+
+router.post("/p/:id/comments", allowed("edit"), form, (ctx) => {
+  const post = visiblePost(ctx);
+  if (post.kind === "work") throw new HttpError(404, NOT_FOUND);
+  const body = text(ctx, "body").trim();
+  const quote = field(ctx, "quote").replace(/\s+/g, " ").slice(0, 600);
+  if (!body) throw new HttpError(422, "Write the comment first.");
+  if (body.length > MOST_REMARK) throw new HttpError(422, `Keep a comment under ${MOST_REMARK} characters.`);
+  remarks.add({ postId: post.id, userId: ctx.session.user.id, quote, body });
+  remarksNow(ctx, post.id);
+});
+
+router.post("/comments/:id/resolve", allowed("edit"), form, (ctx) => {
+  const found = remarkAsked(ctx);
+  remarks.resolve(found.id, field(ctx, "to") === "open" ? null : ctx.session.user.id);
+  remarksNow(ctx, found.post_id);
+});
+
+router.post("/comments/:id/remove", allowed("edit"), form, (ctx) => {
+  const found = remarkAsked(ctx);
+  if (!isAdmin(ctx) && found.user_id !== ctx.session.user.id)
+    throw new HttpError(403, "Only whoever made a comment, or an admin, can delete it.");
+  remarks.remove(found.id, ctx.session.user.id);
+  remarksNow(ctx, found.post_id);
 });
 
 /** how a text will look, for the preview beside the editor */
@@ -650,16 +702,21 @@ router.post("/p/:id/delete", member, form, (ctx) => {
 router.get("/m/:username", member, (ctx) => {
   const person = users.byUsername(ctx.params.username);
   if (!person) throw new HttpError(404, "There is no member by that name.");
+  const pinned = posts.pinned()?.id ?? null;
   send(
     ctx.res,
     200,
     memberPage({
       session: ctx.session,
       person,
-      // a piece put here for someone else, with a letter after its title to say so, is not this member's writing
-      posts: posts.byAuthor(person.id).filter((post) => !post.hand),
+      // What a member wrote: the pieces written here that are theirs, in the order Editorial lists them, the one
+      // pinned there first. A piece put here for someone else, with a letter after its title to say so, is not
+      // this member's writing; nor is a work of the foundations, which they added and somebody else made.
+      posts: posts
+        .byAuthor(person.id)
+        .filter((post) => !post.hand && post.kind !== "work" && post.layer !== "foundations")
+        .sort((a, b) => (b.id === pinned) - (a.id === pinned) || a.position - b.position || b.id - a.id),
       notes: notes.byUser(person.id),
-      main: users.main()?.id === person.id,
     })
   );
 });
@@ -978,6 +1035,7 @@ corpusRoutes(router);
 pushRoutes(router);
 numberRoutes(router);
 relayRoutes(router);
+houseRoutes(router);
 // the projects have a conversation each, which is there when the conversations are
 if (config.messages) chatRoutes(router);
 if (config.projects) projectRoutes(router);

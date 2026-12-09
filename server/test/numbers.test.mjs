@@ -245,7 +245,7 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
     // and in full where it is changed
     assert.match(await read(`/invitations/${ada.id}`, who), /value="\+14155550101"/);
     // someone is invited from a page of its own, which the list leads to, and the texts are kept on another
-    assert.match(page, /<a class="button button--small" href="\/invitations\/new">Invite<\/a>/);
+    assert.match(page, /<a class="button button--small" href="\/invitations\/new">Add Member<\/a>/);
     assert.match(page, /href="\/invitations\/texts"/);
     for (const path of ["/invitations/new", "/invitations/texts"]) assert.equal((await get(path, who)).status, 200, path);
     // the menu leads there, and so does where the members used to be listed
@@ -847,7 +847,7 @@ test("someone is invited with a screen name proposed for them, an address and a 
   assert.equal(sentTo(await post(`/invitations/roles/${roleId("Acolyte")}/remove`, "zan")), "/invitations/roles?done=role-gone");
   assert.equal(numbers.contacts.byId(nel.id).title, null);
   for (const name of ["Novice", "Reverend Mother"]) sentTo(await post(`/invitations/roles/${roleId(name)}/remove`, "zan"));
-  assert.doesNotMatch(await read("/invitations/new", "zan"), /Acolyte|Novice|Reverend Mother/);
+  assert.doesNotMatch(await read("/invitations/new", "zan"), /<option[^>]*>\s*(Acolyte|Novice|Reverend Mother)/);
   assert.equal((await post(`/invitations/${nel.id}/role`, "zan", { role: "Acolyte" })).status, 422);
   assert.equal((await post("/invitations/roles/999999", "zan", { name: "Nothing" })).status, 404);
   // the roles are the admins' to change: to anyone else the page is not there
@@ -1057,7 +1057,7 @@ test("unless they are asked for the forum sends no texts: the pages they are wri
     assert.match(log, /<h1 class="page-title">Member Log<\/h1>/);
     assert.match(log, new RegExp(waiting.name));
     assert.match(log, /•+ \d{4}/);
-    assert.match(log, /<a class="button button--small" href="\/invitations\/new">Invite<\/a>/);
+    assert.match(log, /<a class="button button--small" href="\/invitations\/new">Add Member<\/a>/);
     assert.doesNotMatch(log, /href="\/invitations\/texts"|\/tell"|Text them|Text once more/);
     // the pages the texts were written and sent from are not there, even for the main admin
     assert.equal((await ask("/invitations/texts")).status, 404);
@@ -1127,10 +1127,11 @@ test("without a key no number is taken, and without a texting account nothing is
     assert.match(said, /Cy Vane/);
     assert.match(said, /<td class="numbers__number">\s*sealed/);
     assert.doesNotMatch(said, /•|name="number"|\/tell"/);
-    // where someone is invited, and where the texts are kept, say why; and there is nowhere to type a number or an address
+    // where someone is added there is nowhere to type a number or an address, and nothing is said of it: they are added by a
+    // link alone. Where the texts are kept says why
     const inviting = await (await ask("/invitations/new")).text();
-    assert.match(inviting, /NUMBERS_KEY is not set/);
-    assert.doesNotMatch(inviting, /name="number"|name="email"/);
+    assert.match(inviting, /<h1 class="page-title">Add Member<\/h1>/);
+    assert.doesNotMatch(inviting, /name="number"|name="email"|NUMBERS_KEY/);
     assert.match(await (await ask("/invitations/texts")).text(), /NUMBERS_KEY is not set/);
     const before = numbers.contacts.count();
     assert.equal((await ask("/invitations", { name: "Hal Ives", number: "+14155550108" })).status, 422);

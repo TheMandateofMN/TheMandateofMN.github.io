@@ -160,6 +160,11 @@ export const config = {
   // And the buttons of the editor that put something into a piece, with the list of the ways the editor can
   // show it: a piece is written on the page as it will look, with its headings, its lists and its emphasis.
   editorTools: (process.env.EDITOR_TOOLS || "").toLowerCase() === "on",
+  // The house: the calendar of what happens there, the board beside it and the map of its rooms, which the
+  // admins keep. It is there unless it is switched off (HOUSE=off), when what was kept in it stays as it is.
+  house: (process.env.HOUSE || "").toLowerCase() !== "off",
+  // where the house is, for what day it is there: the name of a time zone, as "Europe/London" is one
+  houseZone: process.env.HOUSE_TZ || "America/Los_Angeles",
   // what the numbers of those who are invited are sealed with; and the account that texts them
   numbersKey: process.env.NUMBERS_KEY || "",
   sms: {
