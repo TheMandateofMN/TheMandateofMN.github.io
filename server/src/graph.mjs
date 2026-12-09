@@ -45,8 +45,12 @@ const STAR = 1.1;
 const FOLD = 1.5;
 const MARGIN = { top: 24, side: 28, bottom: 14 };
 
-/* the essay at the centre is set this tall */
-const MAIN_SIZE = 23;
+/* the essay at the centre is set this tall: larger than any title about it */
+const MAIN_SIZE = 31;
+/* under it, small and in italics, whom all of it is for: a line of this part of the title's size, taking this part of a line's room */
+export const MOTTO = "For future humans";
+const MOTTO_SIZE = 0.47;
+const MOTTO_ROW = 0.62;
 /* a title is broken into lines about this many letters long, and into no more lines than this */
 const LINE = 18;
 const MAIN_LINE = 24;
@@ -142,11 +146,15 @@ export function measured(node) {
       (i === last && !node.extent ? fold : 0)
   );
   if (node.extent) widths.push(0.86 * node.extent.length + fold);
-  const rows = widths.length;
+  // and under the essay at the centre, the small line that says whom it is for
+  const motto = node.main ? MOTTO : null;
+  if (motto) widths.push(MOTTO_SIZE * 0.92 * motto.length);
+  const rows = widths.length - (motto ? 1 - MOTTO_ROW : 0);
   const high = (rows * lead) / 2 + 3;
   return {
     ...node,
     lines,
+    ...(motto && { motto, mottoSize: round1(size * MOTTO_SIZE), mottoLead: round1(lead * 0.72) }),
     r,
     size,
     lead,

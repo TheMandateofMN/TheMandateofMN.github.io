@@ -4,7 +4,7 @@
  * of the foundations, and the essay it is drawn around.
  */
 
-import { posts } from "./db.mjs";
+import { posts, users } from "./db.mjs";
 import { allowed, field, form, may, member, numericId, publisher } from "./gate.mjs";
 import { FURTHEST, layout, measured, NARROWEST, scatter, WIDEST } from "./graph.mjs";
 import { HttpError, redirect, send, sendJson } from "./http.mjs";
@@ -35,6 +35,19 @@ function setOut({ nodes, edges }, how) {
 
 /** one layer of the whole corpus, on a sheet of its own: its titles all the way round the essay at the centre */
 const ring = (nodes, edges) => scatter(nodes, edges, { ring: true });
+
+/**
+ * While a section is arranged, each of its titles is told where it would stand had none of them
+ * been given a place: about the centre, half of them to the left of it and half to the right.
+ * It is measured from the centre, as a place is. The page can set them all there at once, for
+ * its keeper to begin from; nothing is kept by that until it is saved.
+ */
+function withHomes(nodes, { nodes: all, edges }) {
+  const bare = scatter(all.map((node) => ({ ...node, place: null })), edges, { ring: true });
+  const round1 = (value) => Math.round(value * 10) / 10;
+  const homes = new Map(bare.nodes.map((node) => [node.id, { x: round1(node.x - bare.origin.x), y: round1(node.y - bare.origin.y) }]));
+  return nodes.map((node) => ({ ...node, home: homes.get(node.id) }));
+}
 
 /* the two sections the whole corpus is drawn in, in the order they stand on the page */
 const SECTIONS = ["foundations", "apocrypha"];
@@ -144,6 +157,18 @@ export function corpusRoutes(router) {
     // can only be looked around with the members showing
     const people = Boolean(around) && (query.get("show") === "people" || around[0] === "u");
     const arranging = !around && query.get("arrange") === "1" && may(ctx, "edit");
+    // ?by=name lights up what that member wrote, in the whole corpus as it is: the pieces written here that are
+    // theirs, and not what they put here for someone else or the works they added, which somebody else made
+    const author = !around && !arranging && query.get("by") ? users.byUsername(query.get("by")) : null;
+    const lit = author && {
+      name: author.name,
+      ids: new Set(
+        posts
+          .byAuthor(author.id)
+          .filter((post) => !post.hand && post.kind !== "work")
+          .map((post) => `p${post.id}`)
+      ),
+    };
     // every title is there to be dragged, whichever layer was being looked at
     const layer = (!around && !arranging && Object.hasOwn(LAYERS, query.get("layer")) && LAYERS[query.get("layer")]) || "all";
     const whole = graphData({ people, apocrypha: layer !== "foundations", foundations: layer !== "apocrypha" });
@@ -152,10 +177,11 @@ export function corpusRoutes(router) {
     // the centre on a sheet of its own, every title where it was put
     const sheets = part
       ? [{ key: null, graph: setOut(part, layout) }]
-      : SECTIONS.filter((key) => layer === "all" || layer === key).map((key) => ({
-          key,
-          graph: setOut(graphData({ apocrypha: key === "apocrypha", foundations: key === "foundations" }), ring),
-        }));
+      : SECTIONS.filter((key) => layer === "all" || layer === key).map((key) => {
+          const data = graphData({ apocrypha: key === "apocrypha", foundations: key === "foundations" });
+          const graph = setOut(data, ring);
+          return { key, graph: arranging ? { ...graph, nodes: withHomes(graph.nodes, data) } : graph };
+        });
     send(
       ctx.res,
       200,
@@ -169,6 +195,7 @@ export function corpusRoutes(router) {
         focus: part ? { id: around, reach, of: whole.nodes.length } : null,
         missing: Boolean(around && !part),
         arranging,
+        lit: lit && lit.ids.size > 0 ? lit : null,
       })
     );
   });

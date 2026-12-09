@@ -61,13 +61,15 @@ function words(each, marked) {
     each.hand && { text: each.hand, name: "hand", raised: true, size: small },
     // the type of thing a work is, kept under its title, small and faint
     each.extent && { text: each.extent, name: "extent", size: round1(each.size * 0.74), under: true },
-    each.annotation && { text: "▾", name: "fold", size: round1(each.size * 0.8), gap: 3 },
+    each.annotation && { text: "▾", name: "fold", size: round1(each.size * (each.motto ? 0.55 : 0.8)), gap: 3 },
+    // under the essay at the centre, small and in italics, whom it is for
+    each.motto && { text: each.motto, name: "motto", size: each.mottoSize, under: true, lead: each.mottoLead },
   ].filter(Boolean);
   let lifted = false;
   return parts.map((part) => {
     // a part is raised or let down by as much as the one before it was not; one that is under begins a line
     const up = Boolean(part.raised);
-    const dy = round1((up === lifted ? 0 : up ? -raise : raise) + (part.under ? each.lead : 0));
+    const dy = round1((up === lifted ? 0 : up ? -raise : raise) + (part.under ? (part.lead ?? each.lead) : 0));
     lifted = up;
     return html`<tspan class="node__${part.name}" ${part.under && raw('x="0"')} ${dy !== 0 && raw(`dy="${dy}"`)} ${part.gap && raw(`dx="${part.gap}"`)} ${part.size &&
       raw(`font-size="${part.size}"`)}>${part.text}</tspan>`;
@@ -111,6 +113,9 @@ const COMPASS = html`<svg class="page-title__compass rose" viewBox="-18 -18 36 3
   ${raw(compass(10))}
 </svg>`;
 
+/* the land the whole corpus lies on: as much of it as any window shows, with the centre in its middle */
+const LAND = { width: 2800, height: 1900 };
+
 /*
  * The two sections the whole corpus is drawn in, the foundations over the apocrypha: what each
  * is called, what is said where it has nothing in it yet, and how it is added to.
@@ -135,15 +140,16 @@ const SECTIONS = {
  * node instead, on one sheet with no name over it. `marked` says that the
  * pieces which both show and tell are marked out, and the rest let fall
  * back; `missing` that a node was asked for which the corpus does not have;
- * and `arranging` that its keeper is dragging the titles to where they
- * belong and giving each its shape.
+ * `arranging` that its keeper is dragging the titles to where they
+ * belong and giving each its shape; and `lit` ({ name, ids }) that the
+ * pieces one member wrote are lit up, the corpus otherwise as it is.
  *
  * Each drawing is given the whole width of the page and the height of the
  * window: the page's title lies over the top of the first, the name of each
  * section over its own, and over the bottom corner of each what is done to
  * it, with whatever has been chosen opening above that.
  */
-export function corpusPage({ session, sheets, counts, people, layer = "all", marked = false, focus = null, missing = false, arranging = false }) {
+export function corpusPage({ session, sheets, counts, people, layer = "all", marked = false, focus = null, missing = false, arranging = false, lit: glowing = null }) {
   const edits = may(session, "edit");
   // those who publish add to the corpus from here; nobody else adds to it at all
   const publishes = edits || may(session, "write");
@@ -156,13 +162,14 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
   const node = (each) => {
     const person = each.kind === "person";
     const open = html`<a
-      class="node node--${each.kind}${coloured(each)}${focus?.id === each.id && " is-centre"}${marked && each.showTell && " is-marked"}"
+      class="node node--${each.kind}${coloured(each)}${focus?.id === each.id && " is-centre"}${marked && each.showTell && " is-marked"}${glowing?.ids.has(each.id) && " is-lit"}"
       href="${each.href}"
       data-id="${each.id}"
       data-name="${each.name}"
       ${each.kind === "work" && html`data-by="${each.by}"`}
       ${each.main && raw("data-main")}
       ${arranging && each.wrap && raw(`data-wrap="${each.wrap}"`)}
+      ${arranging && each.home && raw(`data-home="${each.home.x} ${each.home.y}"`)}
       transform="translate(${each.x} ${each.y})"
       aria-label="${each.detail}"
     >
@@ -216,6 +223,16 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
               <button class="button button--small" type="submit">Save</button>
             </form>
             <a class="compose__cancel" href="/corpus">Cancel</a>
+            ${/* sets the titles of this drawing about the centre, as they would stand had none been placed: nothing is kept until it is saved */ ""}
+            <button
+              class="link link--quiet"
+              type="button"
+              data-arrange-centre
+              title="Set the titles of this section about the centre, half to the left of it and half to the right. Nothing is kept until you save."
+              hidden
+            >
+              Centre all
+            </button>
             ${/* not the same as saving: this forgets every place and shape that has ever been saved, and is asked about first */ ""}
             <form method="post" action="/corpus/arrange">
               ${csrfField(session)}
@@ -239,6 +256,8 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
     </div>
   </div>`;
 
+  const ring = (d, i) => html`<path ${i % 4 === 3 && raw('class="is-index"')} d="${d}" />`;
+
   /** one drawing: a sheet, with what is done to it over its corner */
   const drawing = ({ key, graph }) => {
     // while the titles are being dragged the lines between them would be left behind, and are not drawn
@@ -247,7 +266,7 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
     const middle = graph.origin ?? { x: graph.width / 2, y: graph.height / 2 };
     return html`<div class="graph-frame">
       <div
-        class="graph${marked && " graph--marked"}${whole && " graph--whole"}"
+        class="graph${marked && " graph--marked"}${whole && " graph--whole"}${glowing && " graph--lit"}"
         data-graph
         ${key && raw(`data-layer="${key}"`)}
         ${arranging && raw("data-arrange")}
@@ -260,12 +279,12 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
           role="group"
           aria-label="A drawing of ${centre ? `what surrounds ${centre.label}` : key ? `the ${key}` : "the corpus"}"
         >
-          ${/* the lie of the land: contour lines, faint, closing about the middle; every fourth is drawn a little firmer, as on a survey */ ""}
-          <g class="graph__contours" aria-hidden="true">
-            ${contours({ width: graph.width, height: graph.height, cx: middle.x, cy: middle.y }).map(
-              (d, i) => html`<path ${i % 4 === 3 && raw('class="is-index"')} d="${d}" />`
-            )}
-          </g>
+          ${/* the lie of the land: contour lines, faint, closing about the middle; every fourth is drawn a little firmer, as on a survey.
+               Behind the whole corpus they are drawn once, on the page itself, and stay where they are as the figure does */ ""}
+          ${!whole &&
+          html`<g class="graph__contours" aria-hidden="true">
+            ${contours({ width: graph.width, height: graph.height, cx: middle.x, cy: middle.y }).map(ring)}
+          </g>`}
           <g>
             ${edges.map(line)}
           </g>
@@ -304,6 +323,12 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
     main: html`
       <div class="corpus${whole && " corpus--whole"}" data-corpus>
         ${/* behind everything, the figure the essay at the centre is kept by, cut out of her white ground and let fall back: she stays where she is while the sections pass */ ""}
+        ${/* and about where she stands, the contour lines of the whole corpus: one set of them, still, whichever section is passing */ ""}
+        ${whole &&
+        !empty &&
+        html`<svg class="corpus__contours graph__contours" viewBox="0 0 ${LAND.width} ${LAND.height}" width="${LAND.width}" height="${LAND.height}" aria-hidden="true" focusable="false">
+          ${contours({ ...LAND, cx: LAND.width / 2, cy: LAND.height / 2 }).map(ring)}
+        </svg>`}
         ${whole && !empty && html`<img class="corpus__figure" src="${asset("figure.webp")}" alt="" width="560" height="1015" aria-hidden="true" data-corpus-figure />`}
         <div class="corpus__head">
           <h1 class="page-title page-title--corpus">${COMPASS}<span>Corpus</span></h1>
@@ -328,6 +353,11 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
             html`Show:
               ${LAYERS.map(([key, name], i) => html`${i > 0 && " · "}${view(layer === key, corpusHref({ layer: key, marked }), name)}`)}`}
             ${marking && html`${whole && html`<span class="graph__sep" aria-hidden="true"> · </span>`}${marking}`}
+          </p>`}
+          ${/* whose writing is lit up, where a member's page led here */ ""}
+          ${glowing &&
+          html`<p class="graph__views graph__lit">
+            What <strong>${glowing.name}</strong> wrote is lit · <a href="${corpusHref({ layer, marked })}">Show all alike</a>
           </p>`}
           ${/* around one piece there are no sections to add to, and both ways of adding stand with the title */ ""}
           ${!whole &&

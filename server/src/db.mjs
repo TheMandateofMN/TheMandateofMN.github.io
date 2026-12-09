@@ -765,6 +765,89 @@ const MIGRATIONS = [
   -- a chat kept there (bin/stream-import.mjs). Nothing is said of those written on Stream.
   ALTER TABLE thoughts ADD COLUMN origin TEXT;
   `,
+
+  // 23: a piece that needs review
+  `
+  -- A piece that was drafted and waits to be read by someone else is said to need review. The
+  -- column how far along a piece is was made to hold four stages and no other, and a table that
+  -- so much else points at is not made again for the sake of a fifth: such a piece is kept as
+  -- drafted, which it is, with this beside it to say that it waits. Nothing that is there changes.
+  ALTER TABLE posts ADD COLUMN review INTEGER NOT NULL DEFAULT 0 CHECK (review IN (0, 1));
+  `,
+
+  // 24: what those who edit say to one another about a piece
+  `
+  -- A comment on a piece, made where it is edited and seen only there, by those who edit: about
+  -- the whole of it, or about the words that were selected when it was made. It can be marked as
+  -- dealt with, and taken away by whoever made it or by an admin, one at a time; one taken away
+  -- is kept, as a margin note is, with who took it away and when.
+  CREATE TABLE post_comments (
+    id          INTEGER PRIMARY KEY,
+    post_id     INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    quote       TEXT,
+    body        TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    resolved_at TEXT,
+    resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    removed_at  TEXT,
+    removed_by  INTEGER REFERENCES users(id) ON DELETE SET NULL
+  );
+  CREATE INDEX post_comments_by_post ON post_comments (post_id, id);
+  `,
+
+  // 25: the house: its calendar, the board beside it, and its rooms
+  `
+  -- What happens at the house, and when: an event, or one of the plain occasions of a household
+  -- (a cleaning, the day the bins go out, the water being off). It is on a day, at a time if it
+  -- has one, and may come round again every week, every two, or every month, until a last day
+  -- if it has one. An event may be for one of the two layers; of an outer-layer event the page
+  -- people sign up on may be kept too.
+  CREATE TABLE house_events (
+    id         INTEGER PRIMARY KEY,
+    day        TEXT NOT NULL,
+    time       TEXT,
+    title      TEXT NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'event',
+    layer      TEXT,
+    repeats    TEXT,
+    until      TEXT,
+    link       TEXT,
+    note       TEXT,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX house_events_by_day ON house_events (day);
+
+  -- The board beside the calendar: the post that has come ('mail', with whom it is for), what is
+  -- being mended or is meant to be ('task', with the floor it is on), and what is to be known
+  -- just now ('alert'). One that is done with (collected, mended, over) is kept behind the board.
+  CREATE TABLE house_board (
+    id         INTEGER PRIMARY KEY,
+    kind       TEXT NOT NULL CHECK (kind IN ('mail', 'task', 'alert')),
+    body       TEXT NOT NULL DEFAULT '',
+    tag        TEXT,
+    done_at    TEXT,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX house_board_by_kind ON house_board (kind, done_at, id);
+
+  -- The rooms of the house, floor by floor: who lives in each, as it is typed, what they pay a
+  -- month towards the rent and towards the bills, in cents, and what is noted of it. No room is
+  -- put here by the forum: each is added where the map is kept.
+  CREATE TABLE house_rooms (
+    id         INTEGER PRIMARY KEY,
+    floor      TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    residents  TEXT NOT NULL DEFAULT '',
+    rent       INTEGER,
+    utilities  INTEGER,
+    notes      TEXT NOT NULL DEFAULT '',
+    position   INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -1124,14 +1207,22 @@ export const posts = {
    */
   update(id, { title, body, status, stage = null }) {
     const at = now();
+    // a stage that is said here is one of the four that are kept as themselves: a piece that waited for review waits no longer
     db.prepare(
-      `UPDATE posts SET title = ?, body = ?, status = ?, stage = COALESCE(?, stage), updated_at = ?,
+      `UPDATE posts SET title = ?, body = ?, status = ?, stage = COALESCE(?, stage), review = CASE WHEN ? IS NULL THEN review ELSE 0 END,
+         updated_at = ?,
          published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, ?) ELSE published_at END
        WHERE id = ?`
-    ).run(title, body, status, stage, at, status, at, id);
+    ).run(title, body, status, stage, stage, at, status, at, id);
   },
-  /** says how far along a piece is, and changes nothing else of it */
-  setStage: (id, stage) => db.prepare("UPDATE posts SET stage = ?, updated_at = ? WHERE id = ?").run(stage, now(), id),
+  /**
+   * Says how far along a piece is, and changes nothing else of it. One that needs review is kept
+   * as drafted, with the mark that says it waits to be read (see status.mjs).
+   */
+  setStage(id, stage) {
+    const waits = stage === "needs-review";
+    db.prepare("UPDATE posts SET stage = ?, review = ?, updated_at = ? WHERE id = ?").run(waits ? "drafted" : stage, waits ? 1 : 0, now(), id);
+  },
   /**
    * Publishes a piece, or takes it back, and changes nothing else of it: how far along it was
    * said to be stays as it was. The first publication date is kept if it is published again.
@@ -1166,6 +1257,34 @@ export const posts = {
   /** lets every title go back to where the corpus would set it by itself, and to the shape it would have there */
   unplace: () => db.exec("UPDATE posts SET corpus_x = NULL, corpus_y = NULL, corpus_w = NULL"),
   remove: (id) => db.prepare("DELETE FROM posts WHERE id = ?").run(id),
+};
+
+/* ---------------------------------------------------- internal comments */
+
+const REMARK = `
+  SELECT post_comments.*, users.name AS author_name, users.username AS author_username
+  FROM post_comments LEFT JOIN users ON users.id = post_comments.user_id
+`;
+
+/** what those who edit say to one another about a piece, where it is edited: no member reads it */
+export const remarks = {
+  add: ({ postId, userId, quote = null, body }) =>
+    Number(
+      db
+        .prepare("INSERT INTO post_comments (post_id, user_id, quote, body, created_at) VALUES (?, ?, ?, ?, ?)")
+        .run(postId, userId, quote || null, body, now()).lastInsertRowid
+    ),
+  byId: (id) => db.prepare(`${REMARK} WHERE post_comments.id = ? AND post_comments.removed_at IS NULL`).get(id),
+  /** those of a piece, in the order they were made */
+  byPost: (postId) =>
+    db.prepare(`${REMARK} WHERE post_comments.post_id = ? AND post_comments.removed_at IS NULL ORDER BY post_comments.id`).all(postId),
+  /** marks one as dealt with, or as open again */
+  resolve: (id, by) =>
+    db
+      .prepare("UPDATE post_comments SET resolved_at = ?, resolved_by = ? WHERE id = ?")
+      .run(by ? now() : null, by || null, id),
+  /** one taken away is kept, hidden, with who took it away and when */
+  remove: (id, by) => db.prepare("UPDATE post_comments SET removed_at = ?, removed_by = ? WHERE id = ?").run(now(), by, id),
 };
 
 /* -------------------------------------------------------------- versions */

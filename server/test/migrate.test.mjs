@@ -59,16 +59,39 @@ function beforeTheTwentieth(db) {
  * gave a thought where it came from. (Here only, as above.)
  */
 function beforeTheTwentyFirst(db) {
+  beforeTheTwentyThird(db);
   for (const table of LATER) db.exec(`DROP TABLE IF EXISTS ${table}`);
   const columns = db.prepare(`PRAGMA table_info("thoughts")`).all().map((column) => column.name);
   if (columns.includes("origin")) db.exec("ALTER TABLE thoughts DROP COLUMN origin");
 }
 
-/* the tables the twenty-first and twenty-second steps added */
-const LATER = ["thought_replies", "member_notes", "roles"];
+/**
+ * And back to how one stood before the twenty-third, the twenty-fourth and the twenty-fifth, which
+ * let a piece be said to need review, added what those who edit say to one another about a piece,
+ * and added what is kept of the house. (Here only, as above.)
+ */
+function beforeTheTwentyThird(db) {
+  for (const table of NEWER) db.exec(`DROP TABLE IF EXISTS ${table}`);
+  const columns = db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
+  if (columns.includes("review")) db.exec("ALTER TABLE posts DROP COLUMN review");
+}
 
-/** what everything() gives, without the tables the twentieth step and those after it added */
-const beforeThoughts = ({ thoughts: _thoughts, thought_replies: _replies, member_notes: _notes, roles: _roles, ...rest }) => rest;
+/* the tables the twenty-first and twenty-second steps added, and those the twenty-fourth and twenty-fifth did */
+const LATER = ["thought_replies", "member_notes", "roles"];
+const NEWER = ["post_comments", "house_events", "house_board", "house_rooms"];
+
+/** what everything() gives, with every piece as it was before the twenty-third step said whether it waits to be reviewed */
+const beforeReview = (kept) => ({
+  ...kept,
+  posts: kept.posts.map((row) => JSON.parse(row)).map(({ review: _review, ...rest }) => JSON.stringify(rest)),
+});
+
+/** what everything() gives, without the tables the twentieth step and those after it added, and without what the twenty-third added to a piece */
+const beforeThoughts = (kept) => {
+  const { thoughts: _thoughts, thought_replies: _replies, member_notes: _notes, roles: _roles, ...rest } = beforeReview(kept);
+  for (const table of NEWER) delete rest[table];
+  return rest;
+};
 
 /** the rows of a table as kept by everything(), read back, by id; and the pieces and the members without what the nineteenth step added to each */
 const rowsOf = (kept) => kept.map((row) => JSON.parse(row)).sort((a, b) => a.id - b.id);
@@ -286,7 +309,7 @@ test("the twentieth step begins the stream of thought with what is remembered of
   const after = read();
 
   // one table more, and every table there was is exactly as it was, to the row: what was sent, how it went, its files
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER, ...NEWER].sort());
   assert.deepEqual(beforeThoughts(after), before);
   for (const table of ["dispatches", "deliveries", "dispatch_files", "outside_chats"]) assert.ok(before[table].length > 0, table);
 
@@ -371,8 +394,8 @@ test("the twenty-first and twenty-second steps make the roles a list that is kep
   const after = read();
 
   // three tables more, and every table there was is exactly as it was, to the row: every member and their role, everyone invited
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER].sort());
-  for (const table of Object.keys(before)) if (table !== "thoughts") assert.deepEqual(after[table], before[table], table);
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER, ...NEWER].sort());
+  for (const table of Object.keys(before)) if (table !== "thoughts") assert.deepEqual(beforeReview(after)[table], before[table], table);
   // a thought is what it was, and is said to have come from nowhere else
   assert.deepEqual(rowsOf(after.thoughts).map(({ origin: _origin, ...rest }) => rest), rowsOf(before.thoughts));
   assert.ok(rowsOf(after.thoughts).every((thought) => thought.origin === null));
@@ -403,4 +426,65 @@ test("the twenty-first and twenty-second steps make the roles a list that is kep
   assert.ok(!names.includes("Outer Party") && !names.includes("Scribe") && names.includes("Amanuensis"));
   assert.equal(rowsOf(kept.users).find((member) => member.username === "zed").title, "Amanuensis");
   assert.equal(rowsOf(kept.users).find((member) => member.username === "mira").title, "Sister (QUB)");
+});
+
+test("the twenty-third, twenty-fourth and twenty-fifth steps let a piece wait for review, be commented on by those who edit, and keep the house, and change nothing else", () => {
+  // everything the forum holds by now: pieces at every stage, members, roles, the stream, what was sent
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 25);
+  db.exec("PRAGMA user_version = 22");
+  beforeTheTwentyThird(db);
+  assert.ok(!db.prepare(`PRAGMA table_info("posts")`).all().some((column) => column.name === "review"));
+  const before = everything(db);
+  for (const table of NEWER) assert.ok(!(table in before), table);
+  for (const table of ["posts", "users", "roles", "thoughts", "settings"]) assert.ok(before[table].length > 0, table);
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // four tables more, each empty: nothing is put in them by the forum, no comment, no room, no name and no sum
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWER].sort());
+  for (const table of NEWER) assert.deepEqual(after[table], [], table);
+  // every table there was is exactly as it was, to the row; a piece is what it was, and none is said to wait for review
+  for (const table of Object.keys(before)) assert.deepEqual(beforeReview(after)[table], before[table], table);
+  assert.ok(rowsOf(after.posts).every((post) => post.review === 0));
+  const stages = (kept) => rowsOf(kept).map((post) => [post.id, post.stage]);
+  assert.deepEqual(stages(after.posts), stages(before.posts), "how far along each piece is said to be is what it was");
+
+  // started again, the forum changes nothing
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+  // and what is done afterwards is kept through another start: a piece that waits, a comment on it, and what is kept of the house
+  const piece = rowsOf(after.posts).find((post) => post.kind !== "work").id;
+  const someone = rowsOf(after.users)[0].id;
+  forum(`
+    const { posts, remarks } = await import("./src/db.mjs");
+    const { board, events, rooms } = await import("./src/house.mjs");
+    posts.setStage(${piece}, "needs-review");
+    remarks.add({ postId: ${piece}, userId: ${someone}, quote: "a passage", body: "Is this so?" });
+    events.add({ title: "The bins go out", day: "2026-12-01", kind: "trash", repeats: "weekly", by: ${someone} });
+    board.add({ kind: "mail", tag: "Someone", body: "A parcel", by: ${someone} });
+    rooms.update(rooms.add({ floor: "lower", name: "A room" }), { name: "A room", residents: "Someone, A Guest*", rent: 50000, utilities: null, notes: "" });
+  `);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept);
+  const waits = rowsOf(kept.posts).find((post) => post.id === piece);
+  assert.deepEqual([waits.stage, waits.review], ["drafted", 1], "a piece that needs review is kept as drafted, with a mark that it waits");
+  assert.deepEqual(NEWER.map((table) => kept[table].length), [1, 1, 1, 1]);
+  assert.deepEqual(
+    rowsOf(kept.house_rooms).map(({ floor, name, residents, rent, utilities }) => ({ floor, name, residents, rent, utilities })),
+    [{ floor: "lower", name: "A room", residents: "Someone, A Guest*", rent: 50000, utilities: null }]
+  );
 });

@@ -114,6 +114,7 @@
   }
 
   for (const body of document.querySelectorAll("tbody[data-order]")) {
+    body.classList.add("is-orderable");
     let came = orderOf(body);
     const settle = () => {
       const now = orderOf(body);
@@ -135,7 +136,8 @@
        */
       let held = null; // { id, rows, at, to, tops, heights, grabbed, low, high, y } while a row is carried
       let taken = null; // { id, x, y } while a row has been pressed with a mouse and not yet drawn anywhere
-      const slid = (other, by) => (other.style.transform = by ? `translateY(${by}px)` : "");
+      // (it is the cells of a row that are moved, by an amount the row names: not every browser will move a table's row)
+      const slid = (other, by) => (by ? other.style.setProperty("--slide", `${by}px`) : other.style.removeProperty("--slide"));
 
       /** takes the row up: `from` is where down the window the pointer took hold of it, and `by` what the pointer is kept to */
       const lift = (event, from, by) => {
@@ -173,16 +175,13 @@
       });
 
       // with a mouse, anywhere else on the row, its title and the links at its end included: the row is taken up
-      // once it has been drawn a very little way up or down, so that a press is still a press, and words selected
-      // along the row are left alone. Until then the pointer is followed wherever it goes, since a quick hand is
-      // off the row before it is heard of there
+      // once it has been drawn a very little way up or down, however far along, so that a press is still a
+      // press. Until then the pointer is followed wherever it goes, since a quick hand is off the row before
+      // it is heard of there. (The words of such a row are not selected by drawing across them: see forum.css.)
       const drawn = (event) => {
         if (!taken || event.pointerId !== taken.id) return;
-        const dx = Math.abs(event.clientX - taken.x);
         const dy = Math.abs(event.clientY - taken.y);
-        // drawn well along the row, it is words that are being selected
-        if (dx > 28 && dx > 1.5 * dy) return release();
-        if (dy < 3 || dy < dx) return;
+        if (dy < 3) return;
         const from = taken.y;
         const link = taken.link;
         release();
@@ -265,7 +264,11 @@
         let rest = 0;
         if (to > at) rest = tops[to] + heights[to] - (tops[at] + heights[at]);
         else if (to < at) rest = tops[to] - tops[at];
+        let done = false;
         const finish = () => {
+          // (each cell of the row says when it has arrived, and the first to is enough)
+          if (done) return;
+          done = true;
           row.removeEventListener("transitionend", finish);
           clearTimeout(timer);
           // the table is put in the order that was shown, and nothing slides any more
@@ -283,7 +286,7 @@
         row.classList.add("is-dropping");
         row.addEventListener("transitionend", finish);
         // should the row already be there, or the browser not say when it has arrived
-        const timer = setTimeout(finish, 220);
+        const timer = setTimeout(finish, 200);
         slid(row, rest);
       };
       row.addEventListener("pointerup", drop);

@@ -1208,36 +1208,83 @@
 
   const leadsSomewhere = (href) => /^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(href);
 
-  async function linkOnPage() {
-    const range = regain().cloneRange();
-    const existing = around(range.startContainer, "a[href]");
-    const chosen = existing ? existing.textContent : range.toString();
-    const answer = await ask({
-      heading: existing ? "Change this link" : "Link to a web page",
-      fields: [
-        { name: "words", label: "Words to show", value: chosen.replace(/\s+/g, " ").trim() },
-        { name: "href", label: "Web address", value: existing?.getAttribute("href") || "", placeholder: "https://" },
-      ],
-      remove: existing && "Remove the link",
-    });
+  /*
+   * A link is made as it is in a document written anywhere else: with words selected, the button or
+   * the keys open a small box under them for the address, and Enter makes the link; with nothing
+   * selected the box asks for the words too. A link the caret is in says where it leads in a small
+   * strip under it, with the ways to follow it, copy it, change it and take it off.
+   */
+  const linker = document.createElement("div");
+  linker.className = "linker";
+  linker.hidden = true;
+  document.body.append(linker);
+  let linking = null; // { range, existing, chosen } while the box is open
+  let strip = null; // the link the strip is shown for
+
+  /** marks out the words a link is being made of, while the box that asks for it has the caret */
+  const lit = (range) => {
+    if (!globalThis.CSS?.highlights || typeof Highlight !== "function") return;
+    if (range && !range.collapsed) CSS.highlights.set("linking", new Highlight(range));
+    else CSS.highlights.delete("linking");
+  };
+
+  /** sets the box under `rect`, kept inside the window */
+  function under(rect) {
+    linker.hidden = false;
+    const width = linker.offsetWidth;
+    const left = Math.max(8, Math.min(rect.left, document.documentElement.clientWidth - width - 8));
+    linker.style.left = `${left + window.scrollX}px`;
+    linker.style.top = `${rect.bottom + window.scrollY + 6}px`;
+  }
+
+  function closeLinker({ back = false } = {}) {
+    const was = linking;
+    linking = null;
+    strip = null;
+    lit(null);
+    linker.hidden = true;
+    linker.replaceChildren();
+    if (back && was) {
+      page.focus({ preventScroll: true });
+      select(was.range);
+    }
+  }
+
+  const button = (words, title, work) => {
+    const made = document.createElement("button");
+    made.type = "button";
+    made.className = "linker__act";
+    made.textContent = words;
+    made.title = title;
+    made.addEventListener("click", work);
+    return made;
+  };
+
+  /** an address as it was typed, made one that leads somewhere */
+  const addressOf = (typed) => {
+    const href = typed.trim();
+    if (!href || leadsSomewhere(href)) return href;
+    return (/^[^\s/@]+@[^\s/@]+$/.test(href) ? "mailto:" : "https://") + href.replace(/^\/+/, "");
+  };
+
+  function makeLink({ range, existing, chosen }, typedWords, typedHref) {
+    const href = addressOf(typedHref);
+    if (!href) return;
+    const words = typedWords.trim() || href;
     page.focus({ preventScroll: true });
     select(range);
-    if (!answer) return;
-    if (answer === REMOVE) return act(() => keeping(() => existing.replaceWith(...existing.childNodes)));
-    let href = answer.href.trim();
-    if (!href) return;
-    if (!leadsSomewhere(href)) href = (/^[^\s/@]+@[^\s/@]+$/.test(href) ? "mailto:" : "https://") + href.replace(/^\/+/, "");
-    const words = answer.words.trim() || href;
     if (existing) {
       return act(() => {
         existing.setAttribute("href", href);
         if (words !== existing.textContent.replace(/\s+/g, " ").trim()) existing.textContent = words;
       });
     }
-    if (!range.collapsed && words === chosen.replace(/\s+/g, " ").trim()) {
+    if (!range.collapsed && words === chosen) {
       // the words keep whatever marks they had
       record();
       document.execCommand("createLink", false, href);
+      // and the writing goes on after them
+      selection().collapseToEnd();
       return recordSoon();
     }
     if (!range.collapsed) document.execCommand("delete");
@@ -1248,6 +1295,119 @@
       putInLine(a);
     });
   }
+
+  function linkOnPage(of = null) {
+    const range = regain().cloneRange();
+    const existing = of || around(range.startContainer, "a[href]");
+    if (existing && around(existing, "[data-md]")) return;
+    const chosen = (existing ? existing.textContent : range.toString()).replace(/\s+/g, " ").trim();
+    closeLinker();
+    linking = { range, existing, chosen };
+    linker.className = "linker linker--asks";
+    const field = (label, value, placeholder) => {
+      const row = document.createElement("label");
+      row.className = "linker__field";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = value;
+      input.placeholder = placeholder;
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      row.append(name, input);
+      return [row, input];
+    };
+    const [wordsRow, words] = field("Text", chosen, "The words to show");
+    const [hrefRow, href] = field("Link", existing?.getAttribute("href") || "", "Paste or type a link");
+    const apply = button("Apply", "Make the link (Enter)", () => {
+      const was = linking;
+      if (!addressOf(href.value)) return href.focus();
+      closeLinker();
+      makeLink(was, words.value, href.value);
+    });
+    apply.classList.add("linker__apply");
+    const typed = () => (apply.disabled = !href.value.trim());
+    href.addEventListener("input", typed);
+    typed();
+    linker.append(wordsRow, hrefRow, apply);
+    linker.onkeydown = (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        apply.click();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeLinker({ back: true });
+      }
+    };
+    lit(range);
+    const rect = existing ? existing.getBoundingClientRect() : range.getBoundingClientRect();
+    // (a caret in an empty line has no place of its own to be measured at)
+    under(rect.width || rect.height ? rect : (unitAt(range.startContainer) || page).getBoundingClientRect());
+    // with words to make a link of, the address is what is wanted; with none, the words come first
+    (chosen ? href : words).focus();
+    if (chosen) href.select();
+  }
+
+  /** under a link the caret is in: where it leads, and what can be done with it */
+  function showStrip(a) {
+    if (linking || strip === a) return;
+    closeLinker();
+    strip = a;
+    linker.className = "linker linker--strip";
+    const href = a.getAttribute("href") || "";
+    const leads = document.createElement("a");
+    leads.className = "linker__href";
+    leads.href = href;
+    leads.target = "_blank";
+    leads.rel = "noopener noreferrer";
+    leads.textContent = href;
+    leads.title = "Open it in a new tab";
+    const copy = button("Copy", "Copy the link", async () => {
+      try {
+        await navigator.clipboard.writeText(new URL(href, location.href).href);
+        copy.textContent = "Copied";
+      } catch {
+        copy.textContent = "Not copied";
+      }
+    });
+    const change = button("Edit", `Change the link (${mac ? "⌘" : "Ctrl+"}K)`, () => {
+      strip = null;
+      linkOnPage(a);
+    });
+    const gone = button("Remove", "Take the link off, and keep its words", () => {
+      closeLinker();
+      page.focus({ preventScroll: true });
+      act(() => keeping(() => a.replaceWith(...a.childNodes)));
+    });
+    linker.append(leads, copy, change, gone);
+    linker.onkeydown = null;
+    under(a.getBoundingClientRect());
+  }
+
+  // the strip is shown while the caret stands in a link, and goes when it leaves
+  document.addEventListener("selectionchange", () => {
+    if (linking || view !== "page") return;
+    const range = caret();
+    const a = range && range.collapsed ? around(range.startContainer, "a[href]") : null;
+    if (a && !around(a, "[data-md]")) showStrip(a);
+    else if (strip && !linker.contains(document.activeElement)) closeLinker();
+  });
+  // pressing anywhere else puts either away; so does leaving the page for the plain text
+  document.addEventListener("pointerdown", (event) => {
+    if (linker.hidden || linker.contains(event.target)) return;
+    if (linking) closeLinker();
+    else if (strip && !strip.contains(event.target)) closeLinker();
+  });
+  // pressing one of its buttons must not take the selection out of the text
+  linker.addEventListener("pointerdown", (event) => {
+    if (event.target.closest("button")) event.preventDefault();
+  });
+  page.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && strip) closeLinker();
+  });
+  window.addEventListener("resize", () => closeLinker());
 
   /* members and articles */
 
@@ -1513,7 +1673,7 @@
     quote: setOnPage("quote"),
     list: setOnPage("list"),
     numbered: setOnPage("numbered"),
-    link: linkOnPage,
+    link: () => linkOnPage(),
     article: articleOnPage,
     picture: () => picker.click(),
     formula: () => formulaOnPage(),

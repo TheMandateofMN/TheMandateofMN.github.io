@@ -151,8 +151,9 @@
   page?.classList.add("is-live");
   tools.hidden = false;
 
-  /* how much of the frame, top and bottom, what lies over the drawing takes: the whole of it is fitted between */
-  const OVERLAID = 76;
+  /* how much of the frame, top and bottom, what lies over the drawing takes: the whole of it is fitted between,
+     clear of the page's title and of what is shown under it */
+  const OVERLAID = 104;
 
   /** the window that shows the whole drawing, centred, in the frame's own proportions */
   function whole() {
@@ -633,6 +634,21 @@
       arrangeForm.elements.shapes.value = kept.flatMap((each) => each.shapes()).join(" ");
       for (const each of kept) each.saved();
     });
+    // every title of this drawing set about the centre, where it would stand had none been given a place:
+    // somewhere to begin from. It is kept only if it is saved
+    const centring = frame.querySelector("[data-arrange-centre]");
+    const homed = [...nodes.values()].filter((node) => movable(node) && node.dataset.home);
+    if (centring && homed.length > 0) {
+      centring.hidden = false;
+      centring.addEventListener("click", () => {
+        selectNone();
+        for (const node of homed) {
+          const [x, y] = node.dataset.home.split(" ").map(Number);
+          put(node, originX + x, originY + y);
+        }
+        show(whole());
+      });
+    }
     // leaving with titles moved and not saved is asked about first
     window.addEventListener("beforeunload", (event) => {
       if (moved) event.preventDefault();

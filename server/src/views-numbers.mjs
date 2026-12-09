@@ -316,7 +316,8 @@ export function invitationsPage({
   return page({
     title: "Member Log",
     session,
-    width: "full",
+    // the log is given no more of the page than its few columns need, and stands clear of both its edges
+    width: "log",
     current: "invitations",
     scripts: admin ? ["scribe", "log"] : [],
     main: html`
@@ -392,7 +393,7 @@ export function invitationsPage({
       html`<p class="invitations__foot">
         ${config.texts && html`<a class="link" href="/invitations/texts">Texts</a>`}
         <a class="link" href="/invitations/roles">Roles</a>
-        <a class="button button--small" href="/invitations/new">Invite</a>
+        <a class="button button--small" href="/invitations/new">Add Member</a>
       </p>`}
     `,
   });
@@ -411,8 +412,7 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
     current: "invitations",
     scripts: ["log"],
     main: html`
-      <div class="sheet-form">
-        <p class="rubric"><a href="/invitations">Member Log</a></p>
+      <div class="sheet-form sheet-form--roles">
         <h1 class="page-title">Roles</h1>
         ${notice(error)} ${said && notice(said, "ok")}
         <table class="members members--log roles">
@@ -435,7 +435,7 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
                       <button class="link" type="submit">Rename</button>
                     </form>
                   </td>
-                  <td class="roles__held">${role.held === 0 ? html`<span class="members__none">nobody</span>` : role.held}</td>
+                  <td class="roles__held">${role.held === 0 ? html`<span class="members__none">None</span>` : role.held}</td>
                   <td class="members__actions">
                     <form method="post" action="/invitations/roles/${role.id}/remove">
                       ${csrfField(session)}
@@ -461,10 +461,7 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
           <input id="new-role" name="name" value="${typed}" maxlength="40" autocomplete="off" placeholder="A new role" required />
           <button class="button button--small" type="submit">Add role</button>
         </form>
-        <p class="hint">
-          A role is a name and nothing more: what someone may do is chosen apart from it, in the log. Renaming a role
-          renames it for everyone who has it.
-        </p>
+        <p class="sheet-form__back"><a class="link link--quiet" href="/invitations">Back to the Member Log</a></p>
       </div>
     `,
   });
@@ -478,13 +475,13 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
  */
 export function invitePage({ session, roles, blocked, error, values = {} }) {
   return page({
-    title: "Invite",
+    title: "Add Member",
     session,
     current: "invite",
     main: html`
-      <p class="rubric"><a href="/invitations">Member Log</a></p>
-      <h1 class="page-title">Invite</h1>
-      <form class="form form--narrow invite" method="post" action="/invitations">
+      <div class="sheet-form">
+      <h1 class="page-title">Add Member</h1>
+      <form class="form invite" method="post" action="/invitations">
         ${csrfField(session)} ${notice(error)}
         <label for="name">Name</label>
         <input id="name" name="name" value="${values.name || ""}" maxlength="80" autocomplete="off" required autofocus />
@@ -498,10 +495,10 @@ export function invitePage({ session, roles, blocked, error, values = {} }) {
           autocapitalize="none"
           spellcheck="false"
         />
-        <p class="hint">The one you propose for them. They may keep it or set another as they come in.</p>
-        ${blocked
-          ? html`<p class="hint">${blocked} Until it is, people are invited by a link alone.</p>`
-          : html`<label for="number">Phone number</label>
+        <p class="hint">Proposed by Reverend Mother upon Invitation. Invitee may keep or choose another.</p>
+        ${/* with no key to seal a number with, none is asked for: someone is added by a link alone, and nothing is said of it here */ ""}
+        ${!blocked &&
+        html`<label for="number">Phone number</label>
               <input id="number" name="number" value="${values.number || ""}" maxlength="24" inputmode="tel" autocomplete="off" placeholder="+1 415 555 0100" />
               <label for="email">Email address</label>
               <input id="email" name="email" type="email" value="${values.email || ""}" maxlength="254" autocomplete="off" spellcheck="false" />
@@ -510,16 +507,17 @@ export function invitePage({ session, roles, blocked, error, values = {} }) {
                 or Canada.
               </p>`}
         <div class="role role--field">${roleField({ id: "role", title: values.title || "", roles, label: "Role", plain: true })}</div>
+        ${/* someone can still be put down without a link being made (the form sent with no "then"), though no button here does it now */ ""}
         <div class="compose__actions">
-          <button class="button button--small" type="submit" name="then" value="link">Invite</button>
-          <button class="button button--quiet button--small" type="submit">Only put them down</button>
+          <button class="button button--small" type="submit" name="then" value="link">Add Member</button>
           <a class="compose__cancel" href="/invitations">Cancel</a>
         </div>
       </form>
-      <p class="hint">
-        Inviting someone makes a link of their own, good for ${config.inviteDays} days, which you send them yourself; nothing is
+      <p class="hint sheet-form__after">
+        Adding someone makes a link of their own, good for ${config.inviteDays} days, which you send them yourself; nothing is
         sent to them from here${config.texts && " unless you text it"}. By it they set their screen name and a password, and are in.
       </p>
+      </div>
     `,
   });
 }
@@ -735,7 +733,7 @@ export function memberEditPage({ session, member, number = "", roles = [], notes
             ${roleField({ id: "role", title: values.title ?? member.title ?? "", roles, label: "Role", plain: true })}
           </div>
           <label for="notes">Notes</label>
-          <textarea class="sheet-form__notes" id="notes" name="notes" rows="12" maxlength="20000">${values.notes ?? notes}</textarea>
+          <textarea class="sheet-form__notes" id="notes" name="notes" rows="5" maxlength="20000">${values.notes ?? notes}</textarea>
           <div class="compose__actions">
             <button class="button button--small" type="submit">Save</button>
             <a class="compose__cancel" href="/invitations">Cancel</a>
