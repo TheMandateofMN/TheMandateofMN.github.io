@@ -24,11 +24,12 @@
   if (!form) return;
 
   const M = globalThis.GesseritMarkdown;
-  const box = form.elements.body;
+  const frame = form.querySelector(".editor");
+  // the text the editor writes is the box that stands in it: the form may have others, an annotation among them
+  const box = frame.querySelector("textarea");
   const title = form.elements.title;
   const summary = form.elements.summary;
   const csrf = form.elements._csrf.value;
-  const frame = form.querySelector(".editor");
   const bar = frame.querySelector(".editor__bar");
   const page = frame.querySelector("[data-page]");
   const pane = frame.querySelector("[data-preview]");
@@ -1049,21 +1050,25 @@
         show();
       }
 
+      // what the window is ended with stands small at its right-hand end, and what removes the thing under that
       const actions = document.createElement("div");
       actions.className = "ask__actions";
       if (!fields.some((field) => field.kind === "pick")) {
         const ok = document.createElement("button");
-        ok.className = "button";
+        ok.className = "button button--small";
         ok.textContent = done;
         actions.append(ok);
       }
       const cancel = document.createElement("button");
       cancel.type = "button";
-      cancel.className = "button button--quiet";
+      cancel.className = "button button--quiet button--small";
       cancel.textContent = "Cancel";
       cancel.addEventListener("click", () => dialog.close());
       actions.append(cancel);
+      inner.append(actions);
       if (remove) {
+        const under = document.createElement("div");
+        under.className = "ask__under";
         const gone = document.createElement("button");
         gone.type = "button";
         gone.className = "link link--danger ask__remove";
@@ -1072,9 +1077,9 @@
           result = REMOVE;
           dialog.close();
         });
-        actions.append(gone);
+        under.append(gone);
+        inner.append(under);
       }
-      inner.append(actions);
       inner.addEventListener("submit", () => {
         result = values();
       });
@@ -1557,12 +1562,23 @@
   const escaped = (text) => text.replace(/\s+/g, " ").trim().replace(/[\\[\]]/g, "\\$&");
   const PICTURE = /^!\[((?:\\.|[^\]\\])*)\]\((<[^>\n]*>|[^\s)]+)(?:\s+"((?:\\.|[^"\\])*)")?\)$/;
 
+  /* how wide a picture was drawn out to, as so many hundredths of the column: "#w=60" at the end of its address */
+  const SIZED = /#w=(\d{1,3})(>?)$/;
+  const widthOf = (src) => {
+    const said = SIZED.exec(src);
+    return said ? Math.min(100, Math.max(5, Number(said[1]))) : null;
+  };
+  /** an address with a width said at its end, or with none: the address may stand in angle brackets */
+  const sizedTo = (src, width) => src.replace(SIZED, "$2").replace(/(>?)$/, width ? `#w=${width}$1` : "$1");
+
   function pictureHeld(src, alt, words) {
     const figure = document.createElement("figure");
     figure.className = "figure";
     const img = document.createElement("img");
-    img.src = src.replace(/^<|>$/g, "");
+    const width = widthOf(src);
+    img.src = sizedTo(src, null).replace(/^<|>$/g, "");
     img.alt = alt;
+    if (width) img.style.width = `${width}%`;
     figure.append(img);
     if (words) {
       const under = document.createElement("figcaption");
@@ -1581,24 +1597,148 @@
     const found = PICTURE.exec(existing.dataset.md.trim());
     if (!found || existing.nodeName === "SPAN") return sourceOnPage(existing);
     const plain = (text = "") => text.replace(/\\(.)/g, "$1");
+    // what the picture shows is no longer asked: the words that were kept for it stay as they are
     const answer = await ask({
       heading: "Picture",
-      fields: [
-        {
-          name: "alt",
-          label: "What it shows",
-          value: plain(found[1]),
-          hint: "Read out to whoever cannot see the picture, and shown if it does not load.",
-        },
-        { name: "words", label: "Caption, if wanted", value: plain(found[3]) },
-      ],
-      remove: "Remove the picture",
+      fields: [{ name: "words", label: "Caption (optional)", value: plain(found[3]) }],
+      remove: "Delete",
     });
     page.focus({ preventScroll: true });
     if (!answer || !existing.isConnected) return;
     if (answer === REMOVE) return act(() => existing.remove());
-    act(() => existing.replaceWith(pictureHeld(found[2], answer.alt, answer.words.trim())));
+    act(() => existing.replaceWith(pictureHeld(found[2], plain(found[1]), answer.words.trim())));
   }
+
+  /* ------------------------------------------------- the size of a picture */
+
+  /*
+   * A picture that stands by itself is made larger or smaller as it is in a
+   * document: pointed at, it has a handle at each corner, and a handle that
+   * is drawn out or in takes the picture with it. How wide it was left, as
+   * so many hundredths of the column, is written at the end of its address
+   * ("#w=60"), which is what the page it is read on sets it by. A handle
+   * pressed twice gives the picture back the size it has of itself. The
+   * handles stand over the page and are no part of it, so that pointing at
+   * a picture changes nothing of what is written.
+   */
+  const sizer = document.createElement("div");
+  sizer.className = "sizer";
+  sizer.hidden = true;
+  for (const corner of ["nw", "ne", "sw", "se"]) {
+    const grip = document.createElement("span");
+    grip.className = `sizer__grip sizer__grip--${corner}`;
+    grip.dataset.corner = corner;
+    sizer.append(grip);
+  }
+  const panes = frame.querySelector(".editor__panes");
+  panes.append(sizer);
+  let sized = null; // the picture the handles stand about
+  let sizing = null; // and what is known of it while a handle is held
+  let sizedAt = 0;
+
+  /** sets the handles about the picture they belong to, or puts them away if it is gone */
+  function frameSized() {
+    const img = sized?.isConnected && view === "page" ? sized.querySelector("img") : null;
+    if (!img) {
+      sized = null;
+      sizer.hidden = true;
+      return;
+    }
+    const box = img.getBoundingClientRect();
+    const within = panes.getBoundingClientRect();
+    sizer.style.left = `${box.left - within.left}px`;
+    sizer.style.top = `${box.top - within.top}px`;
+    sizer.style.width = `${box.width}px`;
+    sizer.style.height = `${box.height}px`;
+    sizer.hidden = false;
+  }
+
+  page.addEventListener("pointerover", (event) => {
+    if (sizing) return;
+    const found = event.target.closest?.("div.held--picture");
+    if (!found || found === sized || !PICTURE.test(found.dataset.md.trim())) return;
+    sized = found;
+    frameSized();
+  });
+  const leftSized = (event) => {
+    if (sizing || !sized) return;
+    const to = event.relatedTarget;
+    if (to instanceof Node && (sized.contains(to) || sizer.contains(to))) return;
+    sized = null;
+    frameSized();
+  };
+  page.addEventListener("pointerout", leftSized);
+  sizer.addEventListener("pointerout", leftSized);
+  window.addEventListener("resize", frameSized);
+  // whatever else happens to the page may move the picture, or take it away
+  page.addEventListener("input", frameSized);
+
+  sizer.addEventListener("pointerdown", (event) => {
+    const grip = event.target.closest(".sizer__grip");
+    const img = sized?.querySelector("img");
+    if (!grip || !img || event.button > 0) return;
+    event.preventDefault();
+    const box = img.getBoundingClientRect();
+    sizing = {
+      grip,
+      img,
+      middle: box.left + box.width / 2,
+      // the column the picture stands in, which is what its width is so many hundredths of
+      column: (img.closest("figure") || sized).getBoundingClientRect().width || 1,
+      was: img.style.width,
+      width: null,
+    };
+    grip.setPointerCapture?.(event.pointerId);
+    sizer.classList.add("is-sizing");
+  });
+
+  sizer.addEventListener("pointermove", (event) => {
+    if (!sizing) return;
+    // the picture stands at the middle of the column, so a corner is as far from the middle as the picture is half wide
+    const width = Math.round(Math.min(100, Math.max(10, ((2 * Math.abs(event.clientX - sizing.middle)) / sizing.column) * 100)));
+    sizing.width = width;
+    sizing.img.style.width = `${width}%`;
+    sizer.dataset.size = `${width}%`;
+    frameSized();
+  });
+
+  /** writes the size a picture was left at into its address: one step to undo */
+  function resize(existing, width) {
+    const found = PICTURE.exec(existing.dataset.md.trim());
+    if (!found) return;
+    const plain = (text = "") => text.replace(/\\(.)/g, "$1");
+    const made = pictureHeld(sizedTo(found[2], width), plain(found[1]), plain(found[3]).trim());
+    sizedAt = Date.now();
+    act(() => existing.replaceWith(made));
+    sized = made;
+    // once the picture has been drawn at its new size
+    const img = made.querySelector("img");
+    if (img.complete) frameSized();
+    else img.addEventListener("load", frameSized, { once: true });
+  }
+
+  const endSizing = (event) => {
+    if (!sizing) return;
+    const { grip, img, was, width } = sizing;
+    sizing = null;
+    grip.releasePointerCapture?.(event.pointerId);
+    sizer.classList.remove("is-sizing");
+    delete sizer.dataset.size;
+    if (event.type === "pointercancel" || width === null || !sized?.isConnected) {
+      img.style.width = was;
+      return frameSized();
+    }
+    resize(sized, width);
+  };
+  sizer.addEventListener("pointerup", endSizing);
+  sizer.addEventListener("pointercancel", endSizing);
+
+  // pressed twice, a handle gives the picture back the size it has of itself
+  sizer.addEventListener("dblclick", (event) => {
+    if (!event.target.closest(".sizer__grip") || !sized?.isConnected) return;
+    event.preventDefault();
+    resize(sized, null);
+  });
 
   /** anything else that is held whole is changed where it was written */
   async function sourceOnPage(existing) {
@@ -1637,6 +1777,8 @@
     if (event.target.closest("a")) event.preventDefault();
     const found = around(event.target, "[data-md]");
     if (!found) return;
+    // letting go of a handle that sized a picture is not pressing the picture
+    if (Date.now() - sizedAt < 400) return;
     const kind = /held--(\w+)/.exec(found.className)?.[1];
     if (!OPENS[kind]) return;
     event.preventDefault();

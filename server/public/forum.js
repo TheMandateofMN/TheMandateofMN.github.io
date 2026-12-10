@@ -85,6 +85,10 @@
       const width = Math.min(WIDTH * (1 + MOST), Math.max(WIDTH * (1 - MOST), room / (2 * tiles + ENDS)));
       leaf.style.setProperty("--vine-tiles", String(tiles));
       leaf.style.setProperty("--vine-width", `${width.toFixed(2)}px`);
+      // a vine can only be so short: where what is on the page is shorter still, and stands lower than the page's top,
+      // the vine is drawn up by half of what it has over, so that the two share a middle and neither hangs below the other
+      const over = width * (2 * tiles + ENDS) - room;
+      if (over > 1 && shift > 0) leaf.style.setProperty("--vine-shift", `${Math.max(0, Math.round(shift - over / 2))}px`);
       vines.classList.add("is-fitted");
     };
     // what is on the page grows as its letters and pictures arrive, and whenever the window is made wider or narrower

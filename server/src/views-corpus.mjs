@@ -6,8 +6,10 @@
  */
 
 import { CAPS_SIZE } from "./graph.mjs";
-import { compass, contours, region } from "./map.mjs";
-import { annotationOf, asset, csrfField, curationChecks, curationOf, html, may, notice, page, raw } from "./views.mjs";
+import { contours, region } from "./map.mjs";
+import { config } from "./config.mjs";
+import { paperOf } from "./papers.mjs";
+import { annotationOf, asset, csrfField, curationChecks, curationOf, editorField, html, may, notice, page, raw } from "./views.mjs";
 import { MEDIA } from "./works.mjs";
 
 /* drawn from the back forward, so the lines that say most lie on top */
@@ -107,11 +109,6 @@ export const drawnAs = (each, marked = false) =>
       ${each.placeholder &&
       html`<rect class="node__cartouche" x="${round1(-each.hw - 10)}" y="${round1(-each.up - 5)}" width="${round1(2 * each.hw + 20)}" height="${round1(each.up + each.down + 10)}" rx="${round1((each.up + each.down + 10) / 2)}" />`}
       <text y="${round1(each.first + each.size * 0.32)}" text-anchor="middle" font-size="${each.size}" ${lit(each)}>${words(each, marked)}</text>`;
-
-/* the compass that stands beside the page's title, set down at a tilt: the ring it hangs by leans well to the east */
-const COMPASS = html`<svg class="page-title__compass rose" viewBox="-18 -18 36 36" width="36" height="36" aria-hidden="true" focusable="false">
-  ${raw(compass(10))}
-</svg>`;
 
 /* the land the whole corpus lies on: as much of it as any window shows, with the centre in its middle */
 const LAND = { width: 2800, height: 1900 };
@@ -223,16 +220,6 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
               <button class="button button--small" type="submit">Save</button>
             </form>
             <a class="compose__cancel" href="/corpus">Cancel</a>
-            ${/* sets the titles of this drawing about the centre, as they would stand had none been placed: nothing is kept until it is saved */ ""}
-            <button
-              class="link link--quiet"
-              type="button"
-              data-arrange-centre
-              title="Set the titles of this section about the centre, half to the left of it and half to the right. Nothing is kept until you save."
-              hidden
-            >
-              Centre all
-            </button>
             ${/* not the same as saving: this forgets every place and shape that has ever been saved, and is asked about first */ ""}
             <form method="post" action="/corpus/arrange">
               ${csrfField(session)}
@@ -331,7 +318,7 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
         </svg>`}
         ${whole && !empty && html`<img class="corpus__figure" src="${asset("figure.webp")}" alt="" width="560" height="1015" aria-hidden="true" data-corpus-figure />`}
         <div class="corpus__head">
-          <h1 class="page-title page-title--corpus">${COMPASS}<span>Corpus</span></h1>
+          <h1 class="page-title page-title--corpus"><span>Corpus</span></h1>
           ${!empty &&
           centre &&
           html`<p class="graph__views graph__focus">
@@ -411,7 +398,9 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
 /**
  * The form a work made elsewhere is added to the foundations with, or with `post` changed with: its
  * title, whose it is and what type of thing side by side, where it is to be
- * found, and its annotation. When it was made is not asked. `creators` are
+ * found (a link, or a PDF of it sent up from this device, which is then kept here and stands in
+ * the link's place), its annotation, and its own text where the work is kept here whole: an essay,
+ * typed in the box a piece is written in. When it was made is not asked. `creators` are
  * the authors there are already, to be chosen from or added to. What is added here is published as it is added: only those who keep
  * the corpus add to it, and there is no one to look it over.
  */
@@ -423,19 +412,29 @@ export function workPage({ session, post = null, creators = [], values, error })
     medium: post?.medium || MEDIA[0],
     link: post?.link || "",
     body: post?.body || "",
+    text: post?.work_text || "",
     ...curationOf(post),
     ...values,
   };
   // a work that was called something there is no longer a word for keeps the word until it is given another
   const types = MEDIA.includes(v.medium) || !v.medium ? MEDIA : [...MEDIA, v.medium];
-  const heading = editing ? "Edit" : "Submit";
+  const heading = editing ? "Edit" : "Add a Foundation";
+  // a PDF that was sent up stands where the link would, and is said under it
+  const paper = paperOf(v.link);
   return page({
-    title: editing ? `Edit · ${post.title}` : "Foundation",
+    title: editing ? `Edit · ${post.title}` : heading,
     session,
     current: "submit",
+    scripts: ["markdown", "editor", "work"],
+    math: true,
     main: html`
       <h1 class="page-title page-title--form">${heading}</h1>
-      <form class="form compose compose--work" method="post" action="${editing ? `/p/${post.id}/edit` : "/submit"}">
+      <form
+        class="form compose compose--work"
+        method="post"
+        action="${editing ? `/p/${post.id}/edit` : "/submit"}"
+        data-editor="${editing ? `w${post.id}` : "work"}"
+      >
         ${csrfField(session)} ${editing && html`<input type="hidden" name="base" value="${post.updated_at}" />`}
         ${notice(error)}
         <label for="title">Title</label>
@@ -458,10 +457,22 @@ export function workPage({ session, post = null, creators = [], values, error })
         </div>
 
         <label for="link">Link</label>
-        <input id="link" name="link" type="url" value="${v.link}" maxlength="600" autocomplete="off" placeholder="https://" />
+        ${/* the link, and at the end of its line the way to send up a PDF in its place: the button is the script's, and is not there without it */ ""}
+        <div class="paper-line" data-paper data-most="${config.maxPaperBytes}">
+          <input id="link" name="link" type="text" inputmode="url" value="${v.link}" maxlength="600" autocomplete="off" spellcheck="false" placeholder="https://" />
+          <button class="button button--quiet button--small" type="button" data-paper-pick hidden>Upload PDF</button>
+          <input type="file" accept="application/pdf,.pdf" hidden data-paper-file />
+        </div>
+        <p class="hint paper-line__said" data-paper-said role="status" ${!paper && raw("hidden")}>
+          ${paper && html`A PDF is kept here for this work. <a href="${paper}" target="_blank" rel="noopener">Open it</a>`}
+        </p>
 
         <label for="body">Annotation</label>
-        <textarea id="body" name="body" rows="7" maxlength="20000" data-suggest="people articles">${v.body}</textarea>
+        <textarea id="body" name="body" rows="3" maxlength="20000" data-suggest="people articles">${v.body}</textarea>
+
+        ${/* the work itself, where it is kept here whole: written in the box a piece is written in */ ""}
+        <label for="text">Text</label>
+        ${editorField({ body: v.text, name: "text", rows: 14, needed: false })}
 
         ${curationChecks(v)}
 

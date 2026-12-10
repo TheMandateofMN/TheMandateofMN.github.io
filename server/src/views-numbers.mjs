@@ -211,28 +211,18 @@ export function invitationsPage({
           : member.title || none}
         ${more.length > 0 && html`<span class="members__can">${more.join(" · ")}</span>`}
       </td>
+      ${/* the way to change what is kept of them stands in a column of its own, so that it is in the same place in every row */ ""}
+      <td class="members__edit">${admin && html`<a class="link" href="/members/${member.id}/edit">Edit</a>`}</td>
       <td class="members__actions">
-        ${admin && html`<a class="link" href="/members/${member.id}/edit">Edit</a>`}
-        ${iAmMain &&
-        !self &&
-        member.role === "admin" &&
-        Boolean(member.active) &&
-        html`<form method="post" action="/members/${member.id}/main">
-          ${csrfField(session)}
-          <button
-            class="link"
-            type="submit"
-            data-confirm="Make ${member.name} the main admin in your place? The canon becomes what they have written, and only they can hand it on again."
-          >
-            Make main admin
-          </button>
-        </form>`}
+        ${/* handing on the place of the main admin is not done from the log: it is done from the server (npm run add-user -- --main) */ ""}
         ${admin &&
         !self &&
         member.role !== "admin" &&
         Boolean(member.active) &&
         html`<a class="link" href="/members/${member.id}/permissions">${sub ? "Permissions" : "Make sub-admin"}</a>`}
-        ${!self &&
+        ${/* an admin gives a new password from the page a member is edited on; a sub-admin, who has no such page, from here */ ""}
+        ${!admin &&
+        !self &&
         !member.main &&
         within(member) &&
         html`<form method="post" action="/members/${member.id}/password">
@@ -321,7 +311,7 @@ export function invitationsPage({
     current: "invitations",
     scripts: admin ? ["scribe", "log"] : [],
     main: html`
-      <h1 class="page-title">Member Log</h1>
+      <h1 class="page-title page-title--log">Member Log</h1>
       ${notice(failed)} ${said && notice(said, "ok")} ${issuedLink(issued)} ${config.texts && runNotice(run)}
       ${password &&
       html`<div class="notice notice--ok" role="status">
@@ -353,6 +343,7 @@ export function invitationsPage({
             <th scope="col">Screen name</th>
             ${admin && html`<th scope="col">Phone</th>`}
             <th scope="col" class="members__role">Role</th>
+            <th scope="col" class="members__edit"><span class="visually-hidden">Edit</span></th>
             <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
@@ -390,7 +381,7 @@ export function invitationsPage({
         </p>`}
 
       ${admin &&
-      html`<p class="invitations__foot">
+      html`<p class="invitations__foot invitations__foot--log">
         ${config.texts && html`<a class="link" href="/invitations/texts">Texts</a>`}
         <a class="link" href="/invitations/roles">Roles</a>
         <a class="button button--small" href="/invitations/new">Add Member</a>
@@ -405,6 +396,19 @@ export function invitationsPage({
  * it with none; and a new one is added at the foot. `list` is every role
  * with how many have it; `typed` is a new one that could not be added.
  */
+/* a number as it is written out: the roles are counted in words */
+const UNITS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+/** a count in words, with a capital: "One", "Twenty-three", "One hundred and four". Past the hundreds it is left in figures */
+export function inWords(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 999) return String(n);
+  if (n < 20) return UNITS[n];
+  if (n < 100) return n % 10 === 0 ? TENS[n / 10] : `${TENS[Math.floor(n / 10)]}-${UNITS[n % 10].toLowerCase()}`;
+  const rest = n % 100;
+  return `${UNITS[Math.floor(n / 100)]} hundred${rest ? ` and ${inWords(rest).toLowerCase()}` : ""}`;
+}
+
 export function rolesPage({ session, list, error, said, typed = "" }) {
   return page({
     title: "Roles",
@@ -435,7 +439,7 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
                       <button class="link" type="submit">Rename</button>
                     </form>
                   </td>
-                  <td class="roles__held">${role.held === 0 ? html`<span class="members__none">None</span>` : role.held}</td>
+                  <td class="roles__held">${role.held === 0 ? html`<span class="members__none">None</span>` : inWords(role.held)}</td>
                   <td class="members__actions">
                     <form method="post" action="/invitations/roles/${role.id}/remove">
                       ${csrfField(session)}
@@ -443,7 +447,7 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
                         class="link link--danger"
                         type="submit"
                         data-confirm="Delete the role ${role.name}?${role.held > 0
-                          ? ` ${role.held === 1 ? "The one person who has it is" : `The ${role.held} people who have it are`} left with no role.`
+                          ? ` ${role.held === 1 ? "The one person who has it is" : `The ${inWords(role.held).toLowerCase()} people who have it are`} left with no role.`
                           : " Nobody has it."}"
                       >
                         Delete
@@ -461,7 +465,7 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
           <input id="new-role" name="name" value="${typed}" maxlength="40" autocomplete="off" placeholder="A new role" required />
           <button class="button button--small" type="submit">Add role</button>
         </form>
-        <p class="sheet-form__back"><a class="link link--quiet" href="/invitations">Back to the Member Log</a></p>
+        <p class="sheet-form__back sheet-form__back--end"><a class="link link--quiet" href="/invitations">Back to the Member Log</a></p>
       </div>
     `,
   });
@@ -702,7 +706,7 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
  * every role there is, and `notes` what has been noted. Whether a number can be kept is said only
  * when one is typed and cannot be.
  */
-export function memberEditPage({ session, member, number = "", roles = [], notes = "", error, values = {} }) {
+export function memberEditPage({ session, member, number = "", roles = [], notes = "", main = false, error, values = {} }) {
   return page({
     title: member.name,
     session,
@@ -739,6 +743,16 @@ export function memberEditPage({ session, member, number = "", roles = [], notes
             <a class="compose__cancel" href="/invitations">Cancel</a>
           </div>
         </form>
+        ${/* a new password is given from here, and is shown once in the log it leads back to. Nobody gives one to themselves this
+             way, nor to the main admin, whose password is theirs alone to change */ ""}
+        ${member.id !== session.user.id &&
+        !main &&
+        html`<form class="sheet-form__more" method="post" action="/members/${member.id}/password">
+          ${csrfField(session)}
+          <button class="link link--quiet" type="submit" data-confirm="Give ${member.name} a new password? Their old one stops working.">
+            New password
+          </button>
+        </form>`}
       </div>
     `,
   });

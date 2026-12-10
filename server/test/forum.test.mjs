@@ -212,7 +212,11 @@ test("nothing is shown to someone who has not signed in", async () => {
 
   const page = await get("/login");
   assert.equal(page.status, 200);
-  assert.doesNotMatch(await page.text(), /Behind the door/);
+  const gate = await page.text();
+  assert.doesNotMatch(gate, /Behind the door/);
+  // the page is named for what reads it aloud, and shows no words over the form: only the mark and the two boxes
+  assert.match(gate, /<h1 class="visually-hidden">Sign in<\/h1>/);
+  assert.equal(gate.match(/<h1/g).length, 1);
 });
 
 test("signing in takes a name and its password", async () => {
@@ -546,12 +550,12 @@ test("the members are listed for admins alone, where those who are invited are, 
   assert.equal(sentTo(await get("/members", "zan")), "/invitations");
   const list = await read("/invitations", "zan");
   assert.match(list, /<title>Member Log · Gesserit<\/title>/);
-  assert.match(list, /<h1 class="page-title">Member Log<\/h1>/);
+  assert.match(list, /<h1 class="page-title page-title--log">Member Log<\/h1>/);
   assert.doesNotMatch(list, /Add a member|action="\/members"|<input[^>]*\sname="username"/);
   // it is a table of who is here: each by the name they go by, then their screen name, their number and their role
   assert.deepEqual(
     [...list.match(/<table class="members members--roles members--log">[\s\S]*?<\/thead>/)[0].matchAll(/<th scope="col"[^>]*>(?:<span class="visually-hidden">)?([^<]+)/g)].map((found) => found[1]),
-    ["Name", "Screen name", "Phone", "Role", "Actions"]
+    ["Name", "Screen name", "Phone", "Role", "Edit", "Actions"]
   );
   // a screen name is a cell that is typed over where it stands, and says where what is typed is sent
   assert.match(
@@ -562,8 +566,14 @@ test("the members are listed for admins alone, where those who are invited are, 
   // nothing says whose the canon is, or when anyone was last here; an admin is said to be one, beside their role
   assert.doesNotMatch(list, /Main admin|tag--canon|Last signed in|class="rubric"/);
   assert.match(list, /<span class="members__can">Admin<\/span>/);
-  // every member's row leads to where their line is changed, the main admin's and one's own among them
-  for (const who of ["zan", "mira", "tomas"]) assert.match(list, new RegExp(`<a class="link" href="/members/${people[who].id}/edit">Edit</a>`), who);
+  // every member's row leads to where their line is changed, the main admin's and one's own among them: in a column of its own, so
+  // that it stands in the same place in every row
+  for (const who of ["zan", "mira", "tomas"]) assert.match(list, new RegExp(`<td class="members__edit"><a class="link" href="/members/${people[who].id}/edit">Edit</a></td>`), who);
+  // an admin gives a new password from that page, not from the row; nobody gives one to themselves there
+  assert.doesNotMatch(list, /New password|\/password"/);
+  const line = await read(`/members/${people.tomas.id}/edit`, "zan");
+  assert.match(line, new RegExp(`<form class="sheet-form__more" method="post" action="/members/${people.tomas.id}/password">[\\s\\S]*?New password\\s*</button>`));
+  assert.doesNotMatch(await read(`/members/${people.zan.id}/edit`, "zan"), /New password|\/password"/);
   assert.equal((await post(`/members/${people.tomas.id}/remove`, "mira")).status, 403);
   assert.equal((await get("/corpus", "tomas")).status, 200, "tomas is still a member");
 
@@ -875,10 +885,11 @@ test("the corpus draws what is published as its titles, on a map, with a thin li
   assert.doesNotMatch(page, /Not on the graph/);
   // the whole of it is titles on a sheet of paper, with its grain, which the page names for the stylesheet
   has(/<div\s+class="graph graph--whole"\s+data-graph\s+data-layer="foundations"\s+data-origin="[\d.]+ [\d.]+"\s+style="--grain:url\(\/static\/grain\.png\?v=\w+\)"\s*>/);
-  // a compass stands before the page's title, in its case, with the ring it hangs by; and the lie of the land is drawn faintly
+  // the page's title stands by itself, with no compass before it; and the lie of the land is drawn faintly
   // behind the titles: contour lines, every fourth a little firmer. They are drawn once for the whole corpus, behind both of
   // its sections, and stay where they are as the figure does
-  has(/<h1 class="page-title page-title--corpus"><svg class="page-title__compass rose"[\s\S]*?<circle class="rose__case"[\s\S]*?class="rose__bow"[\s\S]*?<\/svg><span>Corpus<\/span><\/h1>/);
+  has(/<h1 class="page-title page-title--corpus"><span>Corpus<\/span><\/h1>/);
+  assert.doesNotMatch(page, /page-title__compass|class="rose|rose__case/);
   const contours = page.match(/<svg class="corpus__contours graph__contours"[^>]*aria-hidden="true"[^>]*>([\s\S]*?)<\/svg>/)[1];
   assert.equal(page.match(/graph__contours/g).length, 1);
   assert.ok((contours.match(/<path /g) || []).length >= 8, "there are contour lines");
@@ -1278,7 +1289,9 @@ test("the preview shows a text as it would be published, and saves nothing", asy
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type"), /^application\/json/);
   const { html } = await response.json();
-  assert.match(html, /^<p class="opens"><span class="initial" data-letter="G">G<\/span>ardens are <strong>made<\/strong>, and <span class="katex">/);
+  // a piece opens on no capital larger than the rest: its first line is a line like any other
+  assert.match(html, /^<p>Gardens are <strong>made<\/strong>, and <span class="katex">/);
+  assert.doesNotMatch(html, /class="opens"|class="initial"/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script/);
   assert.match(html, /<ul>\s*<li>one<\/li>\s*<li>two<\/li>\s*<\/ul>/);
@@ -1355,14 +1368,22 @@ test("a foundation is added by those who keep the corpus, is published as it is 
   assert.equal(sentTo(await get("/submit")), "/login?next=%2Fsubmit");
   assert.equal(sentTo(await get("/works/new", "zan")), "/submit", "where a work was added from, before");
   const form = await read("/submit", "zan");
-  assert.match(form, /<title>Foundation · Gesserit<\/title>/);
-  assert.match(form, /<h1 class="page-title page-title--form">Submit<\/h1>/);
-  assert.match(form, /<form class="form compose compose--work" method="post" action="\/submit">/);
+  assert.match(form, /<title>Add a Foundation · Gesserit<\/title>/);
+  assert.match(form, /<h1 class="page-title page-title--form">Add a Foundation<\/h1>/);
+  assert.doesNotMatch(form, />Submit</);
+  assert.match(form, /<form\s+class="form compose compose--work"\s+method="post"\s+action="\/submit"\s+data-editor="work"\s*>/);
   // what is asked of it, each by a word: its title, whose it is and what it is, where it is, and what is said of it; not when it was made
   assert.deepEqual(
     [...form.matchAll(/<label for="\w+">([^<]+)<\/label>/g)].map((found) => found[1]),
-    ["Title", "Author", "Type", "Link", "Annotation"]
+    ["Title", "Author", "Type", "Link", "Annotation", "Text"]
   );
+  // the annotation is a small box, and under it is the box a piece is written in, for a work that is kept here whole
+  assert.match(form, /<label for="body">Annotation<\/label>\s*<textarea id="body" name="body" rows="3" maxlength="20000" data-suggest="people articles"><\/textarea>/);
+  assert.match(form, /<label for="text">Text<\/label>[\s\S]*?<textarea[^>]*\sid="text"[^>]*\sname="text"[^>]*>/);
+  assert.match(form, /<script src="\/static\/editor\.js\?v=\w+" defer><\/script>/);
+  // at the end of the link's line is the way to send up a PDF in its place, which is the script's and is not there without it
+  assert.match(form, /<div class="paper-line" data-paper data-most="\d+">\s*<input id="link" name="link" type="text" inputmode="url" value=""[^>]*\/>\s*<button class="button button--quiet button--small" type="button" data-paper-pick hidden>Upload PDF<\/button>\s*<input type="file" accept="application\/pdf,\.pdf" hidden data-paper-file \/>\s*<\/div>/);
+  assert.match(form, /<script src="\/static\/work\.js\?v=\w+" defer><\/script>/);
   assert.doesNotMatch(form, /name="year"|Annotations/);
   assert.deepEqual(
     [...form.match(/<select id="medium" name="medium">([\s\S]*?)<\/select>/)[1].matchAll(/<option value="([^"]+)"[^>]*>([^<]+)</g)].map((found) => [found[1], found[2]]),
@@ -1447,7 +1468,7 @@ test("a foundation is added by those who keep the corpus, is published as it is 
   }
   const edit = await read(`/p/${id}/edit`, "zan");
   assert.match(edit, /<h1 class="page-title page-title--form">Edit<\/h1>/);
-  assert.match(edit, new RegExp(`<form class="form compose compose--work" method="post" action="/p/${id}/edit">`));
+  assert.match(edit, new RegExp(`<form\\s+class="form compose compose--work"\\s+method="post"\\s+action="/p/${id}/edit"\\s+data-editor="w${id}"\\s*>`));
   assert.match(edit, /<input id="creator" name="creator" value="Thomas Hobbes"/);
   assert.match(edit, /<option value="Book \(part\)" selected>Book \(part\)<\/option>/);
   assert.match(edit, /name="show_tell" value="1" checked \/>/);
@@ -1595,7 +1616,9 @@ test("the corpus is set out about one essay, the foundations to its left and the
   assert.match(corpus, new RegExp(`<g class="edge edge--commentary" data-from="p${beside}" data-to="p${essay}">`));
   assert.doesNotMatch(corpus, /edge--descent|<marker|marker-end|class="ring|node--lineage/);
   // over the drawing there is its name, with the compass before it, and the layers; a member is offered nothing to add to it or arrange it by, and nothing is explained
-  assert.match(corpus, /<div class="corpus__head">\s*<h1 class="page-title page-title--corpus"><svg class="page-title__compass rose"/);
+  assert.match(corpus, /<div class="corpus__head">\s*<h1 class="page-title page-title--corpus"><span>Corpus<\/span><\/h1>/);
+  // nothing over either section sets every title back where it began
+  assert.doesNotMatch(corpus, /Centre all/);
   assert.doesNotMatch(corpus, /class="page-head__acts"|class="graph__arranges"/);
   // the drawing's tools are at the foot of it, to the right, where what is chosen opens too
   assert.match(corpus, /<div class="graph__corner">\s*<div class="graph__card" data-graph-card aria-live="polite" hidden><\/div>\s*<div class="graph__foot">\s*<div class="graph__tools"/);
@@ -1897,11 +1920,10 @@ test("there is one main admin, who alone can hand the canon on, and only to anot
   assert.doesNotMatch(await read("/canon", "mira"), /Written by the second admin/);
   assert.equal(users.all().filter((each) => each.main).length, 1, "exactly one");
 
-  // the main admin is offered the handing on, where the members are listed; other admins are not. The list does not say who the main admin is
+  // the handing on is not offered where the members are listed, to the main admin or to anyone: it is done on purpose, from the
+  // server or by asking for it outright. The list does not say who the main admin is
   const list = await read("/invitations", "zan");
-  assert.doesNotMatch(list, /Main admin|tag--canon/);
-  assert.match(list, new RegExp(`action="${main}"`));
-  assert.doesNotMatch(list, new RegExp(`action="/members/${people.mira.id}/main"`), "a member cannot be offered it");
+  assert.doesNotMatch(list, /Main admin|Make main admin|tag--canon|\/main"/);
   assert.doesNotMatch(await read("/invitations", "ines"), /\/main"/);
 
   // nobody else can do it, to anyone
@@ -1914,8 +1936,10 @@ test("there is one main admin, who alone can hand the canon on, and only to anot
   assert.equal((await post("/members/999999/main", "zan")).status, 404);
   assert.equal(users.main().id, people.zan.id);
 
-  // another admin cannot take the place by way of the main admin's password
+  // another admin cannot take the place by way of the main admin's password: the page the main admin's line is changed on does not offer it
   assert.doesNotMatch(await read("/invitations", "ines"), new RegExp(`action="/members/${people.zan.id}/password"`));
+  assert.doesNotMatch(await read(`/members/${people.zan.id}/edit`, "ines"), /New password|\/password"/);
+  assert.match(await read(`/members/${people.mira.id}/edit`, "ines"), new RegExp(`action="/members/${people.mira.id}/password"`));
   assert.equal((await post(`/members/${people.zan.id}/password`, "ines")).status, 400);
   assert.equal((await get("/", "zan")).status, 200, "zan is still signed in");
 
@@ -3538,6 +3562,9 @@ test("a search finds what the member asking could read anyway, and nothing else"
 
   const found = await find("QUINCE");
   assert.match(found, new RegExp(`<a class="index__title" href="/p/${article}">On the quince</a>`));
+  // what is found stands together under the box it was asked from, set a size smaller than it
+  assert.match(found, new RegExp(`<div class="found">[\\s\\S]*<a class="index__title" href="/p/${article}">`));
+  assert.ok(found.indexOf('<div class="found">') > found.indexOf('role="search"'));
   assert.match(found, new RegExp(`href="/p/${other}">Orchards</a>`));
   assert.ok(found.indexOf("On the quince</a>") < found.indexOf("Orchards</a>"), "what is named for it comes first");
   assert.match(found, /Where the <mark class="hit">Quince<\/mark> grows beside the pear/);
@@ -3812,7 +3839,7 @@ test("what the corpus says of a piece: the claims of the essay at its centre, a 
   assert.doesNotMatch(central, /<fieldset class="curation">|name="show_tell"|name="missionaria"|>Annotation</);
   const working = await read(`/p/${passage}/edit`, "zan");
   assert.match(working, /<input type="checkbox" name="show_tell" value="1" checked \/> <span>Show and Tell<\/span>/);
-  assert.match(working, /<label for="body">Annotation<\/label>\s*<textarea id="body" name="body" rows="7" maxlength="20000" data-suggest="people articles">Strong on what health looks like; weak on how it is kept\.<\/textarea>/);
+  assert.match(working, /<label for="body">Annotation<\/label>\s*<textarea id="body" name="body" rows="3" maxlength="20000" data-suggest="people articles">Strong on what health looks like; weak on how it is kept\.<\/textarea>/);
   assert.doesNotMatch(working, /name="tone"|name="hand"|name="annotation"|class="grant__says"|Writing that both shows and tells/);
 
   // a letter is a letter or two, and what is said is kept short; nothing is saved of a form that is refused
@@ -3922,11 +3949,11 @@ test("what the corpus says of a piece: the claims of the essay at its centre, a 
 /* --------------------------------------------- what is put away unless it is asked for */
 
 /** a second forum on the same database, as it runs when nothing is asked of it but the forum itself */
-async function plainForum(work) {
+async function plainForum(work, asked = {}) {
   const port = await freePort();
   const forum = spawn(process.execPath, ["server.mjs"], {
     cwd: SERVER_ROOT,
-    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: scratch, PUBLIC_URL: "", LATEX: "off", PACE: "off", MESSAGES: "", PROJECTS: "", NOTIFICATIONS: "", VERSIONS: "", MARGINS: "" },
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: scratch, PUBLIC_URL: "", LATEX: "off", PACE: "off", MESSAGES: "", PROJECTS: "", NOTIFICATIONS: "", VERSIONS: "", MARGINS: "", ...asked },
     stdio: ["ignore", "pipe", "inherit"],
   });
   try {
@@ -4073,6 +4100,152 @@ test("a piece that was drafted and waits to be read is said to need review, and 
   // it is its keeper's to say, as every status is
   assert.notEqual((await post(`/p/${id}/status`, "tomas", { status: "needs-review" })).status, 303);
   assert.equal(posts.byId(id).review, 0);
+
+  // a piece that needs review says who is to review it: a box beside its status, which is there only while it waits
+  const row = async () => {
+    const list = await read("/", "zan");
+    return list.slice(list.indexOf(`<tr data-id="${id}">`), list.indexOf("</tr>", list.indexOf(`<tr data-id="${id}">`)));
+  };
+  const box = (markup) => markup.match(/<input\s+class="ledger__reviewer"[\s\S]*?\/>/)[0];
+  assert.match(box(await row()), /name="reviewer"\s+value=""\s+maxlength="40"\s+placeholder="Reviewer"\s+aria-label="Who is to review Waiting to be read"\s+autocomplete="off"\s+data-reviewer\s+hidden disabled\s*\/>/);
+  assert.equal(posts.byId(id).reviewer, null);
+  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review", reviewer: "  Someone   Else " }));
+  assert.deepEqual([posts.byId(id).stage, posts.byId(id).review, posts.byId(id).reviewer], ["drafted", 1, "Someone Else"]);
+  assert.match(box(await row()), /value="Someone Else"/);
+  assert.doesNotMatch(box(await row()), /hidden|disabled/);
+  // it is a name that is typed and no more: it leads nowhere, and is kept no longer than the box allows
+  assert.doesNotMatch(await row(), /href="[^"]*Someone/);
+  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review", reviewer: "<b>x</b>".padEnd(60, "y") }));
+  assert.equal(posts.byId(id).reviewer.length, 40);
+  assert.match(box(await row()), /value="&lt;b&gt;x&lt;\/b&gt;y+"/);
+  // said again without the box, who reviews is as it was; emptied, nobody does
+  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review", reviewer: "Someone Else" }));
+  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review" }));
+  assert.equal(posts.byId(id).reviewer, "Someone Else");
+  // a piece that no longer waits keeps the name for when it next does, and the box is put away
+  sentTo(await post(`/p/${id}/status`, "zan", { status: "drafted", reviewer: "Nobody" }));
+  assert.deepEqual([posts.byId(id).review, posts.byId(id).reviewer], [0, "Someone Else"]);
+  assert.match(box(await row()), /hidden disabled/);
+  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review", reviewer: "" }));
+  assert.deepEqual([posts.byId(id).review, posts.byId(id).reviewer], [1, null]);
+  // nothing else of the piece changed by any of it
+  assert.deepEqual([posts.byId(id).title, posts.byId(id).body, posts.byId(id).status], ["Waiting to be read", "A whole draft.", "draft"]);
+});
+
+test("a work can be kept here whole: a PDF sent up in place of its link, and its text written in the box a piece is written in", async () => {
+  /** sends a file up the way the form does: the file is the body, and the token goes in a header */
+  const sendUp = (who, bytes, { csrf = true, name = "a paper (final).pdf" } = {}) =>
+    fetch(base + "/papers", {
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        Origin: base,
+        Accept: "application/json",
+        "Content-Type": "application/octet-stream",
+        "X-File-Name": encodeURIComponent(name),
+        ...(who ? { Cookie: people[who].cookie } : {}),
+        ...(who && csrf ? { "X-CSRF-Token": people[who].csrf } : {}),
+      },
+      body: bytes,
+    });
+  const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n");
+  const count = () => db.prepare("SELECT COUNT(*) AS n FROM documents").get().n;
+
+  // it is sent up by those who keep the corpus, with the page's token, and is a PDF by what its bytes say
+  assert.equal((await sendUp(null, PDF)).status, 401);
+  assert.equal((await sendUp("mira", PDF)).status, 403);
+  assert.equal((await sendUp("zan", PDF, { csrf: false })).status, 403);
+  assert.equal((await sendUp("zan", Buffer.alloc(0))).status, 400);
+  const not = await sendUp("zan", DOT, { name: "called a.pdf" });
+  assert.equal(not.status, 415);
+  assert.match((await not.json()).error, /not a PDF/);
+  assert.equal(count(), 0);
+
+  const sent = await sendUp("zan", PDF);
+  assert.equal(sent.status, 201);
+  const { url, name } = await sent.json();
+  assert.match(url, /^\/papers\/[a-z0-9]+\.pdf$/);
+  assert.equal(name, "a paper (final).pdf");
+  const kept = db.prepare("SELECT * FROM documents").get();
+  assert.deepEqual([`/papers/${kept.name}`, kept.user_id, kept.bytes, kept.original], [url, people.zan.id, PDF.length, "a paper (final).pdf"]);
+
+  // it is read by any member and by nobody signed out; it may be shown within a page of this forum and of no other site
+  assert.equal(sentTo(await get(url)), `/login?next=${encodeURIComponent(url)}`);
+  const file = await get(url, "tomas");
+  assert.equal(file.status, 200);
+  assert.equal(file.headers.get("content-type"), "application/pdf");
+  assert.equal(file.headers.get("content-disposition"), 'inline; filename="a paper (final).pdf"');
+  assert.equal(file.headers.get("x-frame-options"), "SAMEORIGIN");
+  assert.equal(file.headers.get("content-security-policy"), "frame-ancestors 'self'");
+  assert.equal(file.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), PDF);
+  for (const path of ["/papers/nothing.pdf", "/papers/..%2Fgesserit.db", `${url}x`, "/papers/"]) assert.equal((await get(path, "tomas")).status, 404, path);
+
+  // a work's link is then that address, which only a paper that is kept here can be
+  const refused = await post("/submit", "zan", { title: "A paper", medium: "Paper", link: "/papers/nothing.pdf" });
+  assert.equal(refused.status, 422);
+  assert.match(await refused.text(), /That PDF is not here\. Upload it again, or give a link instead\./);
+  // (and an address of this forum that is not a paper's is no link at all)
+  assert.match(await (await post("/submit", "zan", { title: "A paper", medium: "Paper", link: "/papers/../account" })).text(), /web address, beginning with https:\/\/, or a PDF uploaded here/);
+  const id = await addWork({ title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." });
+  const work = posts.byId(id);
+  assert.deepEqual([work.link, work.work_text, work.body], [url, "The whole of it, **typed out**.\n\nIn two paragraphs.", "Said of it."]);
+
+  // its page shows the text, read as a piece is, and under it the paper itself with a way to open it alone
+  const page = await read(`/p/${id}`, "tomas");
+  assert.match(page, new RegExp(`<h1 class="post__title post__title--work">\\s*<a href="${url}" rel="noopener noreferrer" title="Where it is to be found"><cite>A paper kept here</cite></a>`));
+  assert.match(page, /<div class="prose work__text" data-article><p>The whole of it, <strong>typed out<\/strong>\.<\/p>\s*<p>In two paragraphs\.<\/p>\s*<\/div>/);
+  assert.match(page, new RegExp(`<div class="paper">\\s*<iframe class="paper__sheet" src="${url}#view=FitH" title="A paper kept here \\(PDF\\)" loading="lazy"></iframe>\\s*<p class="paper__open"><a href="${url}" target="_blank" rel="noopener">Open the PDF</a></p>\\s*</div>`));
+  // a work whose link is anywhere else has no paper on its page, and one with no text no text
+  const plain = await addWork({ title: "A paper elsewhere", medium: "Paper", link: "https://example.org/paper.pdf" });
+  assert.doesNotMatch(await read(`/p/${plain}`, "tomas"), /class="paper"|<iframe|work__text/);
+
+  // where it is changed, the form says a PDF is kept for it, and has its text in the box
+  const edit = await read(`/p/${id}/edit`, "zan");
+  assert.match(edit, new RegExp(`<input id="link" name="link" type="text" inputmode="url" value="${url}"`));
+  assert.match(edit, new RegExp(`<p class="hint paper-line__said" data-paper-said role="status"\\s*>\\s*A PDF is kept here for this work\\. <a href="${url}" target="_blank" rel="noopener">Open it</a>`));
+  assert.match(edit, /<textarea[^>]*\sid="text"[^>]*>The whole of it, \*\*typed out\*\*\.\s+In two paragraphs\.<\/textarea>/);
+  // saved by a form that has no such box, the text stays as it was; saved with the box emptied, it is gone
+  sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, body: "Said of it, again." }));
+  assert.deepEqual([posts.byId(id).work_text, posts.byId(id).body], ["The whole of it, **typed out**.\n\nIn two paragraphs.", "Said of it, again."]);
+  sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", medium: "Paper", link: url, body: "", text: "" }));
+  assert.equal(posts.byId(id).work_text, null);
+  assert.doesNotMatch(await read(`/p/${id}`, "tomas"), /work__text/);
+
+  // a piece that is written here has no such text, whatever is sent with it
+  const piece = await publish({ title: "Not a work", body: "Its own text.", text: "Not kept." });
+  assert.equal(posts.byId(piece).work_text, null);
+
+  // deleting the work leaves the paper where it is: nothing is deleted that nobody pressed for
+  assert.equal(sentTo(await post(`/p/${id}/delete`, "zan")), "/");
+  assert.equal(sentTo(await post(`/p/${plain}/delete`, "zan")), "/");
+  assert.equal(count(), 1);
+  assert.equal((await get(url, "tomas")).status, 200);
+});
+
+test("a picture that was sized in the editor is as wide on the page as it was made", async () => {
+  const { url } = await (await upload("zan", DOT)).json();
+  const id = await publish({ title: "A picture, sized", body: `Before it.\n\n![A dot](${url}#w=40 "Made smaller")\n\n![Another](${url})` });
+  const page = await read(`/p/${id}`, "mira");
+  assert.match(page, new RegExp(`<figure class="figure"><img src="${url}" alt="A dot" style="width:40%"[^>]*><figcaption>Made smaller</figcaption></figure>`));
+  assert.match(page, new RegExp(`<figure class="figure"><img src="${url}" alt="Another" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>`));
+  // what is kept is what was typed, the size with it
+  assert.match(posts.byId(id).body, /#w=40 "Made smaller"\)/);
+  // the box that is asked of a picture asks only for its caption: the script that asks is the one the page brings
+  const script = await (await get("/static/editor.js", "zan")).text();
+  assert.match(script, /Caption \(optional\)/);
+  assert.doesNotMatch(script, /What it shows/);
+  sentTo(await post(`/p/${id}/delete`, "zan"));
+});
+
+test("a piece opens on a larger capital only where that is asked for", async () => {
+  const id = await publish({ title: "Opened plainly", body: "Gardens are made." });
+  assert.match(await read(`/p/${id}`, "mira"), /<p>Gardens are made\.<\/p>/);
+  assert.doesNotMatch(await read(`/p/${id}`, "mira"), /class="opens"/);
+  await plainForum(async ({ get }) => {
+    assert.match(await (await get(`/p/${id}`, "mira")).text(), /<p class="opens"><span class="initial" data-letter="G">G<\/span>ardens are made\.<\/p>/);
+  }, { DROPCAPS: "on" });
+  sentTo(await post(`/p/${id}/delete`, "zan"));
 });
 
 test("a piece's title stands at the head of its text, and is not said twice where the text opens with it", async () => {

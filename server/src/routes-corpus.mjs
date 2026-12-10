@@ -4,10 +4,13 @@
  * of the foundations, and the essay it is drawn around.
  */
 
+import { csrfMatches } from "./auth.mjs";
+import { config } from "./config.mjs";
 import { posts, users } from "./db.mjs";
 import { allowed, field, form, may, member, numericId, publisher } from "./gate.mjs";
 import { FURTHEST, layout, measured, NARROWEST, scatter, WIDEST } from "./graph.mjs";
-import { HttpError, redirect, send, sendJson } from "./http.mjs";
+import { HttpError, readBody, redirect, send, sendJson } from "./http.mjs";
+import { keepPaper, paperOf, sendPaper } from "./papers.mjs";
 import { corpusPage, drawnAs, workPage } from "./views-corpus.mjs";
 import { graphData, neighbourhood, postSaved } from "./weave.mjs";
 import { readCuration, readWork } from "./works.mjs";
@@ -70,7 +73,7 @@ const LAYERS = {
  */
 function readSubmission(ctx) {
   const get = (name) => ctx.form.get(name);
-  const work = readWork(get);
+  const work = readWork(get, { kept: (link) => Boolean(paperOf(link)) });
   const curation = may(ctx, "edit") ? readCuration(get, { work: true }) : null;
   return {
     values: { ...work.values, ...curation?.values },
@@ -95,6 +98,8 @@ export function saveWork(ctx, post) {
   // a work that was taken back is published again by being saved, and is then taken to be completed
   posts.update(post.id, { title: work.title, body: work.body, status: "published", stage: post.status === "published" ? null : "finished" });
   posts.describe(post.id, work);
+  // the work's own text is changed only by a form that asks for it
+  if (work.text !== undefined) posts.setWorkText(post.id, work.text);
   if (curation) posts.curate(post.id, curation);
   postSaved(post.id, { by: ctx.session.user.id });
   redirect(ctx.res, `/p/${post.id}`);
@@ -269,10 +274,33 @@ export function corpusRoutes(router) {
     const { values, work, curation, error } = readSubmission(ctx);
     if (error) return send(ctx.res, 422, workView(ctx, { values, error }));
     const id = posts.create({ authorId: ctx.session.user.id, title: work.title, body: work.body, status: "published", stage: "finished", work });
+    if (work.text) posts.setWorkText(id, work.text);
     if (curation) posts.curate(id, curation);
     postSaved(id, { by: ctx.session.user.id });
     redirect(ctx.res, `/p/${id}`);
   });
+
+  /**
+   * A PDF of a work, sent up to stand where its link would: the file itself is the body of the
+   * request, as a picture's is. It is kept, and the address it can be read from is given back,
+   * which the form then sends as the work's link.
+   */
+  router.post("/papers", publisher, async (ctx) => {
+    if (!csrfMatches(ctx.session, ctx.req.headers["x-csrf-token"]))
+      throw new HttpError(403, "This page is out of date. Reload it and try again.");
+    const megabytes = Math.round(config.maxPaperBytes / 1024 / 1024);
+    const file = await readBody(ctx.req, config.maxPaperBytes, `A PDF can be up to ${megabytes} MB.`);
+    let original = "";
+    try {
+      original = decodeURIComponent(String(ctx.req.headers["x-file-name"] || ""));
+    } catch {
+      // an unreadable name is no reason to refuse the file
+    }
+    sendJson(ctx.res, 201, { url: await keepPaper(file, { userId: ctx.session.user.id, original }), name: original });
+  });
+
+  /** a PDF that is kept here, for any member: read in the page of its work, or by itself */
+  router.get("/papers/:name", member, (ctx) => sendPaper(ctx.res, ctx.params.name));
 
   // a work was added from here, and the way may still be remembered
   router.get("/works/new", member, (ctx) => redirect(ctx.res, "/submit"));

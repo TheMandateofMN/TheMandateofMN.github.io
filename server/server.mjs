@@ -107,7 +107,7 @@ import { paced, sweepPace } from "./src/pace.mjs";
 import { editable, renderPost, typeset } from "./src/render.mjs";
 import { find } from "./src/search.mjs";
 import { EDIT_ROLES, NEW_ROLE, readRole, roles } from "./src/roles.mjs";
-import { readStage, stageOf } from "./src/status.mjs";
+import { MOST_REVIEWER, readStage, REVIEW, stageOf } from "./src/status.mjs";
 import { svgOf } from "./src/tex.mjs";
 import {
   accountPage,
@@ -265,6 +265,12 @@ router.post("/p/:id/status", member, form, (ctx) => {
     const stage = readStage(chosen);
     if (!stage) throw new HttpError(400, "There is no such status.");
     if (stage !== stageOf(post)) posts.setStage(post.id, stage);
+    // a piece that needs review says whom it waits for: a name, as it is typed, which leads nowhere.
+    // A form that does not ask leaves the name that is kept as it is.
+    if (stage === REVIEW && ctx.form.has("reviewer")) {
+      const reviewer = field(ctx, "reviewer").replace(/\s+/g, " ").slice(0, MOST_REVIEWER);
+      if (reviewer !== (post.reviewer || "")) posts.setReviewer(post.id, reviewer);
+    }
   }
   backToList(ctx);
 });
@@ -567,7 +573,7 @@ router.post("/comments/:id/remove", allowed("edit"), form, (ctx) => {
 router.post("/preview", member, form, async (ctx) => {
   const body = (ctx.form.get("body") || "").replace(/\r\n?/g, "\n");
   await prepare(body, { keep: false });
-  sendJson(ctx.res, 200, { html: typeset(renderPost(body, { initial: Boolean(field(ctx, "title")) })) });
+  sendJson(ctx.res, 200, { html: typeset(renderPost(body, { initial: config.dropcaps && Boolean(field(ctx, "title")) })) });
 });
 
 /* the same text set out for the editor's page: each paragraph, heading, list and figure with the words that made it */
@@ -816,7 +822,15 @@ const screenNameProblem = (username, user) =>
 const MOST_NOTES = 20000;
 
 const memberEditView = (ctx, target, extra = {}) =>
-  memberEditPage({ session: ctx.session, member: target, roles: roles(), notes: users.notes(target.id), ...memberNumber(target), ...extra });
+  memberEditPage({
+    session: ctx.session,
+    member: target,
+    roles: roles(),
+    notes: users.notes(target.id),
+    main: users.main()?.id === target.id,
+    ...memberNumber(target),
+    ...extra,
+  });
 
 router.get("/members/:id/edit", admin, (ctx) => {
   send(ctx.res, 200, memberEditView(ctx, renamable(ctx)));

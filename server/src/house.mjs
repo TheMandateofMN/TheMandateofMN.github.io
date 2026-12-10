@@ -1,12 +1,13 @@
 /*
  * The house: what the admins keep of the place itself. A calendar of what
  * happens there, the events and the plain occasions of a household (a
- * cleaning, the day the bins go out, the water being off); a bulletin board
- * beside it, with the post that has come and whom it is for, the things
- * that are being mended or are meant to be, each with the floor it is on,
- * and whatever is to be known just now; and a map of the house, floor by
- * floor: each room, who lives in it, and what they pay towards the rent and
- * the bills, set against what the whole house costs.
+ * cleaning, the day the bins go out, something being mended); a bulletin
+ * board beside it, with whatever is pinned there to be known just now, the
+ * post that has come and whom it is for, and the things that are being
+ * mended or are meant to be, each with the floor it is on, with a log of
+ * those that have been; and an overview of the house, floor by floor: each
+ * room, who lives in it, whether they are a guest, and what they pay
+ * towards the rent and the bills, set against what the whole house costs.
  *
  * All of it is typed in where it is kept. Nothing of it is written down in
  * the code: no room, no name and no sum.
@@ -26,38 +27,66 @@ export const FLOORS = [
 /* where in the house something to be mended is: one of its floors, or all of it, or out of doors */
 export const PLACES = [...FLOORS, ["house", "Whole house"], ["outside", "Outside"]];
 
-/* what sort of thing an entry in the calendar is */
+/*
+ * What type of thing an entry in the calendar is. The first is kept as 'event', which is what
+ * every event was before there were two kinds of them. Each type has its colour on the calendar
+ * (forum.css): the two kinds of event one each, and the plain occasions of the household one
+ * between them.
+ */
 export const KINDS = [
-  ["event", "Event"],
+  ["event", "Event (BG)"],
+  ["event-other", "Event (Other)"],
   ["cleaning", "Cleaning"],
   ["trash", "Trash"],
-  ["outage", "Outage"],
+  ["maintenance", "Maintenance"],
   ["other", "Other"],
 ];
 
-/* whom an entry is for: the house itself, or one of the two layers an event is held for */
+/**
+ * The type an entry is shown as. What was once called an outage is maintenance, and is kept as
+ * it was until it is next saved; anything else that is not a type there is, is "other".
+ */
+export const kindOf = (kind) => (kind === "outage" ? "maintenance" : KINDS.some(([key]) => key === kind) ? kind : "other");
+
+/*
+ * Whom an entry is for: the house itself, or one of the two layers an event is held for. It is
+ * no longer asked, or shown: what was said of an entry while it was is kept with it as it was.
+ */
 export const LAYERS = [
   ["", "House"],
   ["inner", "Inner layer"],
   ["outer", "Outer layer"],
 ];
 
-/* how an entry comes round again, if it does */
+/* how an entry comes round again, if it does: the last is every so many days, weeks or months, as is said beside it */
 export const REPEATS = [
   ["", "Does not repeat"],
   ["weekly", "Every week"],
   ["biweekly", "Every two weeks"],
   ["monthly", "Every month"],
+  ["custom", "Custom"],
 ];
 
+/* what an entry that repeats as is said of it alone counts in */
+export const UNITS = [
+  ["day", "days"],
+  ["week", "weeks"],
+  ["month", "months"],
+];
+
+/* the most of them that can lie between one time and the next */
+export const MOST_EVERY = 99;
+
 /*
- * The three parts of the board: what each is called, what is asked for when it is added to, what
- * the button says that puts one of its entries behind it, and what those put behind are called.
+ * The three parts of the board, in the order they stand in: what each is called, what is asked
+ * for when it is added to, what is said where it has nothing on it, what the button says that
+ * puts one of its entries behind it, and what those put behind are called. What is pinned is
+ * kept as 'alert', which is what it was first called.
  */
 export const BOARD = {
-  mail: { name: "Mail", tag: "For whom", body: "What came (optional)", add: "Log", done: "Collected", past: "Collected" },
-  task: { name: "Tasks", tag: "Where", body: "What needs fixing, or is to be done", add: "Add", done: "Done", past: "Done" },
-  alert: { name: "Alerts", tag: null, body: "What everyone should know", add: "Post", done: "Clear", past: "Cleared" },
+  alert: { name: "Pinned", tag: null, body: "Message", add: "Post", none: "Nothing pinned.", done: "Clear", past: "Cleared" },
+  mail: { name: "Mail", tag: "Recipient", body: "Description", add: "Log", none: "No mail", done: "Collected", past: "Collected" },
+  task: { name: "Tasks", tag: "Where", body: "What needs fixing, or is to be done", add: "Add", none: "Nothing to fix.", done: "Fixed", past: "Fixed" },
 };
 
 export const MOST = { title: 120, note: 2000, link: 500, body: 300, tag: 60, room: 40, residents: 200, notes: 1000 };
@@ -127,6 +156,33 @@ export function timeName(time) {
   return `${h % 12 || 12}${m ? `:${pad(m)}` : ""} ${h < 12 ? "am" : "pm"}`;
 }
 
+/** when an entry begins and, if that is said, ends: "6:30 pm", "6:30 – 8 pm", "11 am – 1 pm" */
+export function timeRange(start, end) {
+  if (!isTime(start)) return "";
+  if (!isTime(end)) return timeName(start);
+  const [from, to] = [timeName(start), timeName(end)];
+  // the half of the day is said once where both are in the same one
+  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}`;
+}
+
+/** the day it is at the house at a moment that was kept (an ISO time), written 2026-12-09 */
+export function dayAt(moment, zone = config.houseZone) {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(moment));
+  } catch {
+    return String(moment).slice(0, 10);
+  }
+}
+
+/** how an entry comes round again, in words: "every week", "every 3 days", "" for one that does not */
+export function repeatName(event) {
+  if (!event.repeats) return "";
+  if (event.repeats !== "custom") return (REPEATS.find(([key]) => key === event.repeats)?.[1] ?? "").toLowerCase();
+  const every = Math.max(1, Number(event.repeat_every) || 1);
+  const unit = UNITS.some(([key]) => key === event.repeat_unit) ? event.repeat_unit : "week";
+  return every === 1 ? `every ${unit}` : `every ${every} ${unit}s`;
+}
+
 /**
  * A month as it is set out on a calendar: its weeks, each seven days from
  * Sunday, the first and the last filled out with the days of the months
@@ -149,22 +205,27 @@ export function weeksOf(month) {
  * The days from `from` to `to`, both included, on which an entry falls: the
  * day it is on and, if it comes round again, every time it does, as far as
  * its last day if it has one. An entry of every month keeps to its date, and
- * in a month too short for that falls on the month's last day.
+ * in a month too short for that falls on the month's last day. One that
+ * repeats as is said of it alone comes round every so many days, weeks or
+ * months (`repeat_every` of `repeat_unit`).
  */
 export function occurrences(event, from, to) {
   if (!event.repeats) return event.day >= from && event.day <= to ? [event.day] : [];
   const last = event.until && event.until < to ? event.until : to;
   const within = (day) => day >= from && day <= last;
   const days = [];
-  if (event.repeats === "monthly") {
+  const custom = event.repeats === "custom";
+  const every = custom ? Math.min(MOST_EVERY, Math.max(1, Math.trunc(Number(event.repeat_every)) || 1)) : 1;
+  const unit = custom ? (UNITS.some(([key]) => key === event.repeat_unit) ? event.repeat_unit : "week") : null;
+  if (event.repeats === "monthly" || unit === "month") {
     const date = Number(event.day.slice(8));
-    for (let month = event.day.slice(0, 7), n = 0; `${month}-01` <= last && n < 2400; month = addMonths(month, 1), n++) {
+    for (let month = event.day.slice(0, 7), n = 0; `${month}-01` <= last && n < 2400; month = addMonths(month, every), n++) {
       const day = `${month}-${pad(Math.min(date, daysIn(month)))}`;
       if (within(day)) days.push(day);
     }
     return days;
   }
-  const step = event.repeats === "biweekly" ? 14 : 7;
+  const step = custom ? (unit === "day" ? every : 7 * every) : event.repeats === "biweekly" ? 14 : 7;
   // from the first time it falls on or after `from`, without walking there a week at a time
   let day = event.day;
   if (day < from) {
@@ -214,20 +275,24 @@ export const residentsOf = (typed) =>
 /* ------------------------------------------------------------- what is kept */
 
 export const events = {
-  add: ({ day, time = null, title, kind = "event", layer = null, repeats = null, until = null, link = null, note = null, by = null }) =>
+  add: ({ day, time = null, endTime = null, title, kind = "event", layer = null, repeats = null, every = null, unit = null, until = null, link = null, note = null, by = null }) =>
     Number(
       db
         .prepare(
-          `INSERT INTO house_events (day, time, title, kind, layer, repeats, until, link, note, created_by, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO house_events (day, time, end_time, title, kind, layer, repeats, repeat_every, repeat_unit, until, link, note, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(day, time, title, kind, layer, repeats, until, link, note, by, now()).lastInsertRowid
+        .run(day, time, endTime, title, kind, layer, repeats, every, unit, until, link, note, by, now()).lastInsertRowid
     ),
   byId: (id) => db.prepare("SELECT * FROM house_events WHERE id = ?").get(id),
-  update: (id, { day, time = null, title, kind, layer = null, repeats = null, until = null, link = null, note = null }) =>
+  /** whom an entry is for is no longer asked, and is not changed here: what was said of it stays as it was kept */
+  update: (id, { day, time = null, endTime = null, title, kind, repeats = null, every = null, unit = null, until = null, link = null, note = null }) =>
     db
-      .prepare("UPDATE house_events SET day = ?, time = ?, title = ?, kind = ?, layer = ?, repeats = ?, until = ?, link = ?, note = ? WHERE id = ?")
-      .run(day, time, title, kind, layer, repeats, until, link, note, id),
+      .prepare(
+        `UPDATE house_events SET day = ?, time = ?, end_time = ?, title = ?, kind = ?, repeats = ?, repeat_every = ?, repeat_unit = ?,
+           until = ?, link = ?, note = ? WHERE id = ?`
+      )
+      .run(day, time, endTime, title, kind, repeats, every, unit, until, link, note, id),
   /** taken out of the calendar by whoever pressed for it: one entry, with every time it comes round */
   remove: (id) => db.prepare("DELETE FROM house_events WHERE id = ?").run(id),
   /**
@@ -269,7 +334,13 @@ export const board = {
   /** what has been put behind it, the latest to be so first */
   past: (kind, limit = 30) =>
     db.prepare("SELECT * FROM house_board WHERE kind = ? AND done_at IS NOT NULL ORDER BY done_at DESC, id DESC LIMIT ?").all(kind, limit),
-  /** puts an entry behind the board (a parcel collected, a thing mended, an alert over), or back on it */
+  /** what is said of an entry, changed after it was put up: whom the post is for and what it is, and the like */
+  update: (id, { body = "", tag = null }) => db.prepare("UPDATE house_board SET body = ?, tag = ? WHERE id = ?").run(body, tag, id),
+  /** every entry of one part that has been put behind it, from the first to be so to the last: what the log of the tasks is made of */
+  everyPast: (kind) => db.prepare("SELECT * FROM house_board WHERE kind = ? AND done_at IS NOT NULL ORDER BY done_at, id").all(kind),
+  /** how many of one part have been put behind it */
+  countPast: (kind) => db.prepare("SELECT COUNT(*) AS n FROM house_board WHERE kind = ? AND done_at IS NOT NULL").get(kind).n,
+  /** puts an entry behind the board (a parcel collected, a thing mended, what was pinned taken down), or back on it */
   setDone: (id, on) => db.prepare("UPDATE house_board SET done_at = ? WHERE id = ?").run(on ? now() : null, id),
   remove: (id) => db.prepare("DELETE FROM house_board WHERE id = ?").run(id),
 };
@@ -287,10 +358,10 @@ export const rooms = {
         )
         .run(floor, name, now()).lastInsertRowid
     ),
-  update: (id, { name, residents, rent, utilities, notes }) =>
+  update: (id, { name, residents, guest = false, rent, utilities, notes }) =>
     db
-      .prepare("UPDATE house_rooms SET name = ?, residents = ?, rent = ?, utilities = ?, notes = ?, updated_at = ? WHERE id = ?")
-      .run(name, residents, rent, utilities, notes, now(), id),
+      .prepare("UPDATE house_rooms SET name = ?, residents = ?, guest = ?, rent = ?, utilities = ?, notes = ?, updated_at = ? WHERE id = ?")
+      .run(name, residents, guest ? 1 : 0, rent, utilities, notes, now(), id),
   remove: (id) => db.prepare("DELETE FROM house_rooms WHERE id = ?").run(id),
   /** everyone who lives in the house, by name, as the map has them: whom the post can be for */
   residents: () => [
@@ -322,4 +393,23 @@ export function reckoning(list = rooms.all(), overall = rent.get()) {
   const sum = (key) => list.reduce((total, room) => total + (room[key] || 0), 0);
   const paid = sum("rent");
   return { overall, paid, utilities: sum("utilities"), short: overall === null ? null : overall - paid };
+}
+
+/**
+ * The tasks that have been done, as their log sets them out: month by month, the latest month
+ * first, and within a month from the first of them to be done to the last. Each month is
+ * { month, name, items }, and each item has `day`, the day it was done on at the house.
+ */
+export function taskLog(list = board.everyPast("task")) {
+  const months = new Map();
+  for (const item of list) {
+    const day = dayAt(item.done_at);
+    const month = day.slice(0, 7);
+    if (!months.has(month)) months.set(month, []);
+    months.get(month).push({ ...item, day });
+  }
+  return [...months.keys()]
+    .sort()
+    .reverse()
+    .map((month) => ({ month, name: isMonth(month) ? monthName(month) : month, items: months.get(month).sort((a, b) => a.day.localeCompare(b.day) || a.done_at.localeCompare(b.done_at) || a.id - b.id) }));
 }
