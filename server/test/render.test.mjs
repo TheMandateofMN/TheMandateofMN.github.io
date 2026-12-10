@@ -197,6 +197,24 @@ test("a picture alone in a paragraph is a figure, and its title the caption", ()
   assert.match(renderPost('![x](/media/a.png "A <b>bold</b> claim")'), /<figcaption>A &lt;b&gt;bold&lt;\/b&gt; claim<\/figcaption>/);
 });
 
+test("a picture that was sized is shown as wide as it was made, by a mark at the end of its address", () => {
+  // the mark is taken off the address the picture is fetched from, and says how much of the column it takes
+  assert.equal(
+    renderPost('![A tree](/media/abc123.png#w=40 "An oak, in winter")'),
+    '<figure class="figure"><img src="/media/abc123.png" alt="A tree" style="width:40%" loading="lazy" decoding="async" referrerpolicy="no-referrer">' +
+      "<figcaption>An oak, in winter</figcaption></figure>\n"
+  );
+  assert.match(renderPost("Here ![a tree](/media/abc123.png#w=25) is one."), /^<p>Here <img src="\/media\/abc123\.png" alt="a tree" style="width:25%"[^>]*> is one\.<\/p>/);
+  // it is never wider than the column nor too small to see, and a picture that was not sized says nothing of its width
+  assert.match(renderPost("![x](/media/a.png#w=250)"), /<img src="\/media\/a\.png" alt="x" style="width:100%"[^>]*>/);
+  assert.match(renderPost("![x](/media/a.png#w=1)"), /<img src="\/media\/a\.png" alt="x" style="width:5%"[^>]*>/);
+  assert.doesNotMatch(renderPost("![x](/media/a.png)"), /style=/);
+  // anything else after the address is not a size, and makes it an address that is not one of ours
+  for (const address of ["/media/a.png#w=", "/media/a.png#w=4000", "/media/a.png#w=40;height:9", "/media/a.png#x=40", '/media/a.png#w=40"onload="x']) {
+    assert.doesNotMatch(renderPost(`![x](${address})`), /<img|<figure|style=|onload/, address);
+  }
+});
+
 test("pictures come from the web or from what was uploaded here, and nowhere else on this server", () => {
   for (const address of ["/media/../account", "/media/a/b.png", "/account", "/media/", "//evil.example/x.png", "media/abc.png"]) {
     assert.doesNotMatch(renderPost(`![x](${address})`), /<img|<figure/, address);

@@ -17,6 +17,9 @@
 /* the stage that is kept as another, with a mark beside it */
 export const REVIEW = "needs-review";
 
+/* the most letters in the name of whoever a piece waits to be reviewed by (posts.reviewer) */
+export const MOST_REVIEWER = 40;
+
 /* the stages a piece goes through, in order */
 export const STAGES = [
   { key: "not-started", name: "Not Started" },

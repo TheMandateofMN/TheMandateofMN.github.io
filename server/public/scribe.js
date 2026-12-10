@@ -38,26 +38,64 @@
   for (const form of document.querySelectorAll("form[data-status]")) {
     const select = form.querySelector("select");
     const button = form.querySelector("button");
+    // who a piece that needs review waits for: a box that comes up beside the status when that one is chosen
+    const reviewer = form.querySelector("[data-reviewer]");
     if (!select) continue;
     if (button) button.hidden = true;
     let was = select.value;
-    select.addEventListener("change", async () => {
-      select.disabled = false;
+    let whom = reviewer?.value ?? "";
+    const waits = () => select.value === "needs-review";
+    const showReviewer = () => {
+      if (!reviewer) return;
+      reviewer.hidden = reviewer.disabled = !waits();
+    };
+    const save = async (what) => {
       form.classList.add("is-saving");
       try {
         const response = await post(form);
         if (!response.ok) throw new Error(String(response.status));
         was = select.value;
-        say(`${select.selectedOptions[0]?.textContent || "Status"}: saved.`);
+        if (reviewer && waits()) whom = reviewer.value;
+        say(what());
       } catch {
         // put back to what it is known to be, and said
         select.value = was;
+        if (reviewer) reviewer.value = whom;
+        showReviewer();
         say("That could not be saved. Try again.");
         window.alert("That status could not be saved. Try again.");
       } finally {
         form.classList.remove("is-saving");
       }
+    };
+    select.addEventListener("change", async () => {
+      select.disabled = false;
+      showReviewer();
+      await save(() => `${select.selectedOptions[0]?.textContent || "Status"}: saved.`);
+      // the box is come to at once, to say who: what is typed there is kept when it is left, or on Enter
+      if (reviewer && waits() && select.value === was) {
+        reviewer.focus();
+        reviewer.select();
+      }
     });
+    if (reviewer) {
+      const keep = () => {
+        const typed = reviewer.value.replace(/\s+/g, " ").trim();
+        reviewer.value = typed;
+        if (!waits() || typed === whom) return;
+        save(() => (typed ? `${typed} is to review it: saved.` : "Nobody is named to review it: saved."));
+      };
+      reviewer.addEventListener("change", keep);
+      reviewer.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          reviewer.blur();
+        } else if (event.key === "Escape") {
+          reviewer.value = whom;
+          reviewer.blur();
+        }
+      });
+    }
   }
 
   /* -------------------------------------------------------------- boxes */

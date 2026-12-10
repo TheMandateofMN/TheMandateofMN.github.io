@@ -9,9 +9,10 @@ import { join } from "node:path";
 import { config, REPO_ROOT, SERVER_ROOT } from "./config.mjs";
 import { wordCount } from "./diff.mjs";
 import { markAddress } from "./mark.mjs";
+import { paperOf } from "./papers.mjs";
 import { can, held, isSubAdmin, PERMISSIONS, scribes } from "./permissions.mjs";
 import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, typeset } from "./render.mjs";
-import { isPublished, stageName, stageOf, STAGES } from "./status.mjs";
+import { isPublished, MOST_REVIEWER, REVIEW, stageName, stageOf, STAGES } from "./status.mjs";
 import { byline, MOST_ANNOTATION, outwardLink } from "./works.mjs";
 
 class Markup {
@@ -39,7 +40,7 @@ export function html(strings, ...values) {
 }
 
 /* the stylesheet and scripts are cached hard, so their address changes with them */
-const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "log.js", "remarks.js", "house.js", "icon-192.png", "figure.webp", "gayumars.webp", "bone.webp", "sigil.webp", "grain.png"]
+const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "log.js", "remarks.js", "house.js", "work.js", "icon-192.png", "figure.webp", "gayumars.webp", "bone.webp", "sigil.webp", "grain.png"]
   .reduce((hash, file) => hash.update(readFileSync(join(SERVER_ROOT, "public", file))), createHash("sha1"))
   .digest("hex")
   .slice(0, 10);
@@ -167,6 +168,7 @@ const PLACE = {
   house: "house",
   "house-map": "house",
   "house-event": "house",
+  "house-tasks": "house",
   invite: "invitations",
   members: "invitations",
   account: "preferences",
@@ -272,7 +274,7 @@ export function signInPage({ error, next, username = "" }) {
         <img class="gate__sigil" src="${asset("sigil.webp")}" alt="" width="493" height="640" aria-hidden="true" />
         <p class="gate__mark"><a href="${config.landingUrl}">${wordmark}</a></p>
         <p class="gate__motto">For future humans</p>
-        <h1 class="rubric gate__title">Sign in</h1>
+        <h1 class="visually-hidden">Sign in</h1>
         <form class="form gate__form" method="post" action="/login">
           <input type="hidden" name="next" value="${next}" />
           ${notice(error)}
@@ -405,10 +407,13 @@ export function searchPage({ session, q, found }) {
       html`<p class="empty empty--notes">
         Nothing here has ${found.words.length > 1 ? "all of those words" : "that word"}. Try fewer words, or part of one.
       </p>`}
-      ${found && part("Existing", found.posts, post)} ${found && part("In the margins", found.notes, note)}
-      ${found && part("In projects", found.pages, projectPage)}
-      ${/* the search is asked from Editorial, and the way back there stands at the foot of the page, before and after anything is found */ ""}
-      ${scribes(session.user) && html`<p class="page-foot"><a class="button button--quiet button--small" href="/">Return to Editorial</a></p>`}
+      ${/* what was found, and the way back, are set a size under the box that was asked from */ ""}
+      <div class="found">
+        ${found && part("Existing", found.posts, post)} ${found && part("In the margins", found.notes, note)}
+        ${found && part("In projects", found.pages, projectPage)}
+        ${/* the search is asked from Editorial, and the way back there stands at the foot of the page, before and after anything is found */ ""}
+        ${scribes(session.user) && html`<p class="page-foot"><a class="button button--quiet button--small" href="/">Return to Editorial</a></p>`}
+      </div>
     `,
   });
 }
@@ -518,9 +523,21 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
               <select id="status-${post.id}" name="status">
                 ${STAGES.map(({ key, name: label }) => html`<option value="${key}" ${key === stageOf(post) && raw("selected")}>${label}</option>`)}
               </select>
+              ${/* a piece that needs review says whom it waits for: a box that is there while it waits, and comes up when that is chosen */ ""}
+              <input
+                class="ledger__reviewer"
+                name="reviewer"
+                value="${post.reviewer || ""}"
+                maxlength="${MOST_REVIEWER}"
+                placeholder="Reviewer"
+                aria-label="Who is to review ${name}"
+                autocomplete="off"
+                data-reviewer
+                ${stageOf(post) !== REVIEW && raw("hidden disabled")}
+              />
               <button class="link" type="submit">Set</button>
             </form>`
-          : stageName(post)}
+          : html`${stageName(post)}${stageOf(post) === REVIEW && post.reviewer && html` <span class="ledger__reviewer-name">${post.reviewer}</span>`}`}
       </td>`}
       <td class="ledger__tick">
         ${mine
@@ -866,8 +883,10 @@ const pieceFoot = (session) =>
  */
 function workArticle({ post, mayEdit, numbers }) {
   const by = byline(post);
-  // where the work itself is to be found, if that was said: its title leads there
-  const found = post.link && outwardLink(post.link);
+  // where the work itself is to be found, if that was said: its title leads there. A PDF of it that is
+  // kept here is that place, and is set out besides where the text of a piece would be
+  const paper = paperOf(post.link);
+  const found = paper || (post.link && outwardLink(post.link));
   const acts = pieceActs({ post, mayEdit, numbers });
   return html`<article class="post post--work">
     <header class="post__head post__head--work">
@@ -882,6 +901,13 @@ function workArticle({ post, mayEdit, numbers }) {
       ${by && html`<p class="work__by">${by}</p>`}
       ${annotated(post.body)}
     </header>
+    ${/* the work itself, where it is kept here whole: read as a piece is */ ""}
+    ${post.work_text?.trim() && html`<div class="prose work__text" data-article>${raw(renderPost(post.work_text))}</div>`}
+    ${paper &&
+    html`<div class="paper">
+      <iframe class="paper__sheet" src="${paper}#view=FitH" title="${post.title} (PDF)" loading="lazy"></iframe>
+      <p class="paper__open"><a href="${paper}" target="_blank" rel="noopener">Open the PDF</a></p>
+    </div>`}
   </article>`;
 }
 
@@ -952,7 +978,7 @@ export function postPage({
           ${centre && annotated(post.annotation, true)}
         </header>
         <div class="prose" data-article data-post="${post.id}" data-version="${post.version ?? ""}">
-          ${raw(renderPost(post.body, { initial: Boolean(post.title) }))}
+          ${raw(renderPost(post.body, { initial: config.dropcaps && Boolean(post.title) }))}
         </div>
       </article>
 
@@ -1094,7 +1120,8 @@ const pictured = (name, title) =>
  * kept in the browser, and has a field called "title" above it. Under the
  * page there is nothing but, when something goes wrong, the word of it.
  * `needed` says the text cannot be left empty; a piece that is so far only
- * its title can.
+ * its title can. `name` is what the form calls the text, where it is not
+ * its body: the form a work is added with has an annotation for that.
  *
  * A link to a web page is made from the bar, beside bold and italic. The
  * other buttons that put something into the text (another article, a
@@ -1103,7 +1130,7 @@ const pictured = (name, title) =>
  * script counts on, and are not shown. What they made is still written by
  * its marks, and is drawn as it was.
  */
-export function editorField({ body = "", rows = 18, needed = true, remarks = null }) {
+export function editorField({ body = "", rows = 18, needed = true, remarks = null, name = "body" }) {
   const away = !config.editorTools && raw("hidden");
   return html`<div class="editor" data-view="write">
       <div class="editor__bar" role="toolbar" aria-label="Formatting" hidden>
@@ -1157,7 +1184,7 @@ export function editorField({ body = "", rows = 18, needed = true, remarks = nul
       </div>
       <div class="editor__panes">
         <div class="editor__page prose" data-page role="textbox" aria-multiline="true" aria-label="Text" data-placeholder="Write here…" spellcheck="true" hidden></div>
-        <textarea id="body" name="body" rows="${rows}" data-suggest="people articles" ${needed && raw("required")}>${body}</textarea>
+        <textarea id="${name}" name="${name}" rows="${rows}" data-suggest="people articles" ${needed && raw("required")}>${body}</textarea>
         <div class="editor__preview post" data-preview hidden>
           <p class="rubric editor__label">Preview</p>
           <h2 class="post__title" data-preview-title hidden></h2>
@@ -1476,7 +1503,7 @@ export function versionPage({ session, post, version }) {
           ${answers(post)}
           ${version.title && html`<h1 class="post__title">${version.title}</h1>`}
         </header>
-        <div class="prose">${raw(renderPost(version.body, { initial: Boolean(version.title) }))}</div>
+        <div class="prose">${raw(renderPost(version.body, { initial: config.dropcaps && Boolean(version.title) }))}</div>
       </article>
       <nav class="pager" aria-label="Versions">
         ${version.n > 1

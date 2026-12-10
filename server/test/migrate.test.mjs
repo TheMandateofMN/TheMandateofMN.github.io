@@ -71,20 +71,56 @@ function beforeTheTwentyFirst(db) {
  * and added what is kept of the house. (Here only, as above.)
  */
 function beforeTheTwentyThird(db) {
+  beforeTheTwentySixth(db);
   for (const table of NEWER) db.exec(`DROP TABLE IF EXISTS ${table}`);
   const columns = db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
   if (columns.includes("review")) db.exec("ALTER TABLE posts DROP COLUMN review");
 }
 
-/* the tables the twenty-first and twenty-second steps added, and those the twenty-fourth and twenty-fifth did */
+/**
+ * And back to how one stood before the twenty-sixth, which added to a piece who is to review it and
+ * the text of a work, to an entry of the calendar when it ends and how often a custom one comes
+ * round, to a room whether whoever is in it is a guest, and the table of the papers sent up.
+ * (Here only, as above.)
+ */
+function beforeTheTwentySixth(db) {
+  for (const table of NEWEST) db.exec(`DROP TABLE IF EXISTS ${table}`);
+  for (const [table, added] of Object.entries(ADDED)) {
+    const columns = db.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
+    for (const column of added) if (columns.includes(column)) db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+  }
+}
+
+/* the tables the twenty-first and twenty-second steps added, those the twenty-fourth and twenty-fifth did, and the one the twenty-sixth did */
 const LATER = ["thought_replies", "member_notes", "roles"];
 const NEWER = ["post_comments", "house_events", "house_board", "house_rooms"];
+const NEWEST = ["documents"];
+/* and what the twenty-sixth added to the tables there were */
+const ADDED = {
+  posts: ["reviewer", "work_text"],
+  house_events: ["end_time", "repeat_every", "repeat_unit"],
+  house_rooms: ["guest"],
+};
+
+/** what everything() gives, as it was before the twenty-sixth step: without its table, and without what it added to a row */
+const beforePapers = (kept) => {
+  const rest = { ...kept };
+  for (const table of NEWEST) delete rest[table];
+  for (const [table, added] of Object.entries(ADDED)) {
+    if (!(table in rest)) continue;
+    rest[table] = rest[table].map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !added.includes(column)))));
+  }
+  return rest;
+};
 
 /** what everything() gives, with every piece as it was before the twenty-third step said whether it waits to be reviewed */
-const beforeReview = (kept) => ({
-  ...kept,
-  posts: kept.posts.map((row) => JSON.parse(row)).map(({ review: _review, ...rest }) => JSON.stringify(rest)),
-});
+const beforeReview = (all) => {
+  const kept = beforePapers(all);
+  return {
+    ...kept,
+    posts: kept.posts.map((row) => JSON.parse(row)).map(({ review: _review, ...rest }) => JSON.stringify(rest)),
+  };
+};
 
 /** what everything() gives, without the tables the twentieth step and those after it added, and without what the twenty-third added to a piece */
 const beforeThoughts = (kept) => {
@@ -309,7 +345,7 @@ test("the twentieth step begins the stream of thought with what is remembered of
   const after = read();
 
   // one table more, and every table there was is exactly as it was, to the row: what was sent, how it went, its files
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER, ...NEWER].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER, ...NEWER, ...NEWEST].sort());
   assert.deepEqual(beforeThoughts(after), before);
   for (const table of ["dispatches", "deliveries", "dispatch_files", "outside_chats"]) assert.ok(before[table].length > 0, table);
 
@@ -394,7 +430,7 @@ test("the twenty-first and twenty-second steps make the roles a list that is kep
   const after = read();
 
   // three tables more, and every table there was is exactly as it was, to the row: every member and their role, everyone invited
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER, ...NEWER].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER, ...NEWER, ...NEWEST].sort());
   for (const table of Object.keys(before)) if (table !== "thoughts") assert.deepEqual(beforeReview(after)[table], before[table], table);
   // a thought is what it was, and is said to have come from nowhere else
   assert.deepEqual(rowsOf(after.thoughts).map(({ origin: _origin, ...rest }) => rest), rowsOf(before.thoughts));
@@ -453,9 +489,9 @@ test("the twenty-third, twenty-fourth and twenty-fifth steps let a piece wait fo
   };
   const after = read();
 
-  // four tables more, each empty: nothing is put in them by the forum, no comment, no room, no name and no sum
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWER].sort());
-  for (const table of NEWER) assert.deepEqual(after[table], [], table);
+  // four tables more (and the one a later step adds), each empty: nothing is put in them by the forum, no comment, no room, no name and no sum
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWER, ...NEWEST].sort());
+  for (const table of [...NEWER, ...NEWEST]) assert.deepEqual(after[table], [], table);
   // every table there was is exactly as it was, to the row; a piece is what it was, and none is said to wait for review
   for (const table of Object.keys(before)) assert.deepEqual(beforeReview(after)[table], before[table], table);
   assert.ok(rowsOf(after.posts).every((post) => post.review === 0));
@@ -487,4 +523,71 @@ test("the twenty-third, twenty-fourth and twenty-fifth steps let a piece wait fo
     rowsOf(kept.house_rooms).map(({ floor, name, residents, rent, utilities }) => ({ floor, name, residents, rent, utilities })),
     [{ floor: "lower", name: "A room", residents: "Someone, A Guest*", rent: 50000, utilities: null }]
   );
+});
+
+test("the twenty-sixth step adds who reviews a piece, the text and the paper of a work, when an entry ends, and whether a room has a guest, and changes nothing else", () => {
+  // everything the forum holds by now, the house among it: an entry of the calendar, something on the board, a room with someone in it
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 26);
+  db.exec("PRAGMA user_version = 25");
+  beforeTheTwentySixth(db);
+  const columns = (table) => db.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
+  for (const [table, added] of Object.entries(ADDED)) for (const column of added) assert.ok(!columns(table).includes(column), `${table}.${column}`);
+  const before = everything(db);
+  for (const table of NEWEST) assert.ok(!(table in before), table);
+  for (const table of ["posts", "users", "roles", "thoughts", "settings", "post_comments", "house_events", "house_board", "house_rooms"]) assert.ok(before[table].length > 0, table);
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // one table more, with nothing in it, and no table gone
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWEST].sort());
+  for (const table of NEWEST) assert.deepEqual(after[table], [], table);
+  // every table there was has the rows it had, each exactly as it was, to the letter, but for what the step added to it
+  for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
+  assert.deepEqual(beforePapers(after), before);
+  // and what it added says nothing yet: nobody reviews, no work has a text, no entry an end, and no room a guest
+  for (const post of rowsOf(after.posts)) assert.deepEqual([post.reviewer, post.work_text], [null, null], post.title);
+  for (const event of rowsOf(after.house_events)) assert.deepEqual([event.end_time, event.repeat_every, event.repeat_unit], [null, null, null], event.title);
+  for (const room of rowsOf(after.house_rooms)) assert.equal(room.guest, 0, room.name);
+  // what was on the calendar is still what it was: its kind and how it repeats are not rewritten for the names they now go by
+  assert.deepEqual(rowsOf(after.house_events).map(({ title, kind, repeats }) => ({ title, kind, repeats })), [{ title: "The bins go out", kind: "trash", repeats: "weekly" }]);
+
+  // started again, the forum changes nothing
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+  // and what is done afterwards is kept through another start
+  const piece = rowsOf(after.posts).find((post) => post.kind !== "work").id;
+  const work = rowsOf(after.posts).find((post) => post.kind === "work").id;
+  const someone = rowsOf(after.users)[0].id;
+  const room = rowsOf(after.house_rooms)[0];
+  forum(`
+    const { documents, posts } = await import("./src/db.mjs");
+    const { events, rooms } = await import("./src/house.mjs");
+    posts.setReviewer(${piece}, "Someone");
+    posts.setWorkText(${work}, "The text of it.");
+    documents.create({ name: "abc123.pdf", userId: ${someone}, bytes: 68, original: "a paper.pdf" });
+    events.add({ title: "Supper", day: "2026-12-03", time: "18:30", endTime: "20:00", kind: "event-other", repeats: "custom", every: 3, unit: "day", by: ${someone} });
+    rooms.update(${room.id}, { name: ${JSON.stringify(room.name)}, residents: ${JSON.stringify(room.residents)}, guest: true, rent: ${room.rent}, utilities: null, notes: "" });
+  `);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept);
+  assert.equal(rowsOf(kept.posts).find((post) => post.id === piece).reviewer, "Someone");
+  assert.equal(rowsOf(kept.posts).find((post) => post.id === work).work_text, "The text of it.");
+  assert.deepEqual(rowsOf(kept.documents).map(({ name, bytes, original }) => ({ name, bytes, original })), [{ name: "abc123.pdf", bytes: 68, original: "a paper.pdf" }]);
+  const supper = rowsOf(kept.house_events).at(-1);
+  assert.deepEqual([supper.time, supper.end_time, supper.kind, supper.repeats, supper.repeat_every, supper.repeat_unit], ["18:30", "20:00", "event-other", "custom", 3, "day"]);
+  assert.equal(rowsOf(kept.house_rooms).find((each) => each.id === room.id).guest, 1);
 });

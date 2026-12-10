@@ -5,6 +5,12 @@
  * title is the work's, and its text is its annotation: what the corpus
  * says of it, which opens under its title there. When a work was made is
  * not said, here or of anything else on the site.
+ *
+ * Where the work itself is to be found is its link: an address elsewhere on
+ * the web, or a PDF of it sent up and kept here (see papers.mjs). A work may
+ * also be kept here whole, as an essay typed in where it is added: that is
+ * its own text (posts.work_text), which is read on its page under what is
+ * said of it.
  */
 
 /* what type of thing a work can be said to be */
@@ -16,7 +22,10 @@ const OLDER = ["Painting", "Poem", "Play", "Music", "Talk", "Game", "Other"];
 /* the two layers of the corpus: the foundations, which every work made elsewhere is of, and the apocrypha */
 export const LAYERS = ["foundations", "apocrypha"];
 
-const MOST = { title: 200, creator: 160, link: 600, body: 20_000 };
+const MOST = { title: 200, creator: 160, link: 600, body: 20_000, text: 600_000 };
+
+/* the address of a PDF that was sent up and is kept here, which a work's link may be */
+const PAPER = /^\/papers\/[a-z0-9]+\.pdf$/;
 
 /* the most that can be said of a piece written here where it opens on the corpus, and the most letters set after a title */
 export const MOST_ANNOTATION = 3000;
@@ -46,24 +55,32 @@ export function outwardLink(value) {
 /**
  * What a form says of a work, set straight: { values, error }. `get` reads a
  * field of the form by name. A work needs a title; the rest may be left out.
+ * `kept(link)` says whether a link that is the address of a PDF kept here
+ * leads to one that is. A form that does not ask for the work's own text
+ * says nothing of it (`text` is then undefined), and what is kept stays.
  */
-export function readWork(get) {
+export function readWork(get, { kept = () => true } = {}) {
+  const text = get("text");
   const values = {
     title: oneLine(get("title")),
     creator: oneLine(get("creator")),
     medium: [...MEDIA, ...OLDER].includes(get("medium")) ? get("medium") : "",
     link: oneLine(get("link")),
     body: String(get("body") ?? "").replace(/\r\n?/g, "\n").trim(),
+    ...(text != null && { text: String(text).replace(/\r\n?/g, "\n").trim() }),
   };
-  const long = Object.keys(MOST).find((key) => values[key].length > MOST[key]);
+  const long = Object.keys(MOST).find((key) => (values[key] ?? "").length > MOST[key]);
+  const paper = PAPER.test(values.link);
   const error = !values.title
     ? "A work needs its title."
     : long
       ? `Keep ${{ body: "the annotation", creator: "the author" }[long] ?? `the ${long}`} under ${MOST[long]} characters.`
-      : values.link && !outwardLink(values.link)
-        ? "The link should be a web address, beginning with https://"
-        : null;
-  if (values.link && !error) values.link = outwardLink(values.link);
+      : paper && !kept(values.link)
+        ? "That PDF is not here. Upload it again, or give a link instead."
+        : values.link && !paper && !outwardLink(values.link)
+          ? "The link should be a web address, beginning with https://, or a PDF uploaded here."
+          : null;
+  if (values.link && !paper && !error) values.link = outwardLink(values.link);
   return { values, error };
 }
 

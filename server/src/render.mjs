@@ -42,8 +42,10 @@ const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&
 export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
 const SAFE_LINK = /^(https?:\/\/|mailto:|\/(?!\/)|#)/i;
-/* a picture is one from elsewhere on the web, or one uploaded here */
-const SAFE_IMAGE = /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+$)/i;
+/* a picture is one from elsewhere on the web, or one uploaded here; either may say after a # how wide it is to be set */
+const SAFE_IMAGE = /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+(#w=\d{1,3})?$)/i;
+/* how wide a picture was drawn out to in the editor, as so many hundredths of the column: "#w=60" at the end of its address */
+const SIZED = /#w=(\d{1,3})$/;
 const isExternal = (href) => /^https?:\/\//i.test(href);
 
 /* a screen name as it may be typed after an @; what follows it may be the sentence's own full stop */
@@ -134,7 +136,11 @@ function diagram(source, words) {
 }
 
 function picture({ href, text }) {
-  const attrs = [`src="${escapeHtml(href)}"`, `alt="${escapeHtml(text)}"`];
+  // a picture that was sized is set that wide, whatever its own size: one that was not is as large as it is, and no wider than the column
+  const sized = SIZED.exec(href);
+  const width = sized && Math.min(100, Math.max(5, Number(sized[1])));
+  const attrs = [`src="${escapeHtml(sized ? href.slice(0, sized.index) : href)}"`, `alt="${escapeHtml(text)}"`];
+  if (width) attrs.push(`style="width:${width}%"`);
   return `<img ${attrs.join(" ")} loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
 }
 

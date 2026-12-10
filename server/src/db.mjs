@@ -848,6 +848,36 @@ const MIGRATIONS = [
     updated_at TEXT NOT NULL
   );
   `,
+
+  // 26: who is to review a piece, a work's own text and its file, and more of the house
+  `
+  -- Who a piece that needs review is waiting for: a name as it was typed, which leads nowhere.
+  ALTER TABLE posts ADD COLUMN reviewer TEXT;
+
+  -- The text of a work of the foundations, where it is kept here and not only pointed to: an
+  -- essay typed in, beside the annotation (which is the work's body, as it always was).
+  ALTER TABLE posts ADD COLUMN work_text TEXT;
+
+  -- A document sent up to stand where a work's link would: a PDF, kept in the data folder under
+  -- a random name, as a picture is. Which work points at it is said by that work's link.
+  CREATE TABLE documents (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL UNIQUE,
+    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    bytes      INTEGER NOT NULL,
+    original   TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  -- An entry of the house's calendar may end at a time as well as begin at one, and may come
+  -- round again every so many days, weeks or months ('custom', with how many and of which).
+  ALTER TABLE house_events ADD COLUMN end_time TEXT;
+  ALTER TABLE house_events ADD COLUMN repeat_every INTEGER;
+  ALTER TABLE house_events ADD COLUMN repeat_unit TEXT;
+
+  -- Whether whoever is in a room is a guest there: a box that is ticked or not.
+  ALTER TABLE house_rooms ADD COLUMN guest INTEGER NOT NULL DEFAULT 0 CHECK (guest IN (0, 1));
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -1180,6 +1210,13 @@ export const posts = {
     db
       .prepare("UPDATE posts SET creator = ?, medium = ?, link = ? WHERE id = ? AND kind = 'work'")
       .run(creator || null, medium || null, link || null, id),
+  /** the text of a work that is kept here, typed in where the work is added: nothing, for a work that is only pointed to */
+  setWorkText: (id, text) => db.prepare("UPDATE posts SET work_text = ? WHERE id = ? AND kind = 'work'").run(text || null, id),
+  /**
+   * Who a piece is waiting to be reviewed by, as it was typed. It is kept when the piece stops
+   * waiting, and is there again if it waits again.
+   */
+  setReviewer: (id, name) => db.prepare("UPDATE posts SET reviewer = ? WHERE id = ?").run(name || null, id),
   /**
    * What those who keep the corpus say of a piece, which is theirs alone to say: the few words
    * that open under its title on the corpus, whether it shows and tells, whether it is for the
@@ -1475,6 +1512,14 @@ export const media = {
     db.prepare(
       "INSERT INTO media (name, user_id, type, bytes, original, created_at) VALUES (?, ?, ?, ?, ?, ?)"
     ).run(name, userId, type, bytes, original, now());
+  },
+};
+
+/* the documents sent up to stand where a work's link would (see papers.mjs) */
+export const documents = {
+  byName: (name) => db.prepare("SELECT * FROM documents WHERE name = ?").get(name),
+  create({ name, userId, bytes, original = null }) {
+    db.prepare("INSERT INTO documents (name, user_id, bytes, original, created_at) VALUES (?, ?, ?, ?, ?)").run(name, userId, bytes, original, now());
   },
 };
 

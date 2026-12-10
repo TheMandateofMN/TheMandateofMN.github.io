@@ -38,6 +38,10 @@
   const figure = page?.querySelector("[data-corpus-figure]");
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
+  /* how far below the middle of its frame the middle of a drawing of the whole corpus is set, as a part of the frame's
+     height: the page's title and a section's name lie over the top of it, and the figure's head stands clear of them */
+  const DROP = figure ? 0.055 : 0;
+
   /*
    * How tall every drawing is: what is left of the window under the menu and over the foot of the
    * page, measured where the first of them begins, so that one drawing fills the window and its
@@ -47,7 +51,7 @@
     const top = graphs[0].parentElement.getBoundingClientRect().top + window.scrollY;
     const height = Math.max(380, window.innerHeight - top - (footer?.offsetHeight ?? 0) - 6);
     if (figure) {
-      page.style.setProperty("--figure-y", `${Math.round(top + height / 2)}px`);
+      page.style.setProperty("--figure-y", `${Math.round(top + height * (0.5 + DROP))}px`);
       page.style.setProperty("--sheet-height", `${Math.round(height)}px`);
     }
     return height;
@@ -155,13 +159,13 @@
      clear of the page's title and of what is shown under it */
   const OVERLAID = 104;
 
-  /** the window that shows the whole drawing, centred, in the frame's own proportions */
+  /** the window that shows the whole drawing, in the frame's own proportions: centred, or where it is the whole corpus set a little below that */
   function whole() {
     const { width, height } = sheet.getBoundingClientRect();
     const units = Math.max(fullWidth / width, fullHeight / Math.max(height - 2 * OVERLAID, height / 2));
     const w = width * units;
     const h = height * units;
-    return { x: (fullWidth - w) / 2, y: (fullHeight - h) / 2, w, h };
+    return { x: (fullWidth - w) / 2, y: (fullHeight - h) / 2 - h * DROP, w, h };
   }
 
   function show(next) {

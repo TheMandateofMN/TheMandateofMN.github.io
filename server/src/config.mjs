@@ -160,6 +160,8 @@ export const config = {
   // And the buttons of the editor that put something into a piece, with the list of the ways the editor can
   // show it: a piece is written on the page as it will look, with its headings, its lists and its emphasis.
   editorTools: (process.env.EDITOR_TOOLS || "").toLowerCase() === "on",
+  // whether a piece opens with a drop capital: put away, and set again with DROPCAPS=on
+  dropcaps: (process.env.DROPCAPS || "").toLowerCase() === "on",
   // The house: the calendar of what happens there, the board beside it and the map of its rooms, which the
   // admins keep. It is there unless it is switched off (HOUSE=off), when what was kept in it stays as it is.
   house: (process.env.HOUSE || "").toLowerCase() !== "off",
@@ -207,6 +209,8 @@ export const config = {
   maxNoteLength: 5000,
   maxQuoteLength: 600,
   maxUploadBytes: 10 * 1024 * 1024,
+  // how large a PDF sent up to stand in place of a work's link can be
+  maxPaperBytes: 50 * 1024 * 1024,
   maxDiagramLength: 20_000,
   // how many diagrams one text may have drawn, and how long LaTeX is given for each
   maxDiagrams: 12,

@@ -26,6 +26,7 @@ const auth = await import("../src/auth.mjs");
 const { adminLog, db, posts, users } = await import("../src/db.mjs");
 const numbers = await import("../src/numbers.mjs");
 const { roleList } = await import("../src/roles.mjs");
+const { inWords } = await import("../src/views-numbers.mjs");
 const texts = await import("../src/texts.mjs");
 
 const freePort = () =>
@@ -227,7 +228,7 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
 
   for (const who of ["lillian", "zan"]) {
     const page = await read("/invitations", who);
-    assert.match(page, /<h1 class="page-title">Member Log<\/h1>/);
+    assert.match(page, /<h1 class="page-title page-title--log">Member Log<\/h1>/);
     // the members are listed there, each by name, screen name, number and role, and under them whoever is invited, by the same
     assert.match(page, /Mira Okafor/);
     assert.match(page, /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="mira"[^>]*>mira<\/span\s*>\s*<\/td>/);
@@ -259,7 +260,7 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
 
   // a sub-admin given everything there is to give, the members included, sees the members and nobody who is only invited
   const hers = await read("/invitations", "mira");
-  assert.match(hers, /<h1 class="page-title">Member Log<\/h1>/);
+  assert.match(hers, /<h1 class="page-title page-title--log">Member Log<\/h1>/);
   assert.match(hers, /Lillian Tern/);
   assert.doesNotMatch(hers, /Ada Quill|0101|id="invited"|href="\/invitations\/new"|href="\/invitations\/texts"|>Phone<|numbers__number/);
   assert.match(await read("/", "mira"), /href="\/invitations"/);
@@ -817,6 +818,17 @@ test("someone is invited with a screen name proposed for them, an address and a 
   const roleId = (name) => roleList().find((role) => role.name === name)?.id;
   const roles = await read("/invitations/roles", "zan");
   assert.match(roles, /<h1 class="page-title">Roles<\/h1>/);
+  // how many have each is written out as a word, never as a figure
+  assert.deepEqual(
+    [...roles.matchAll(/<td class="roles__held">(?:<span class="members__none">)?([^<]+)/g)].map((found) => found[1]),
+    roleList().map((role) => (role.held === 0 ? "None" : inWords(role.held)))
+  );
+  assert.match(roles, /<td class="roles__held">One<\/td>/);
+  assert.doesNotMatch(roles, /<td class="roles__held">\d/);
+  assert.deepEqual([1, 2, 12, 19, 20, 21, 40, 99, 100, 104, 320, 999].map(inWords), [
+    "One", "Two", "Twelve", "Nineteen", "Twenty", "Twenty-one", "Forty", "Ninety-nine", "One hundred", "One hundred and four", "Three hundred and twenty", "Nine hundred and ninety-nine",
+  ]);
+  assert.deepEqual([1000, -1, 2.5].map(inWords), ["1000", "-1", "2.5"], "past what is written out, it is left in figures");
   assert.match(roles, new RegExp(`<form class="roles__name" method="post" action="/invitations/roles/${roleId("Acolyte")}">[\\s\\S]*?name="name" value="Acolyte"`));
   assert.equal(roleList().find((role) => role.name === "Acolyte").held, 1);
   for (const [name, why] of [["", /Give the role a name/], ["x".repeat(41), /under 40 characters/], ["outer party", /a role of that name already/]]) {
@@ -1054,7 +1066,7 @@ test("unless they are asked for the forum sends no texts: the pages they are wri
 
     // the log is there as it was, with everyone in it and the ends of their numbers; nothing in it leads to a text
     const log = await (await ask("/invitations")).text();
-    assert.match(log, /<h1 class="page-title">Member Log<\/h1>/);
+    assert.match(log, /<h1 class="page-title page-title--log">Member Log<\/h1>/);
     assert.match(log, new RegExp(waiting.name));
     assert.match(log, /•+ \d{4}/);
     assert.match(log, /<a class="button button--small" href="\/invitations\/new">Add Member<\/a>/);
