@@ -1031,6 +1031,23 @@ code {
   margin: 0 auto;
 }
 
+/* a picture that was put to one side of the column stands there, and its caption under it on that side */
+.prose .figure--left {
+  text-align: left;
+}
+
+.prose .figure--left img {
+  margin-left: 0;
+}
+
+.prose .figure--right {
+  text-align: right;
+}
+
+.prose .figure--right img {
+  margin-right: 0;
+}
+
 .prose figcaption {
   margin-top: 0.65em;
   font-size: 0.86em;
@@ -1831,7 +1848,7 @@ code {
   justify-content: center;
   gap: 0.5rem;
   margin: 0;
-  font-size: clamp(1.8rem, 4.6vw, 2.2rem);
+  font-size: clamp(1.55rem, 4vw, 1.8rem);
   line-height: 1.05;
   letter-spacing: 0.01em;
 }
@@ -2148,8 +2165,8 @@ code {
   flex-direction: column;
   width: 16.5rem;
   max-width: 100%;
-  min-height: 9.5rem;
-  padding: 0.85rem 1rem 0.8rem;
+  min-height: 7.5rem;
+  padding: 0.85rem 1rem 0.7rem;
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
   background: var(--field);
@@ -2227,11 +2244,9 @@ code {
   }
 }
 
-/* what is said of the piece, which opens when its title is chosen: at the foot of the box, under a rule, and opened from its right-hand end */
+/* what is said of the piece, which opens when its title is chosen: under what it is, and opened from there */
 .graph__card-note {
-  margin-top: auto;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--rule);
+  margin-top: 0.55rem;
 }
 
 .graph__card-note .annotation {
@@ -2239,10 +2254,7 @@ code {
 }
 
 .graph__card-note .annotation summary {
-  display: block;
-  width: fit-content;
-  margin-left: auto;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .graph__card-label {
@@ -2262,42 +2274,33 @@ code {
   margin-top: 0.45rem;
 }
 
-/* its title, and at the other end of the line, or under it where the box is too narrow for both, the ways on from it */
-.graph__card-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.25rem 1.2rem;
-}
-
+/* its title: small, and upright as the words about it are, whatever kind of thing it is the title of */
 .graph__card-what {
-  font-size: var(--text);
-  line-height: 1.25;
+  font-size: 0.92rem;
+  line-height: 1.3;
 }
 
 .graph__card-what strong {
+  font-style: normal;
   font-weight: 500;
 }
 
-.graph__card-what cite {
-  font-style: italic;
-  font-weight: 500;
-}
-
-/* what it is, standing clear of its title */
+/* what it is, right under its title */
 .graph__card-more {
-  margin: 0.5rem 0 0.9rem !important;
+  margin: 0.12rem 0 0 !important;
+  font-size: 0.82rem;
   color: var(--ink-soft);
 }
 
-/* the ways on are said small: they are what the box is left by, not what it says */
+/* the ways on are said small, at the foot of the box and at its right: they are what the box is left by, not what it says */
 .graph__card-links {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.2rem 1rem;
-  margin-left: auto !important;
-  font-size: 0.9rem;
+  margin: auto 0 0 !important;
+  padding-top: 0.7rem;
+  font-size: 0.85rem;
 }
 
 /* arranging the corpus: the saving of it and the ways out, where the way into arranging stood, beside the box the
@@ -2608,11 +2611,12 @@ code {
 }
 
 /* the lie of the land: contour lines closing about the middle, faint enough that the titles are what is read */
+/* (the rings behind the corpus are very faint: they are the ground it stands on, and are hardly seen) */
 .graph__contours {
   fill: none;
   stroke: var(--edge);
   stroke-width: 0.6;
-  opacity: 0.17;
+  opacity: 0.085;
   pointer-events: none;
 }
 
@@ -2664,6 +2668,9 @@ code {
   text-decoration: underline;
 }
 
+/* (nothing is ruled round a title by the browser, whether it was pressed or come to by the keys: what is
+   chosen is shown by its own oval, which darkens and glows) */
+.node:focus,
 .node:focus-visible {
   outline: none;
 }
@@ -2695,6 +2702,12 @@ code {
   stroke-opacity: 1;
   stroke-width: 1.6;
   stroke-dasharray: none;
+}
+
+/* the oval of the title that was chosen glows a little, in the same green */
+.node.is-chosen .node__plate,
+.node.is-chosen .node__cartouche {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--verdigris) 70%, transparent));
 }
 
 /* (the dashed line is the box of a title that has one: the plate inside it is not ruled as well) */
@@ -3088,22 +3101,101 @@ textarea {
   min-height: 20rem;
 }
 
+/* (what a work is called, whose it is, what type of thing and where it is found are each a line of no great
+   height: the height a box has anywhere a single line is typed) */
+.compose--work > input,
+.compose--work .form__pair input,
+.compose--work .form__pair select,
+.compose--work .paper-line > input {
+  padding: 0.32rem 0.7rem 0.36rem;
+  line-height: 1.4;
+}
+
+.compose--work .form__pair select {
+  padding-inline: 0.5rem;
+}
+
 /* where a work is to be found: a link, and at the end of its line the way to send up a PDF in its place */
 .paper-line {
   display: flex;
-  align-items: center;
-  gap: 0.7rem;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem 0.6rem;
+  border-radius: 3px;
 }
 
-.paper-line input[name="link"] {
-  flex: 1;
+.paper-line > input[name="link"] {
+  flex: 1 1 12rem;
   min-width: 0;
 }
 
+.paper-line > [hidden] {
+  display: none;
+}
+
+/* (the button is as tall as the line it ends, and solid, as what a page is for is) */
 .paper-line .button {
   flex: none;
+  align-self: stretch;
   margin: 0;
   white-space: nowrap;
+}
+
+/* while a file is held over the line, the line says it will take it */
+.paper-line.is-over {
+  outline: 2px dashed var(--focus);
+  outline-offset: 4px;
+}
+
+/* a PDF that is kept, in the link's place: a box as the link's is, with what the PDF is called typed in it */
+.paper-kept {
+  flex: 1 1 12rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0 0.7rem 0 0.45rem;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--field);
+}
+
+.paper-kept:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-wash);
+}
+
+.paper-kept__mark {
+  flex: none;
+  padding: 0.08rem 0.32rem 0.05rem calc(0.32rem + 0.08em);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  font-variant-numeric: lining-nums;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+.paper-kept input.paper-kept__name {
+  flex: 1;
+  min-width: 0;
+  padding: 0.32rem 0 0.36rem;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  line-height: 1.4;
+}
+
+.paper-kept input.paper-kept__name:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+.paper-kept__act {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
 }
 
 .paper-line__said {
@@ -3116,7 +3208,12 @@ textarea {
 
 /* a PDF that is kept here for a work, set out where the text of a piece would be */
 .paper {
-  margin: 1.8rem 0 0;
+  margin: 1.1rem 0 0;
+}
+
+/* (a work that has nothing between whose it is and its PDF: the one stands close over the other) */
+.post__head--work:has(+ .paper) {
+  margin-bottom: 0;
 }
 
 .paper__sheet {
@@ -3306,16 +3403,7 @@ textarea {
   background: none;
 }
 
-/* the button that opens the internal comments keeps to the right of the bar, with how many are open beside it */
-.editor__group.editor__remarks {
-  margin-left: auto;
-  padding-right: 0.2rem;
-  background: none;
-}
-
-.editor__remarks + .editor__views:not([hidden]) {
-  margin-left: 0;
-}
+/* (the button that opens the comments stands between the link and the picture, with how many are open beside it) */
 
 .tool--count {
   gap: 0.3rem;
@@ -3331,8 +3419,9 @@ textarea {
   display: none;
 }
 
-/* the internal comments of a piece: a list under the page it is edited on and, with the script, a panel
-   at the side of the window that the button in the bar opens */
+/* the comments of a piece: a list under the page it is edited on and, with the script, a panel at the
+   side of the window that the button in the bar opens. They are set out as they are in a document written
+   anywhere else: each a card with rounded corners, with a round mark and a first name at its head */
 .remarks {
   --text-small: 0.88rem;
   margin-top: 2.5rem;
@@ -3352,12 +3441,17 @@ textarea {
 }
 
 .remarks .section-title {
-  margin: 0 0 0.3rem;
+  margin: 0;
   font-size: 0.78rem;
 }
 
 .remarks__close {
   font-size: 0.85rem;
+}
+
+.remarks__hint {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
 }
 
 .remarks--panel {
@@ -3370,9 +3464,9 @@ textarea {
   width: min(21rem, calc(100vw - 1.8rem));
   max-height: calc(100vh - 5.6rem);
   margin: 0;
-  padding: 0.9rem 1rem 1rem;
+  padding: 0.9rem 0.9rem 0.9rem;
   border: 1px solid var(--rule-strong);
-  border-radius: 6px;
+  border-radius: 12px;
   background: var(--paper-light);
   box-shadow: 0 12px 32px rgb(var(--shade) / 0.24);
 }
@@ -3387,67 +3481,102 @@ textarea {
 }
 
 .remarks__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
   margin: 0.8rem 0 0;
   padding: 0;
   list-style: none;
 }
 
-.remark {
-  padding: 0.6rem 0 0.65rem;
-  border-top: 1px solid var(--rule);
+.remark,
+.remark-form {
+  padding: 0.7rem 0.8rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--field);
 }
 
-.remark.is-resolved > :not(.remark__who, .remark__acts) {
+.remark.is-resolved > :not(.remark__head) {
   opacity: 0.55;
+}
+
+/* who made it, and at the other end of that line what can be done with it */
+.remark__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
 }
 
 .remark__who {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.6rem;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
   margin: 0;
-  font-size: 0.82rem;
   color: var(--ink-soft);
 }
 
 .remark__who strong {
-  font-size: 0.95rem;
+  font-size: 0.98rem;
+  font-weight: 500;
   color: var(--ink);
 }
 
+/* the first letter of a name, in a round mark */
+.remark__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--event-other);
+  font-size: 0.9rem;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+  color: var(--paper-light);
+}
+
 .remark__state {
+  font-size: 0.82rem;
   font-style: italic;
   color: var(--malachite-green);
 }
 
 .remark .remark__quote {
-  margin: 0.3rem 0 0.35rem;
+  margin: 0.55rem 0 0.1rem;
   font-size: 0.9rem;
 }
 
 .remark__body p {
-  margin: 0.25rem 0 0;
+  margin: 0.5rem 0 0;
   overflow-wrap: break-word;
 }
 
 .remark__acts {
+  flex: none;
   display: flex;
-  gap: 1rem;
-  margin-top: 0.35rem;
-  font-size: 0.82rem;
+  gap: 0.8rem;
+  font-size: 0.8rem;
+}
+
+.remark__acts form {
+  margin: 0;
 }
 
 .empty--remarks {
-  margin: 0.9rem 0 0.4rem;
+  margin: 0.9rem 0 0.2rem;
   font-size: 0.95rem;
   text-align: left;
 }
 
+/* the comment that is being written: a card as the others are, with a round box to write in and, under it at
+   the right, the way to leave it and the way to make it */
 .remark-form {
-  margin-top: 0.8rem;
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--rule);
+  flex: none;
+  margin-top: 0.7rem;
 }
 
 .remark-form__quote {
@@ -3455,7 +3584,7 @@ textarea {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.8rem;
-  margin-bottom: 0.4rem;
+  margin: 0.55rem 0 0;
   font-size: 0.82rem;
 }
 
@@ -3475,26 +3604,73 @@ textarea {
 
 .remark-form textarea {
   min-height: 0;
-  padding: 0.45rem 0.6rem;
-  font-size: 0.98rem;
+  margin-top: 0.6rem;
+  padding: 0.42rem 0.85rem 0.46rem;
+  border-color: var(--rule-strong);
+  border-radius: 1.15rem;
+  background: var(--paper-light);
+  font-size: 0.95rem;
   line-height: 1.4;
+  resize: none;
+  overflow-y: auto;
+}
+
+.remark-form textarea:focus-visible {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 
 .remark-form__foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  margin: 0.55rem 0 0;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0;
 }
 
 .remark-form__status {
+  margin-right: auto;
   font-size: 0.85rem;
   color: var(--ink-soft);
 }
 
 .remark-form__status.is-bad {
   color: var(--madder);
+}
+
+.remark-form__cancel,
+.remark-form__send {
+  padding: 0.3rem 0.95rem 0.34rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.remark-form__cancel {
+  color: var(--focus);
+}
+
+.remark-form__cancel:hover {
+  background: var(--focus-wash);
+}
+
+.remark-form__send {
+  background: var(--solid);
+  color: var(--paper);
+}
+
+.remark-form__send:hover {
+  background: var(--hover);
+}
+
+/* (until something is written there is nothing to send, and the button says so by being faint) */
+.remark-form:has(textarea:placeholder-shown) .remark-form__send {
+  background: var(--paper-deep);
+  color: var(--ink-soft);
 }
 
 /* the lists that open under a tool: the ways a paragraph can be set, each shown as it
@@ -3953,6 +4129,24 @@ textarea {
   display: none;
 }
 
+/* (about a picture that was pressed the frame is firmer than about one that is only pointed at) */
+.sizer.is-chosen {
+  border-width: 2px;
+  margin: -1px;
+  box-sizing: content-box;
+}
+
+/* a picture that stands by itself can be taken hold of, and says so */
+.editor__page .held--picture img {
+  cursor: grab;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.editor__panes:has(.sizer.is-carrying) .held--picture img {
+  cursor: grabbing;
+}
+
 .sizer__grip {
   position: absolute;
   width: 0.7rem;
@@ -4374,15 +4568,15 @@ del {
 /* the gate: sign-in, set out as a bookplate -------------------------------- */
 
 .gate {
-  /* the picture of the bone, which the page names */
+  /* the picture of the ground, which the page names */
   --bone: none;
   align-items: center;
   justify-content: center;
   padding: clamp(1.5rem, 6vh, 3.5rem) var(--gutter);
-  /* the ground is an oracle bone: its plates and sutures, the pits it was burnt at, and what was cut into it.
+  /* the ground is old parchment: mottled, cracked and scratched, and nothing is written on it.
      It is laid over the paper and takes its colour, so that it is the paper's own cream that has aged, and
      a veil of the paper lies over it again, so that it stays a ground and the leaf is what is read */
-  --bone-veil: color-mix(in srgb, var(--paper) 34%, transparent);
+  --bone-veil: color-mix(in srgb, var(--paper) 22%, transparent);
   background:
     linear-gradient(var(--bone-veil), var(--bone-veil)),
     var(--bone) center / cover no-repeat,
@@ -4394,9 +4588,9 @@ del {
 .gate__leaf {
   position: relative;
   width: 100%;
-  max-width: 26.5rem;
+  max-width: 22rem;
   /* (the name stands well down from the head of the leaf, and the form under it) */
-  padding: 4.4rem 3rem 2.2rem;
+  padding: 3.1rem 2.5rem 1.7rem;
   border: 1px solid var(--gilt);
   border-radius: 2px;
   background: var(--paper-light);
@@ -4449,14 +4643,14 @@ del {
   display: flex;
   justify-content: center;
   margin: 0;
-  font-size: 2.9rem;
+  font-size: 2.35rem;
   line-height: 1;
 }
 
 /* under the name, whom it is for */
 .gate__motto {
-  margin: 0.45rem 0 2.6rem;
-  font-size: 1.12rem;
+  margin: 0.35rem 0 0;
+  font-size: 0.98rem;
   font-style: italic;
   line-height: 1.2;
   text-align: center;
@@ -4473,28 +4667,38 @@ del {
   color: inherit;
 }
 
+/* and under that, what is done here, said small */
 .gate__title {
-  margin: 1.5rem 0 1.7rem;
+  margin: 1.5rem 0 1.25rem;
+  font-size: 0.74rem;
   text-align: center;
+}
+
+/* the form is small on its leaf: its labels, what is typed in and the button are all a size down */
+.gate__form label {
+  margin: 0.85rem 0 0.25rem;
+  font-size: 0.68rem;
 }
 
 /* what is typed in is seen through to the sign behind it */
 .gate__form input {
+  padding: 0.34rem 0.65rem 0.38rem;
   background-color: color-mix(in srgb, var(--field) 58%, transparent);
+  font-size: 0.95rem;
 }
 
 .gate__form .button {
   align-self: stretch;
-  margin-top: 1.7rem;
-  padding-top: 0.7rem;
-  padding-bottom: 0.7rem;
-  font-size: 1.05rem;
+  margin-top: 1.25rem;
+  padding-top: 0.42rem;
+  padding-bottom: 0.42rem;
+  font-size: 0.8rem;
   letter-spacing: 0.16em;
 }
 
 .gate__rule {
-  width: 8.5rem;
-  margin: 2.1rem auto 0.3rem;
+  width: 7rem;
+  margin: 1.6rem auto 0.2rem;
 }
 
 .gate__back {
@@ -5681,15 +5885,16 @@ input[type="radio"] {
  */
 .page-head--scribe {
   flex-wrap: nowrap;
-  align-items: center;
+  align-items: flex-end;
   margin-bottom: 1.4rem;
 }
 
-/* (the title stands on the search's own line, its middle level with the middle of the box, and is set in from the
-   edge as far as the titles in the list under it are, so that it begins where they do) */
+/* (the title stands on the search's own line: the foot of its letters is on the rule the search is written on, which
+   is what the eye takes the search for. It is set in from the edge as far as the titles in the list under it are,
+   so that it begins where they do) */
 .page-head--scribe .page-title {
   min-width: 0;
-  margin: 0.3rem 0 0;
+  margin: 0 0 -0.36rem;
   padding-left: 2.1rem;
   line-height: 1;
 }
@@ -5828,9 +6033,11 @@ input[type="radio"] {
 /* (every row is the same height, the first under the heading and the one that is pinned among them:
    the heading's rule is the only thing that sets them apart from it) */
 
-/* (the column has room for the list a status is chosen from and, beside it, for the name of whoever is to review) */
+/* (the column has room for the list a status is chosen from and, close beside it, for the name of whoever is to
+   review, and no more: what is ticked stands near what is said) */
 .ledger .ledger__status {
-  width: 14.5rem;
+  width: 11.6rem;
+  padding-right: 0.4rem;
 }
 
 /* a box to tick, under the word that says what it is: at the middle of its column, which is wide enough for the word
@@ -5842,6 +6049,14 @@ input[type="radio"] {
   text-align: center;
 }
 
+/* (a box is at the dead middle of its row, as far from the rule over it as from the rule under: the cell gives it no
+   room of its own above or below, and the box is not set on a line of words, which would stand it above the middle) */
+.ledger td.ledger__tick,
+.members td.ledger__move {
+  padding-block: 0;
+  line-height: 0;
+}
+
 /* (a word in capitals is spaced out after every letter, the last among them: that much is given back before the first,
    so that the letters and not the space after them are what is centred) */
 .ledger th.ledger__tick {
@@ -5849,13 +6064,16 @@ input[type="radio"] {
 }
 
 .ledger__tick form {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   margin: 0;
+  line-height: 1.2;
 }
 
 .ledger__tick input[type="checkbox"] {
+  display: block;
   margin: 0;
   cursor: pointer;
 }
@@ -5921,7 +6139,7 @@ input[type="radio"] {
 }
 
 .ledger__pin {
-  display: inline-grid;
+  display: grid;
   place-items: center;
   width: 1.6rem;
   height: 1.5rem;
@@ -5937,7 +6155,7 @@ input[type="radio"] {
 .ledger__status form {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.15rem;
   margin: 0;
 }
 
@@ -5992,36 +6210,51 @@ input[type="radio"] {
   font-size: 0.85rem;
 }
 
-/* who is to review a piece that needs it: a small box beside the status, there only while the piece waits */
-.ledger__reviewer {
-  flex: 0 1 5.6rem;
-  width: 5.6rem;
+/* who is to review a piece that needs it: a name beside the status, there only while the piece waits. It is a box
+   to type in, but a small one, and it is not seen to be one until the row is pointed at or the box is typed in:
+   until then a name stands there as words do, and where nobody is named nothing stands there at all */
+.ledger .ledger__reviewer {
+  flex: 0 1 4.3rem;
+  width: 4.3rem;
   min-width: 0;
-  height: 1.3rem;
+  height: 1.15rem;
   min-height: 0;
   margin: 0;
-  padding: 0 0.4rem 0.05rem;
-  border: 1px solid var(--rule);
+  padding: 0 0.3rem 0.05rem;
+  border: 1px solid transparent;
   border-radius: 3px;
-  background: var(--field);
-  font-size: 0.82rem;
+  background: none;
+  font-size: 0.78rem;
   line-height: 1.2;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.ledger__reviewer[hidden] {
+.ledger .ledger__reviewer[hidden] {
   display: none;
 }
 
-.ledger__reviewer::placeholder {
-  color: var(--ink-soft);
-  font-style: italic;
-  opacity: 0.8;
+@media (hover: hover) {
+  .ledger tr:hover .ledger__reviewer {
+    border-color: var(--rule);
+    background: var(--field);
+  }
 }
 
-.ledger__reviewer:focus-visible {
+/* (where nothing points, as on a telephone, the box is seen faintly, or it could not be found) */
+@media (hover: none) {
+  .ledger .ledger__reviewer {
+    border-color: var(--rule);
+  }
+}
+
+.ledger .ledger__reviewer:focus-visible {
   outline: 2px solid transparent;
   border-color: var(--focus);
+  background: var(--field);
   box-shadow: 0 0 0 3px var(--focus-wash);
+  color: var(--ink);
 }
 
 .ledger__status .is-saving .ledger__reviewer {
@@ -6029,7 +6262,7 @@ input[type="radio"] {
 }
 
 .ledger__reviewer-name {
-  margin-left: 0.5rem;
+  margin-left: 0.4rem;
   color: var(--ink-soft);
 }
 
@@ -6052,7 +6285,7 @@ tbody[data-order] td.ledger__move {
 
 /* the handle a row is moved by: dragged, or with the arrow keys */
 .ledger__grip {
-  display: inline-grid;
+  display: grid;
   place-items: center;
   width: 1.6rem;
   height: 1.5rem;
@@ -6276,6 +6509,14 @@ tbody.is-ordering {
 
 .post--work .annotation {
   margin-top: 1.5rem;
+}
+
+/* what is said of a work, straight in the body of its page: as wide as the page, with no rule down its side */
+.annotation__text--open {
+  max-width: none;
+  margin-top: 1.4rem;
+  padding-left: 0;
+  border-left: 0;
 }
 
 .post--work .annotation__text {
@@ -7054,6 +7295,11 @@ tbody.is-ordering {
   box-shadow: 0 0 0 3px var(--focus-wash);
 }
 
+/* (a number's cell is as wide as a number, with one in it or none: anywhere under Phone is pressed to type one) */
+.cell--number.is-editable {
+  min-width: 8.6rem;
+}
+
 .cell.is-opening {
   opacity: 0.6;
 }
@@ -7102,6 +7348,7 @@ input.cell__input.is-wrong {
 .roles td {
   padding-top: 0.3rem;
   padding-bottom: 0.34rem;
+  vertical-align: middle;
 }
 
 .roles__name {
@@ -7203,6 +7450,11 @@ input.cell__input.is-wrong {
 }
 
 /* the roles: a short list, set small */
+/* (the page a member's line is changed on is narrower than the rest by a finger's width at each side) */
+.sheet-form--member {
+  max-width: 31.4rem;
+}
+
 .sheet-form--roles {
   --text-small: 0.88rem;
   --text-caps: 0.72rem;
@@ -7872,9 +8124,21 @@ textarea.sheet-form__notes {
   font-size: var(--text-small);
 }
 
+/* every box of one line is as tall as the one a link is typed in, whatever it holds: words, a day, a time, or a choice */
+.house-form input,
+.house-form select {
+  height: 2.05rem;
+  line-height: 1.3;
+}
+
 .house-form .hint {
   margin: 0.25rem 0 0;
   font-size: 0.85rem;
+}
+
+/* (what follows a line of explanation stands clear of it) */
+.house-form .hint + label {
+  margin-top: 1.5rem;
 }
 
 .house-form textarea {
@@ -7927,9 +8191,33 @@ textarea.sheet-form__notes {
   margin: -0.9rem 0 0.6rem;
 }
 
+/* the page an entry is made or changed on is as wide as its form, so that nothing under the form stands out past it */
+.sheet-form--event {
+  max-width: 30rem;
+}
+
+.sheet-form--event .compose__delete {
+  margin-top: 1.1rem;
+  font-size: 0.8rem;
+}
+
+/* an entry that is being carried to another day, and the day it is over */
+.cal.is-live .cal__event[draggable="true"] {
+  cursor: grab;
+}
+
+.cal__event.is-carried {
+  opacity: 0.35;
+}
+
+.cal .cal__day.is-over {
+  background: var(--focus-wash);
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
 /* the bulletin board: a board of the deeper paper with its three parts pinned to it, one under another */
 .board {
-  padding: 0.9rem 1rem 0.8rem;
+  padding: 0.9rem 1.55rem 0.8rem;
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
   background: color-mix(in srgb, var(--paper-deep) 55%, transparent);
@@ -7948,7 +8236,7 @@ textarea.sheet-form__notes {
 
 .board__part {
   margin-top: 0.8rem;
-  padding: 0.6rem 0.75rem 0.7rem;
+  padding: 0.6rem 0.85rem 0.7rem;
   border: 1px solid var(--rule);
   border-radius: 2px;
   background: var(--paper-light);
@@ -7997,11 +8285,13 @@ textarea.sheet-form__notes {
   list-style: none;
 }
 
-.board__none {
-  margin: 0;
-  font-size: 0.88rem;
-  font-style: italic;
-  color: var(--ink-soft);
+/* a part with nothing on it says nothing of that: its name stands a little lower, over what it is added to with */
+.board__name:has(+ .board__add) {
+  margin: 0.3rem 0 0.7rem;
+}
+
+.board__name + .board__add {
+  margin-top: 0;
 }
 
 /* each entry is in a box of its own, one under another: a parcel to each, though two are for the same person */
@@ -8176,6 +8466,7 @@ textarea.sheet-form__notes {
 .board__log {
   margin: 0.5rem 0 0;
   font-size: 0.8rem;
+  text-align: right;
   color: var(--ink-soft);
 }
 
@@ -8286,13 +8577,14 @@ textarea.sheet-form__notes {
 
 /* the overview of the house: a table of rooms to each floor, every cell of it a box that is typed over */
 .house-map .page-title--house {
-  margin-bottom: 1.4rem;
+  margin-bottom: 0.4rem;
 }
 
-.house-map__lead {
-  max-width: 44rem;
-  margin: -0.6rem 0 0;
-  font-size: 0.92rem;
+/* it stands a finger's width in from each side of the page, where the page is wide enough to spare it */
+@media (min-width: 60rem) {
+  .house-map {
+    padding-inline: 2.4rem;
+  }
 }
 
 .floor .section-title {
@@ -8313,6 +8605,13 @@ textarea.sheet-form__notes {
   padding-top: 0.3rem;
   padding-bottom: 0.3rem;
   vertical-align: middle;
+}
+
+/* (the box to tick is at the middle of its row, in the first row as in every other: nothing of the line it would
+   stand on is left about it) */
+.rooms td.rooms__guest {
+  padding-block: 0;
+  line-height: 0;
 }
 
 .rooms input.cell__input {
@@ -8359,7 +8658,8 @@ textarea.sheet-form__notes {
 }
 
 .rooms__guest input {
-  margin: 0;
+  display: block;
+  margin: 0 auto;
   cursor: pointer;
 }
 
@@ -8385,11 +8685,12 @@ textarea.sheet-form__notes {
 }
 
 .rooms .members__actions {
-  width: 9.5rem;
+  width: 10.4rem;
+  padding-right: 1.5rem;
 }
 
 .floor__add,
-.reckoning__rent {
+.reckoning__total {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -8428,7 +8729,12 @@ textarea.sheet-form__notes {
     align-items: center;
     justify-content: flex-end;
     gap: 0.4rem;
-    padding-inline: 0.4rem;
+    padding: 0.3rem 0.4rem;
+    line-height: 1.5;
+  }
+
+  .rooms__guest input {
+    margin: 0;
   }
 
   .rooms td.rooms__guest::before {
@@ -8446,7 +8752,7 @@ textarea.sheet-form__notes {
 }
 
 .floor__add input,
-.reckoning__rent input {
+.reckoning__total input {
   width: 11rem;
   padding: 0.2rem 0.45rem;
   border: 1px solid var(--rule-strong);
@@ -8458,24 +8764,65 @@ textarea.sheet-form__notes {
 }
 
 .floor__add .button,
-.reckoning__rent .button,
+.reckoning__total .button,
 .board__add .button {
   margin: 0;
 }
 
+/*
+ * What the whole house costs, at the foot of the map and at its right: the rent, and a little under it the bills,
+ * each a sum that is typed over, with what the rooms there are come to under it. The sums stand one under another
+ * at the right-hand end, close by what they are the sums of.
+ */
 .reckoning {
-  max-width: 30rem;
+  width: 100%;
+  max-width: 19.5rem;
+  margin: 3rem 0 0 auto;
 }
 
-.reckoning__rent label {
+.reckoning .section-title {
+  margin-top: 0;
+}
+
+.reckoning__group + .reckoning__group {
+  margin-top: 2.6rem;
+}
+
+.reckoning__total {
+  flex-wrap: nowrap;
+}
+
+.reckoning__total label {
+  margin: 0 auto 0 0;
   font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.reckoning__total input {
+  flex: 0 1 6.5rem;
+  width: 6.5rem;
+  min-width: 0;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+}
+
+.reckoning__total .rooms__said {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reckoning__total .rooms__said.is-bad {
+  white-space: normal;
 }
 
 .reckoning__sums {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0.3rem 1.5rem;
-  margin: 1rem 0 0;
+  margin: 0.55rem 0 0;
+  padding-right: calc(0.45rem + 1px);
   font-size: var(--text-small);
 }
 

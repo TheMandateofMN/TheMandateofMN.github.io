@@ -45,7 +45,7 @@ import {
   TEXT_KEYS,
   wantsOf,
 } from "./numbers.mjs";
-import { addRole, EDIT_ROLES, readRole, removeRole, renameRole, roleById, roleList, roles } from "./roles.mjs";
+import { addRole, arrangeRoles, EDIT_ROLES, readRole, removeRole, renameRole, roleById, roleList, roles } from "./roles.mjs";
 import * as texts from "./texts.mjs";
 import { invitationsPage, invitePage, numberPage, pieceTextPage, rolesPage, textsPage, welcomePage } from "./views-numbers.mjs";
 
@@ -323,6 +323,16 @@ export function numberRoutes(router) {
     if (error) return send(ctx.res, 422, rolesView(ctx, { error, typed: field(ctx, "name") }));
     adminLog.record({ by: ctx.session.user.id, action: "role-added", detail: field(ctx, "name") });
     redirect(ctx.res, "/invitations/roles?done=role");
+  });
+
+  /** the order the roles are listed in, and offered in: as they were dragged into on the page they are kept on */
+  router.post("/invitations/roles/order", admins, form, (ctx) => {
+    const ids = field(ctx, "ids").split(/[\s,]+/).filter(Boolean);
+    if (ids.length === 0 || ids.length > 1000 || new Set(ids).size !== ids.length || ids.some((id) => !/^[1-9]\d{0,14}$/.test(id)))
+      throw new HttpError(400, "That order could not be read.");
+    arrangeRoles(ids.map(Number));
+    if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { ok: true });
+    redirect(ctx.res, "/invitations/roles");
   });
 
   /** renames a role, for everyone who has it */

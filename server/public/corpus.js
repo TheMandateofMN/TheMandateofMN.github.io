@@ -788,10 +788,25 @@
     const href = node.getAttribute("href");
     const work = node.classList.contains("node--work");
 
-    // its title, with the ways on from it on the same line
-    const top = element("div", "graph__card-top");
+    // its title, said small and upright
     const title = element("p", "graph__card-what");
-    title.append(element(work ? "cite" : "strong", "", name));
+    title.append(element("strong", "", name));
+    card.append(title);
+
+    // right under it, for a work, who made it and what kind of thing it is; for anything else, what the node says of itself
+    const said = node.getAttribute("aria-label") || "";
+    const more = work ? node.dataset.by : (said.startsWith(name) ? said.slice(name.length) : said).replace(/^ [—·] /, "");
+    if (more) card.append(element("p", "graph__card-more", more));
+
+    // what is said of it on the corpus, which the page keeps until its title is chosen, and which opens from under its name
+    const kept = [...frame.querySelectorAll("template[data-graph-note]")].find((each) => each.dataset.graphNote === id);
+    if (kept) {
+      const note = element("div", "graph__card-note");
+      note.append(kept.content.cloneNode(true));
+      card.append(note);
+    }
+
+    // and at the foot of the box, at its right, the ways on from it
     const links = element("p", "graph__card-links");
     const link = (label, to) => {
       const made = element("a", "", label);
@@ -807,21 +822,7 @@
       node.focus();
     });
     links.append(close);
-    top.append(title, links);
-    card.append(top);
-
-    // under it, for a work, who made it and what kind of thing it is; for anything else, what the node says of itself
-    const said = node.getAttribute("aria-label") || "";
-    const more = work ? node.dataset.by : (said.startsWith(name) ? said.slice(name.length) : said).replace(/^ [—·] /, "");
-    if (more) card.append(element("p", "graph__card-more", more));
-
-    // what is said of it on the corpus, which the page keeps until its title is chosen, and which opens from under its name
-    const kept = [...frame.querySelectorAll("template[data-graph-note]")].find((each) => each.dataset.graphNote === id);
-    if (kept) {
-      const note = element("div", "graph__card-note");
-      note.append(kept.content.cloneNode(true));
-      card.append(note);
-    }
+    card.append(links);
   };
 
   graph.addEventListener(

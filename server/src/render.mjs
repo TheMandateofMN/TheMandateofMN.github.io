@@ -43,9 +43,13 @@ export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c)
 
 const SAFE_LINK = /^(https?:\/\/|mailto:|\/(?!\/)|#)/i;
 /* a picture is one from elsewhere on the web, or one uploaded here; either may say after a # how wide it is to be set */
-const SAFE_IMAGE = /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+(#w=\d{1,3})?$)/i;
-/* how wide a picture was drawn out to in the editor, as so many hundredths of the column: "#w=60" at the end of its address */
-const SIZED = /#w=(\d{1,3})$/;
+const SAFE_IMAGE = /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+(#(w=\d{1,3}|left|right|w=\d{1,3},(left|right)))?$)/i;
+/*
+ * How a picture was left in the editor, said at the end of its address: how wide it was drawn out to, as so many
+ * hundredths of the column ("#w=60"), and which side of the column it was put to, where it is not at the middle
+ * ("#left", "#right"), or both ("#w=60,left").
+ */
+const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?$/i;
 const isExternal = (href) => /^https?:\/\//i.test(href);
 
 /* a screen name as it may be typed after an @; what follows it may be the sentence's own full stop */
@@ -135,11 +139,21 @@ function diagram(source, words) {
   return `<figure class="figure figure--undrawn"><pre><code>${escapeHtml(source)}</code></pre>${caption(matter)}</figure>\n`;
 }
 
+/** what a picture's address says of how it was left: its address without that, how wide, and which side */
+function placed(href) {
+  const said = SAFE_IMAGE.test(href) && /^\/media\//i.test(href) ? PLACED.exec(href) : null;
+  if (!said || said[0] === "") return { src: href, width: null, side: null };
+  return {
+    src: href.slice(0, said.index),
+    width: said[1] ? Math.min(100, Math.max(5, Number(said[1]))) : null,
+    side: said[2] ? said[2].toLowerCase() : null,
+  };
+}
+
 function picture({ href, text }) {
   // a picture that was sized is set that wide, whatever its own size: one that was not is as large as it is, and no wider than the column
-  const sized = SIZED.exec(href);
-  const width = sized && Math.min(100, Math.max(5, Number(sized[1])));
-  const attrs = [`src="${escapeHtml(sized ? href.slice(0, sized.index) : href)}"`, `alt="${escapeHtml(text)}"`];
+  const { src, width } = placed(href);
+  const attrs = [`src="${escapeHtml(src)}"`, `alt="${escapeHtml(text)}"`];
   if (width) attrs.push(`style="width:${width}%"`);
   return `<img ${attrs.join(" ")} loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
 }
@@ -244,7 +258,9 @@ marked.use({
       const only = tokens.length === 1 && tokens[0].type === "image" ? tokens[0] : null;
       if (!only || !SAFE_IMAGE.test(only.href || "")) return false;
       if (plain) return "";
-      return held(only.raw, `<figure class="figure">${picture(only)}${caption(only.title)}</figure>\n`, "picture", { block: true });
+      // (it stands at the middle of the column unless it was put to one side of it)
+      const side = placed(only.href).side;
+      return held(only.raw, `<figure class="figure${side ? ` figure--${side}` : ""}">${picture(only)}${caption(only.title)}</figure>\n`, "picture", { block: true });
     },
     code({ text, lang, raw }) {
       const { kind, caption: words } = fence(lang);

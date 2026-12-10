@@ -878,6 +878,13 @@ const MIGRATIONS = [
   -- Whether whoever is in a room is a guest there: a box that is ticked or not.
   ALTER TABLE house_rooms ADD COLUMN guest INTEGER NOT NULL DEFAULT 0 CHECK (guest IN (0, 1));
   `,
+  // 27
+  `
+  -- What a document is called for those who open it: the name its tab and a saved copy carry.
+  -- It is given where the work is changed; while none is given the document goes by its
+  -- work's title, and never by what the file was called on the device it was sent up from.
+  ALTER TABLE documents ADD COLUMN title TEXT;
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -1521,6 +1528,10 @@ export const documents = {
   create({ name, userId, bytes, original = null }) {
     db.prepare("INSERT INTO documents (name, user_id, bytes, original, created_at) VALUES (?, ?, ?, ?, ?)").run(name, userId, bytes, original, now());
   },
+  /** what a document is called for those who open it; nothing, and it goes by its work's title */
+  entitle: (name, title) => db.prepare("UPDATE documents SET title = ? WHERE name = ?").run(title || null, name),
+  /** the title of the work whose link is a document's address, if a work points at it */
+  workTitle: (address) => db.prepare("SELECT title FROM posts WHERE kind = 'work' AND link = ? ORDER BY id LIMIT 1").get(address)?.title ?? null,
 };
 
 export const drawings = {

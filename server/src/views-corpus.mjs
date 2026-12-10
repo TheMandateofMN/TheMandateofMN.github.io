@@ -8,7 +8,7 @@
 import { CAPS_SIZE } from "./graph.mjs";
 import { contours, region } from "./map.mjs";
 import { config } from "./config.mjs";
-import { paperOf } from "./papers.mjs";
+import { MOST_PAPER_NAME, paperFor } from "./papers.mjs";
 import { annotationOf, asset, csrfField, curationChecks, curationOf, editorField, html, may, notice, page, raw } from "./views.mjs";
 import { MEDIA } from "./works.mjs";
 
@@ -419,8 +419,9 @@ export function workPage({ session, post = null, creators = [], values, error })
   // a work that was called something there is no longer a word for keeps the word until it is given another
   const types = MEDIA.includes(v.medium) || !v.medium ? MEDIA : [...MEDIA, v.medium];
   const heading = editing ? "Edit" : "Add a Foundation";
-  // a PDF that was sent up stands where the link would, and is said under it
-  const paper = paperOf(v.link);
+  // a PDF that was sent up stands where the link would: what is seen there is what it is called, not its address
+  const paper = paperFor(v.link, { title: v.title });
+  const called = values?.paper_name ?? paper?.given ?? "";
   return page({
     title: editing ? `Edit · ${post.title}` : heading,
     session,
@@ -457,15 +458,30 @@ export function workPage({ session, post = null, creators = [], values, error })
         </div>
 
         <label for="link">Link</label>
-        ${/* the link, and at the end of its line the way to send up a PDF in its place: the button is the script's, and is not there without it */ ""}
+        ${/* the link, and at the end of its line the way to send up a PDF in its place: by the button, or by dropping the file on the line. The button is the script's, and is not there without it */ ""}
         <div class="paper-line" data-paper data-most="${config.maxPaperBytes}">
           <input id="link" name="link" type="text" inputmode="url" value="${v.link}" maxlength="600" autocomplete="off" spellcheck="false" placeholder="https://" />
-          <button class="button button--quiet button--small" type="button" data-paper-pick hidden>Upload PDF</button>
+          ${/* a PDF that is kept stands here in the link's place, by what it is called for those who open it, which is typed over there */ ""}
+          <div class="paper-kept" data-paper-kept ${!paper && raw("hidden")}>
+            <span class="paper-kept__mark" aria-hidden="true">PDF</span>
+            <input
+              class="paper-kept__name"
+              name="paper_name"
+              value="${called}"
+              maxlength="${MOST_PAPER_NAME}"
+              autocomplete="off"
+              placeholder="Name others see"
+              aria-label="What the PDF is called for those who open it"
+              title="What the PDF is called for those who open it. Left empty, it goes by the work's title."
+              data-paper-name
+            />
+            <a class="paper-kept__act" href="${paper?.href ?? "#"}" target="_blank" rel="noopener" data-paper-open>Open</a>
+            <button class="link paper-kept__act" type="button" data-paper-remove hidden>Remove</button>
+          </div>
+          <button class="button button--small paper-line__pick" type="button" data-paper-pick hidden>Upload PDF</button>
           <input type="file" accept="application/pdf,.pdf" hidden data-paper-file />
         </div>
-        <p class="hint paper-line__said" data-paper-said role="status" ${!paper && raw("hidden")}>
-          ${paper && html`A PDF is kept here for this work. <a href="${paper}" target="_blank" rel="noopener">Open it</a>`}
-        </p>
+        <p class="hint paper-line__said" data-paper-said role="status" hidden></p>
 
         <label for="body">Annotation</label>
         <textarea id="body" name="body" rows="3" maxlength="20000" data-suggest="people articles">${v.body}</textarea>

@@ -48,6 +48,10 @@
  *                a diagram) and the list of what the editor
  *                shows (the page, plain text, a preview). What
  *                they made is still read and drawn             (default off)
+ *   CANON        "on" to bring back the page that lists what the
+ *                main admin has published, and the mark under
+ *                such a piece that leads to it. What is written
+ *                is where it was, and is read as before        (default off)
  *   TEXTS        "on" to bring back the texts the forum
  *                sends from a number of its own: the page
  *                they are written and sent from, and the
@@ -160,6 +164,9 @@ export const config = {
   // And the buttons of the editor that put something into a piece, with the list of the ways the editor can
   // show it: a piece is written on the page as it will look, with its headings, its lists and its emphasis.
   editorTools: (process.env.EDITOR_TOOLS || "").toLowerCase() === "on",
+  // The page of the canon, which lists what the main admin has published, is put away, with the mark under
+  // such a piece that led to it: the corpus is where a piece is found. CANON=on brings both back.
+  canon: (process.env.CANON || "").toLowerCase() === "on",
   // whether a piece opens with a drop capital: put away, and set again with DROPCAPS=on
   dropcaps: (process.env.DROPCAPS || "").toLowerCase() === "on",
   // The house: the calendar of what happens there, the board beside it and the map of its rooms, which the

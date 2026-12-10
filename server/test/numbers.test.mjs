@@ -848,10 +848,44 @@ test("someone is invited with a screen name proposed for them, an address and a 
   assert.deepEqual(await (await typed("Sister (QUB)")).json(), { error: "There is a role of that name already." });
   assert.deepEqual(await (await typed("Acolyte")).json(), { ok: true, value: "Acolyte", shown: "Acolyte" });
   assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
-  // a new one is added at the foot of the list, and is offered from then on
+  // a new one is added at the foot of the list, by its name, and is offered from then on
+  assert.match(roles, /<label class="visually-hidden" for="new-role">Role name<\/label>\s*<input id="new-role" name="name" value="" maxlength="40" autocomplete="off" placeholder="Role name" required \/>/);
+  assert.doesNotMatch(roles, /A new role/);
   assert.equal(sentTo(await post("/invitations/roles", "zan", { name: "Novice" })), "/invitations/roles?done=role");
   assert.equal((await post("/invitations/roles", "zan", { name: "novice" })).status, 422);
   assert.deepEqual(roleList().map((role) => role.name).slice(-2), ["Acolyte", "Novice"]);
+
+  // the roles are put in order by dragging them: each row has a handle, and the order they are left in is the one they
+  // are listed in and offered in from then on. Nothing else of a role is changed by it, and nobody's role
+  const order = () => roleList().map((role) => role.id);
+  const offered = async () => [...(await read("/invitations/new", "zan")).match(/<select id="role"[\s\S]*?<\/select>/)[0].matchAll(/<option value="([^"+~]+)"/g)].map((found) => found[1]);
+  const began = order();
+  const names = roleList().map((role) => role.name);
+  const listed = await read("/invitations/roles", "zan");
+  assert.match(listed, /<tbody data-order>\s*<tr data-id="\d+">\s*<td class="ledger__move">\s*<button class="ledger__grip" type="button" data-grip aria-label="Move [^"]+: drag it, or use the arrow keys" hidden>/);
+  assert.deepEqual([...listed.matchAll(/<tr data-id="(\d+)">/g)].map((found) => Number(found[1])), began);
+  assert.match(listed, /<form method="post" action="\/invitations\/roles\/order" data-order-form hidden>/);
+  assert.match(listed, /<script src="\/static\/scribe\.js\?v=\w+" defer><\/script>/);
+  const turned = [...began].reverse();
+  const put = await fetch(`${base}/invitations/roles/order`, {
+    method: "POST",
+    headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
+    body: new URLSearchParams({ ids: turned.join(" "), _csrf: people.zan.csrf }),
+  });
+  assert.deepEqual([put.status, await put.json()], [200, { ok: true }]);
+  assert.deepEqual(order(), turned);
+  assert.deepEqual(await offered(), [...names].reverse());
+  assert.deepEqual([...(await read("/invitations/roles", "zan")).matchAll(/<tr data-id="(\d+)">/g)].map((found) => Number(found[1])), turned);
+  assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
+  // an order that cannot be read is refused, and so is anyone who does not keep the members; the roles are as they were
+  for (const ids of ["", "1 1", "one two", "0"]) assert.equal((await post("/invitations/roles/order", "zan", { ids })).status, 400, ids);
+  assert.equal((await post("/invitations/roles/order", "mira", { ids: began.join(" ") })).status, 404);
+  assert.equal((await post("/invitations/roles/order", null, { ids: began.join(" ") }, { cookie: people.zan.cookie, csrf: "not-the-token" })).status, 403);
+  assert.deepEqual(order(), turned);
+  // with no script, the same is sent by a form, and leads back to the page
+  assert.equal(sentTo(await post("/invitations/roles/order", "zan", { ids: began.join(" ") })), "/invitations/roles");
+  assert.deepEqual(order(), began);
+  assert.deepEqual(roleList().map((role) => role.name), names);
   // deleted, a role is offered no longer, and whoever had it has none; the three the forum began with can be deleted as any can
   const asked = await read("/invitations/roles", "zan");
   assert.match(asked, /data-confirm="Delete the role Acolyte\? The one person who has it is left with no role\."/);
@@ -1135,10 +1169,30 @@ test("without a key no number is taken, and without a texting account nothing is
     const page = await ask("/invitations");
     assert.equal(page.status, 200);
     const said = await page.text();
-    // those on the list are named, but nothing of a number is shown, since none can be read
+    // those on the list are named, but nothing of a number is shown, since none can be read. Where a number stands is
+    // typed over all the same, as a screen name is; what is typed is not kept, and why is said where it was typed
     assert.match(said, /Cy Vane/);
-    assert.match(said, /<td class="numbers__number">\s*sealed/);
-    assert.doesNotMatch(said, /•|name="number"|\/tell"/);
+    assert.match(said, /<td class="numbers__number"><span\s+class="cell cell--number"\s+data-cell\s+data-action="\/invitations\/\d+\/number"\s+data-name="number"\s+data-fetch\s+data-label="[^"]+"\s*>sealed<\/span\s*>/);
+    assert.doesNotMatch(said, /•|\sname="number"|\/tell"/);
+    const sealed = numbers.contacts.all().find((each) => each.name === "Cy Vane-Holt");
+    const looked = await fetch(`${at}/invitations/${sealed.id}/number`, { headers: { Cookie: people.lillian.cookie, Accept: "application/json" } });
+    assert.deepEqual(await looked.json(), { value: "", unread: true, keeps: false });
+    const typedOver = await fetch(`${at}/invitations/${sealed.id}/number`, {
+      method: "POST",
+      headers: { Origin: at, Cookie: people.lillian.cookie, Accept: "application/json" },
+      body: new URLSearchParams({ number: "+14155550199", _csrf: people.lillian.csrf }),
+    });
+    assert.equal(typedOver.status, 422);
+    assert.match((await typedOver.json()).error, /NUMBERS_KEY is not set/);
+    assert.equal(numbers.open(numbers.contacts.byId(sealed.id).number), "+14155550113");
+    const ofMember = await fetch(`${at}/members/${people.mira.id}/number`, {
+      method: "POST",
+      headers: { Origin: at, Cookie: people.lillian.cookie, Accept: "application/json" },
+      body: new URLSearchParams({ number: "+14155550177", _csrf: people.lillian.csrf }),
+    });
+    assert.equal(ofMember.status, 422);
+    assert.match((await ofMember.json()).error, /NUMBERS_KEY is not set/);
+    assert.equal(numbers.contacts.byUser(people.mira.id), null);
     // where someone is added there is nowhere to type a number or an address, and nothing is said of it: they are added by a
     // link alone. Where the texts are kept says why
     const inviting = await (await ask("/invitations/new")).text();

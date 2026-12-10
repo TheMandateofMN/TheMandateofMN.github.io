@@ -727,9 +727,11 @@ router.get("/m/:username", member, (ctx) => {
   );
 });
 
-/** the canon: what the main admin has published */
+/** the canon: what the main admin has published. While its page is put away (CANON), the way to it leads to the corpus, where its pieces are */
 router.get("/canon", member, (ctx) =>
-  send(ctx.res, 200, canonPage({ session: ctx.session, keeper: users.main(), posts: posts.canon() }))
+  config.canon
+    ? send(ctx.res, 200, canonPage({ session: ctx.session, keeper: users.main(), posts: posts.canon() }))
+    : redirect(ctx.res, "/corpus")
 );
 
 /** what the writing boxes offer after an @ or a [[: the other members, and the articles that have titles */

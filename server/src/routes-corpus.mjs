@@ -10,7 +10,7 @@ import { posts, users } from "./db.mjs";
 import { allowed, field, form, may, member, numericId, publisher } from "./gate.mjs";
 import { FURTHEST, layout, measured, NARROWEST, scatter, WIDEST } from "./graph.mjs";
 import { HttpError, readBody, redirect, send, sendJson } from "./http.mjs";
-import { keepPaper, paperOf, sendPaper } from "./papers.mjs";
+import { keepPaper, namePaper, paperOf, sendPaper } from "./papers.mjs";
 import { corpusPage, drawnAs, workPage } from "./views-corpus.mjs";
 import { graphData, neighbourhood, postSaved } from "./weave.mjs";
 import { readCuration, readWork } from "./works.mjs";
@@ -83,6 +83,12 @@ function readSubmission(ctx) {
   };
 }
 
+/** what a form says the PDF of a work is to be called: only a form that asks says anything, and only of a PDF that is kept */
+function nameItsPaper(ctx, link) {
+  const called = ctx.form.get("paper_name");
+  if (called != null && paperOf(link)) namePaper(link, called);
+}
+
 /** the form a work is added or changed with */
 const workView = (ctx, extra = {}) => workPage({ session: ctx.session, creators: posts.creators(), ...extra });
 
@@ -100,6 +106,7 @@ export function saveWork(ctx, post) {
   posts.describe(post.id, work);
   // the work's own text is changed only by a form that asks for it
   if (work.text !== undefined) posts.setWorkText(post.id, work.text);
+  nameItsPaper(ctx, work.link);
   if (curation) posts.curate(post.id, curation);
   postSaved(post.id, { by: ctx.session.user.id });
   redirect(ctx.res, `/p/${post.id}`);
@@ -275,6 +282,7 @@ export function corpusRoutes(router) {
     if (error) return send(ctx.res, 422, workView(ctx, { values, error }));
     const id = posts.create({ authorId: ctx.session.user.id, title: work.title, body: work.body, status: "published", stage: "finished", work });
     if (work.text) posts.setWorkText(id, work.text);
+    nameItsPaper(ctx, work.link);
     if (curation) posts.curate(id, curation);
     postSaved(id, { by: ctx.session.user.id });
     redirect(ctx.res, `/p/${id}`);
@@ -301,6 +309,9 @@ export function corpusRoutes(router) {
 
   /** a PDF that is kept here, for any member: read in the page of its work, or by itself */
   router.get("/papers/:name", member, (ctx) => sendPaper(ctx.res, ctx.params.name));
+  // (and at an address that ends in what it is called, which is what a browser shows over it: the name it is kept
+  // under finds it, and what it is called is only for the eye)
+  router.get("/papers/:name/:called", member, (ctx) => sendPaper(ctx.res, ctx.params.name));
 
   // a work was added from here, and the way may still be remembered
   router.get("/works/new", member, (ctx) => redirect(ctx.res, "/submit"));

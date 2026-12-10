@@ -1,7 +1,7 @@
 /*
  * The pages of the house (src/house.mjs): the calendar with the bulletin
  * board beside it, the pages an entry of the calendar is made and changed
- * on, the log of the tasks that have been done, and the overview of the
+ * on, the log of the tasks that have been done, and the map of the
  * rooms.
  */
 
@@ -11,7 +11,7 @@ import { csrfField, html, notice, page, raw } from "./views.mjs";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const nameOf = (list, key) => list.find(([each]) => each === (key || ""))?.[1] ?? "";
 
-/* the small pictures of the board: a pin, a letterbox, a hammer, and the house its overview is of */
+/* the small pictures of the board: a pin, a letterbox, a hammer, and the house its map is of */
 const drawn = (paths) => html`<svg class="board__glyph" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">${raw(paths)}</svg>`;
 const GLYPHS = {
   mail: drawn('<path d="M4 18.5v-7a4 4 0 0 1 8 0v7zM12 11.5a4 4 0 0 1 8 0v7h-8" /><path d="M8 18.5v2.5M15.5 11.5V6h3v2h-3" />'),
@@ -84,7 +84,7 @@ const eventFields = (v) => html`
 /** one entry, as a day of the calendar lists it: in the colour of its type */
 const listed = (event) => {
   const when = timeRange(event.time, event.end_time);
-  return html`<li class="cal__event cal__event--${kindOf(event.kind)}">
+  return html`<li class="cal__event cal__event--${kindOf(event.kind)}" data-event="${event.id}">
     <a href="/house/events/${event.id}" title="${[event.title, when, nameOf(KINDS, kindOf(event.kind)), event.note].filter(Boolean).join(" · ")}"
       >${when && html`<span class="cal__time">${when}</span> `}${event.title}</a
     >
@@ -96,7 +96,10 @@ const listed = (event) => {
  * right-hand third the bulletin board. Over the calendar are the way an
  * entry is made and the way from month to month. An entry is made in a box
  * that opens over the calendar, from the button or by pressing a day; with
- * no script the button leads to a page of its own. `byDay` is what falls on
+ * no script the button leads to a page of its own. An entry is carried to
+ * another day by dragging it there (public/house.js). The page's title
+ * stands over the calendar, in its column, so that the board begins level
+ * with it. `byDay` is what falls on
  * each day shown; `board` is, for each of its parts, what is on it, what
  * has been put behind it and how many those are; `residents` are the names
  * the post can be for. `typed` is an entry that could not be made, with
@@ -157,15 +160,15 @@ export function housePage({ session, month, weeks, today, byDay, board, resident
   };
 
   const part = (kind) => {
-    const { name, tag, body, add, none, past } = BOARD[kind];
+    const { name, tag, body, add, past } = BOARD[kind];
     const { open, past: behind } = board[kind];
     return html`<section class="board__part board__part--${kind}" id="${kind}" aria-labelledby="${kind}-title">
       <h3 class="board__name" id="${kind}-title">${GLYPHS[kind]}<span>${name}</span>${open.length > 0 && html`<span class="board__count">${open.length}</span>`}</h3>
-      ${open.length > 0
-        ? html`<ul class="board__list">
-            ${open.map(pinned(kind))}
-          </ul>`
-        : html`<p class="board__none">${none}</p>`}
+      ${/* a part with nothing on it says nothing of that: its name stands over what it is added to with */ ""}
+      ${open.length > 0 &&
+      html`<ul class="board__list">
+        ${open.map(pinned(kind))}
+      </ul>`}
       <form class="board__add" method="post" action="/house/board">
         ${csrfField(session)}
         <input type="hidden" name="kind" value="${kind}" />
@@ -202,9 +205,9 @@ export function housePage({ session, month, weeks, today, byDay, board, resident
     current: "house",
     scripts: ["house"],
     main: html`
-      <h1 class="page-title page-title--house">House Management</h1>
       <div class="house">
         <div class="house__calendar">
+          <h1 class="page-title page-title--house">House Management</h1>
           <div class="cal__bar">
             <p class="cal__create">
               <a class="button button--quiet button--small" href="/house/events/new${today.slice(0, 7) !== month && `?day=${month}-01`}" data-create>Create event</a>
@@ -216,7 +219,7 @@ export function housePage({ session, month, weeks, today, byDay, board, resident
               ${month !== months.now && html`<a class="cal__now" href="${here(months.now)}">Today</a>`}
             </p>
           </div>
-          <table class="cal" data-calendar>
+          <table class="cal" data-calendar data-month="${month}">
             <thead>
               <tr>
                 ${WEEKDAYS.map((name) => html`<th scope="col">${name}</th>`)}
@@ -247,7 +250,7 @@ export function housePage({ session, month, weeks, today, byDay, board, resident
             ${residents.map((name) => html`<option value="${name}"></option>`)}
           </datalist>
           <p class="board__foot">
-            <a class="board__house" href="/house/overview" title="The house overview: its rooms, who lives in them, and the rent">${GLYPHS.house}<span>House Overview</span></a>
+            <a class="board__house" href="/house/map" title="The house map: its rooms, who lives in them, and the rent">${GLYPHS.house}<span>House Map</span></a>
           </p>
         </aside>
       </div>
@@ -264,7 +267,7 @@ export function newEventPage({ session, typed = {}, error }) {
     current: "house-event",
     scripts: ["house"],
     main: html`
-      <div class="sheet-form">
+      <div class="sheet-form sheet-form--event">
         <h1 class="page-title">Create event</h1>
         <form class="form house-form" method="post" action="/house/events${month && `?m=${month}`}">
           ${csrfField(session)} ${notice(error)} ${eventFields(typed)}
@@ -288,7 +291,7 @@ export function eventPage({ session, event, typed, error }) {
     current: "house-event",
     scripts: ["house"],
     main: html`
-      <div class="sheet-form">
+      <div class="sheet-form sheet-form--event">
         <h1 class="page-title">${event.title}</h1>
         <p class="hint house-form__when">
           ${dayInFull(event.day)}${when && `, ${when}`}${event.repeats && ` · ${repeatName(event)}`}
@@ -335,7 +338,7 @@ export function taskLogPage({ session, months }) {
     main: html`
       <div class="task-log">
         <h1 class="page-title page-title--house">Task Log</h1>
-        ${months.length === 0 && html`<p class="empty">Nothing has been fixed yet. A task that is marked Fixed on the board is kept here.</p>`}
+        ${months.length === 0 && html`<p class="empty">Nothing has been fixed yet.</p>`}
         ${months.map(
           ({ month, name, items }) =>
             html`<section class="task-log__month" id="m${month}" aria-labelledby="m${month}-title">
@@ -360,27 +363,33 @@ export function taskLogPage({ session, months }) {
   });
 }
 
-/** how the rooms stand against what the whole house costs: what is said under the overview, and said again whenever a row is saved */
-export const reckoningSums = ({ paid, utilities, short }) =>
-  html`<dt>Rent from the rooms</dt>
-    <dd>${money(paid) || "$0"}</dd>
-    <dt>Utilities from the rooms</dt>
-    <dd>${money(utilities) || "$0"}</dd>
+/**
+ * How the rooms stand against what the whole house costs, in rent or (`of` "utilities") in
+ * bills: what the rooms there are come to between them, and, once the total has been said, how
+ * far short of it or over it that is. It is what is said under each total of the map, and said
+ * again whenever a row is saved.
+ */
+export const reckoningSums = (reckoning, of = "rent") => {
+  const [now, short] = of === "utilities" ? [reckoning.utilities, reckoning.lacking] : [reckoning.paid, reckoning.short];
+  return html`<dt>Current amount</dt>
+    <dd>${money(now) || "$0"}</dd>
     ${short !== null &&
-    html`<dt>${short > 0 ? "Short of the overall rent by" : short < 0 ? "Over the overall rent by" : "Against the overall rent"}</dt>
+    html`<dt>${short > 0 ? "Short of the total by" : short < 0 ? "Over the total by" : "Against the total"}</dt>
       <dd class="${short > 0 ? "is-short" : "is-met"}">${short === 0 ? "Breaks even" : money(Math.abs(short))}</dd>`}`;
+};
 
 /**
- * The overview of the house, floor by floor from the top: each room with
- * who lives in it, whether they are a guest, what they pay a month towards
- * the rent and towards the bills, and what is noted of it, all typed over
- * where they stand; and under the floors, what the whole house costs and
- * how the rooms stand against it. Whatever is typed is saved as it is
- * typed (public/house.js); with no script, a row is saved by its button.
- * `typed` is a room as it was typed when it could not be kept, and
- * `typedRent` the cost of the house likewise.
+ * The map of the house, floor by floor from the top: each room with who
+ * lives in it, whether they are a guest, what they pay a month towards the
+ * rent and towards the bills, and what is noted of it, all typed over where
+ * they stand; and under the floors, at the right, what the whole house
+ * costs a month in rent and in bills, each with what the rooms there are
+ * come to against it. Whatever is typed is saved as it is typed
+ * (public/house.js); with no script, a row is saved by its button. `typed`
+ * is a room as it was typed when it could not be kept, and `typedRent` and
+ * `typedBills` the costs of the house likewise.
  */
-export function overviewPage({ session, rooms, reckoning, error, said, typed = null, typedRent = null }) {
+export function overviewPage({ session, rooms, reckoning, error, said, typed = null, typedRent = null, typedBills = null }) {
   const row = (room) => {
     const v = typed?.id === room.id ? typed : { ...room, rent: moneyTyped(room.rent), utilities: moneyTyped(room.utilities) };
     const form = `room-${room.id}`;
@@ -406,7 +415,7 @@ export function overviewPage({ session, rooms, reckoning, error, said, typed = n
           <button
             class="link link--danger"
             type="submit"
-            data-confirm="Take ${room.name} off the overview? Who lives in it, what they pay and what is noted of it go with it."
+            data-confirm="Take ${room.name} off the map? Who lives in it, what they pay and what is noted of it go with it."
           >
             Remove
           </button>
@@ -446,34 +455,36 @@ export function overviewPage({ session, rooms, reckoning, error, said, typed = n
     </section>`;
   };
 
+  /** one of the two costs of the whole house, typed over where it stands, and under it what the rooms there are come to */
+  const total = ({ of, action, id, label, value }) =>
+    html`<div class="reckoning__group">
+      <form class="reckoning__total" method="post" action="${action}" data-autosave>
+        ${csrfField(session)}
+        <label for="${id}">${label}</label>
+        <span class="rooms__said" data-said role="status"></span>
+        <input id="${id}" name="${of}" value="${value}" inputmode="decimal" placeholder="—" autocomplete="off" />
+        <button class="button button--quiet button--small" type="submit">Save</button>
+      </form>
+      <dl class="reckoning__sums" data-sums="${of}">
+        ${reckoningSums(reckoning, of)}
+      </dl>
+    </div>`;
+
   return page({
-    title: "House Overview",
+    title: "House Map",
     session,
     width: "house",
     current: "house-map",
     scripts: ["house"],
     main: html`
       <div class="house-map" data-overview>
-        <h1 class="page-title page-title--house">House Overview</h1>
-        ${notice(error)} ${said && notice(said, "ok")}
-        <p class="hint house-map__lead">
-          Type over anything: it is saved as you go. A room with nobody in it is open; tick Guest where whoever is in it is a guest.
-          Rent and utilities are by the month, and are left empty for a room that pays neither.
-        </p>
-        ${FLOORS.map(floor)}
+        <h1 class="page-title page-title--house">House Map</h1>
+        ${notice(error)} ${said && notice(said, "ok")} ${FLOORS.map(floor)}
 
         <section class="reckoning" id="reckoning" aria-labelledby="reckoning-title">
           <h2 class="section-title" id="reckoning-title">Break even</h2>
-          <form class="reckoning__rent" method="post" action="/house/rent" data-autosave>
-            ${csrfField(session)}
-            <label for="overall">Overall rent, a month</label>
-            <input id="overall" name="rent" value="${typedRent ?? moneyTyped(reckoning.overall)}" inputmode="decimal" placeholder="—" autocomplete="off" />
-            <button class="button button--quiet button--small" type="submit">Save</button>
-            <span class="rooms__said" data-said role="status"></span>
-          </form>
-          <dl class="reckoning__sums" data-sums>
-            ${reckoningSums(reckoning)}
-          </dl>
+          ${total({ of: "rent", action: "/house/rent", id: "overall", label: "Total rent, monthly", value: typedRent ?? moneyTyped(reckoning.overall) })}
+          ${total({ of: "utilities", action: "/house/utilities", id: "bills", label: "Total utilities, monthly", value: typedBills ?? moneyTyped(reckoning.bills) })}
         </section>
         <p class="page-foot"><a class="button button--quiet button--small" href="/house">Return to House Management</a></p>
       </div>

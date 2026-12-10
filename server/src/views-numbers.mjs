@@ -175,10 +175,9 @@ export function invitationsPage({
    * What someone is reached by, as the log shows it: the end of their number, which is typed over
    * where it stands (`action` is where that is sent), and under it their address covered.
    */
-  const reached = (contact, action, name) => html`${blocked
-    ? // with no key to seal one with, no number can be read or kept: there is nothing to type over
-      (contact?.shown ?? none)
-    : cell({ action, name: "number", shown: contact?.shown, fetch: true, label: `Phone number of ${name}`, kind: "number" })}${contact?.address &&
+  // (it is typed over there whether or not a number can be kept yet: with no key to seal one with, what is typed
+  // is not kept, and the box says why)
+  const reached = (contact, action, name) => html`${cell({ action, name: "number", shown: contact?.shown, fetch: true, label: `Phone number of ${name}`, kind: "number" })}${contact?.address &&
   html`<span class="numbers__address">${contact.address}</span>`}`;
 
   const memberRow = (member) => {
@@ -414,7 +413,8 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
     title: "Roles",
     session,
     current: "invitations",
-    scripts: ["log"],
+    // (log.js types a name over where it stands; scribe.js moves a row, as it does in Editorial and the log)
+    scripts: ["log", "scribe"],
     main: html`
       <div class="sheet-form sheet-form--roles">
         <h1 class="page-title">Roles</h1>
@@ -422,15 +422,18 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
         <table class="members members--log roles">
           <thead>
             <tr>
+              <th class="ledger__move"><span class="visually-hidden">Order</span></th>
               <th scope="col">Role</th>
               <th scope="col">Held by</th>
               <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
-          <tbody>
+          ${/* a role is moved up or down the list by its handle, or by its row: the order is the one they are offered in */ ""}
+          <tbody data-order>
             ${list.map(
               (role) =>
-                html`<tr>
+                html`<tr data-id="${role.id}">
+                  <td class="ledger__move">${grip(role.name)}</td>
                   <td>
                     <form class="roles__name" method="post" action="/invitations/roles/${role.id}">
                       ${csrfField(session)}
@@ -461,9 +464,13 @@ export function rolesPage({ session, list, error, said, typed = "" }) {
         ${list.length === 0 && html`<p class="empty">There are no roles yet.</p>`}
         <form class="form form--inline roles__add" method="post" action="/invitations/roles">
           ${csrfField(session)}
-          <label class="visually-hidden" for="new-role">A new role</label>
-          <input id="new-role" name="name" value="${typed}" maxlength="40" autocomplete="off" placeholder="A new role" required />
+          <label class="visually-hidden" for="new-role">Role name</label>
+          <input id="new-role" name="name" value="${typed}" maxlength="40" autocomplete="off" placeholder="Role name" required />
           <button class="button button--small" type="submit">Add role</button>
+        </form>
+        <form method="post" action="/invitations/roles/order" data-order-form hidden>
+          ${csrfField(session)}
+          <input type="hidden" name="ids" value="" />
         </form>
         <p class="sheet-form__back sheet-form__back--end"><a class="link link--quiet" href="/invitations">Back to the Member Log</a></p>
       </div>
@@ -712,7 +719,7 @@ export function memberEditPage({ session, member, number = "", roles = [], notes
     session,
     current: "invite",
     main: html`
-      <div class="sheet-form">
+      <div class="sheet-form sheet-form--member">
         <h1 class="page-title">${member.name}</h1>
         <form class="form" method="post" action="/members/${member.id}/edit">
           ${csrfField(session)} ${notice(error)}

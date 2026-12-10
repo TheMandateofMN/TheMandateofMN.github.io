@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { config, REPO_ROOT, SERVER_ROOT } from "./config.mjs";
 import { wordCount } from "./diff.mjs";
 import { markAddress } from "./mark.mjs";
-import { paperOf } from "./papers.mjs";
+import { paperFor } from "./papers.mjs";
 import { can, held, isSubAdmin, PERMISSIONS, scribes } from "./permissions.mjs";
 import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, typeset } from "./render.mjs";
 import { isPublished, MOST_REVIEWER, REVIEW, stageName, stageOf, STAGES } from "./status.mjs";
@@ -40,7 +40,7 @@ export function html(strings, ...values) {
 }
 
 /* the stylesheet and scripts are cached hard, so their address changes with them */
-const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "log.js", "remarks.js", "house.js", "work.js", "icon-192.png", "figure.webp", "gayumars.webp", "bone.webp", "sigil.webp", "grain.png"]
+const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "log.js", "remarks.js", "house.js", "work.js", "icon-192.png", "figure.webp", "gayumars.webp", "parchment.webp", "sigil.webp", "grain.png"]
   .reduce((hash, file) => hash.update(readFileSync(join(SERVER_ROOT, "public", file))), createHash("sha1"))
   .digest("hex")
   .slice(0, 10);
@@ -134,7 +134,8 @@ const GLYPHS = {
   messages: glyph('<path d="M4.5 5.5h15v10.5h-8.2L7 19.6V16H4.5z" /><path d="M8.2 9.4h7.6M8.2 12.2h5" />'),
   signOut: glyph('<path d="M13.5 4.5h-8v15h8" /><path d="M10 12h10.5M17 8.2l3.8 3.8-3.8 3.8" />'),
   // a pin, for what is pinned to the head of its list: a piece in Editorial, the main admin in the Member Log
-  pin: glyph('<path d="M9 4.5h6l-1 5.2 2.8 3.3H7.2L10 9.7z" /><path d="M12 13v6.5" />'),
+  // (it is drawn about the middle of its square, as much of it over the middle as under, so that it stands level with the words beside it)
+  pin: glyph('<path d="M8.6 3.6h6.8l-1.1 5.3 2.9 3.4H6.8l2.9-3.4z" /><path d="M12 12.3v8.1" />'),
   // a toothed wheel, for what a member sets for themselves
   gear: glyph(
     '<path d="M10.3 5.5 10.5 3.4h3l.2 2.1 1.7.7L17 4.9 19.1 7l-1.3 1.6.7 1.7 2.1.2v3l-2.1.2-.7 1.7 1.3 1.6-2.1 2.1-1.6-1.3-1.7.7-.2 2.1h-3l-.2-2.1-1.7-.7L7 19.1 4.9 17l1.3-1.6-.7-1.7-2.1-.2v-3l2.1-.2.7-1.7L4.9 7 7 4.9l1.6 1.3z" /><circle cx="12" cy="12" r="2.9" />'
@@ -267,14 +268,15 @@ export function signInPage({ error, next, username = "" }) {
   return shell({
     title: "Sign in",
     bodyClass: "gate",
-    // the ground the leaf lies on is an oracle bone, and behind what is on the leaf is the sign
-    bodyStyle: `--bone:url(${asset("bone.webp")})`,
+    // the ground the leaf lies on is old parchment, cracked and scratched, with nothing written on it
+    // (bin/parchment.py makes it); behind what is on the leaf is the sign
+    bodyStyle: `--bone:url(${asset("parchment.webp")})`,
     body: html`
       <main class="gate__leaf">
         <img class="gate__sigil" src="${asset("sigil.webp")}" alt="" width="493" height="640" aria-hidden="true" />
         <p class="gate__mark"><a href="${config.landingUrl}">${wordmark}</a></p>
         <p class="gate__motto">For future humans</p>
-        <h1 class="visually-hidden">Sign in</h1>
+        <h1 class="rubric gate__title">Sign in</h1>
         <form class="form gate__form" method="post" action="/login">
           <input type="hidden" name="next" value="${next}" />
           ${notice(error)}
@@ -523,13 +525,12 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
               <select id="status-${post.id}" name="status">
                 ${STAGES.map(({ key, name: label }) => html`<option value="${key}" ${key === stageOf(post) && raw("selected")}>${label}</option>`)}
               </select>
-              ${/* a piece that needs review says whom it waits for: a box that is there while it waits, and comes up when that is chosen */ ""}
+              ${/* a piece that needs review says whom it waits for: a box that is there while it waits, with nothing written in it and nothing round it until the row is pointed at */ ""}
               <input
                 class="ledger__reviewer"
                 name="reviewer"
                 value="${post.reviewer || ""}"
                 maxlength="${MOST_REVIEWER}"
-                placeholder="Reviewer"
                 aria-label="Who is to review ${name}"
                 autocomplete="off"
                 data-reviewer
@@ -831,6 +832,9 @@ const annotated = (text, centre = false) =>
     <div class="prose annotation__text">${annotationOf(text)}</div>
   </details>`;
 
+/** what is said of a work, on the work's own page: straight in the body, where it is read without being asked for */
+const annotation = (text) => text?.trim() && html`<div class="prose annotation__text annotation__text--open">${annotationOf(text)}</div>`;
+
 /**
  * What can be done with a piece from its own page, set at the end of the line its title is on:
  * for those who may, the way to change it, and then the way to where it stands on the corpus.
@@ -877,16 +881,16 @@ const pieceFoot = (session) =>
 
 /**
  * The page of a work made elsewhere, which is all the corpus says of it and nothing more:
- * its title, whose it is and what type of thing, and its annotation, folded
- * away under them until it is asked for. Beside the title, the way to where
+ * its title, whose it is and what type of thing, and its annotation, which
+ * stands straight under them. Beside the title, the way to where
  * it stands on the corpus and, for those who may, the way to change it.
  */
 function workArticle({ post, mayEdit, numbers }) {
   const by = byline(post);
   // where the work itself is to be found, if that was said: its title leads there. A PDF of it that is
   // kept here is that place, and is set out besides where the text of a piece would be
-  const paper = paperOf(post.link);
-  const found = paper || (post.link && outwardLink(post.link));
+  const paper = paperFor(post.link, { title: post.title });
+  const found = paper?.href || (post.link && outwardLink(post.link));
   const acts = pieceActs({ post, mayEdit, numbers });
   return html`<article class="post post--work">
     <header class="post__head post__head--work">
@@ -899,14 +903,15 @@ function workArticle({ post, mayEdit, numbers }) {
         ${acts.length > 0 && html`<p class="work__acts">${acts}</p>`}
       </div>
       ${by && html`<p class="work__by">${by}</p>`}
-      ${annotated(post.body)}
+      ${annotation(post.body)}
     </header>
     ${/* the work itself, where it is kept here whole: read as a piece is */ ""}
     ${post.work_text?.trim() && html`<div class="prose work__text" data-article>${raw(renderPost(post.work_text))}</div>`}
     ${paper &&
     html`<div class="paper">
-      <iframe class="paper__sheet" src="${paper}#view=FitH" title="${post.title} (PDF)" loading="lazy"></iframe>
-      <p class="paper__open"><a href="${paper}" target="_blank" rel="noopener">Open the PDF</a></p>
+      ${/* (it opens at the width of its box, with the list of its pages put away: a browser's own reader is asked for that in the address) */ ""}
+      <iframe class="paper__sheet" src="${paper.href}#navpanes=0&amp;pagemode=none&amp;view=FitH" title="${post.title} (PDF)" loading="lazy"></iframe>
+      <p class="paper__open"><a href="${paper.href}" target="_blank" rel="noopener">Open the PDF</a></p>
     </div>`}
   </article>`;
 }
@@ -951,7 +956,7 @@ export function postPage({
         ><a href="/p/${post.id}/history">Version ${post.version}</a>, revised
         ${raw(timeTag(post.revised_at))}</span
       >`,
-    Boolean(post.canon) && !centre && html`<a class="tag tag--canon" href="/canon">Canon</a>`,
+    config.canon && Boolean(post.canon) && !centre && html`<a class="tag tag--canon" href="/canon">Canon</a>`,
     Boolean(post.missionaria) && may(session, "edit") && html`<span class="tag tag--quiet">Missionaria</span>`,
   ].filter(Boolean);
   const acts = pieceActs({ post, mayEdit, numbers });
@@ -1072,7 +1077,20 @@ const ICONS = {
   quote: drawn('<path class="tool__bar" d="M3.5 3.5v13" /><path d="M8 6h9M8 10h9M8 14h6" />'),
   remark: drawn('<path d="M3.5 4.5h13v9h-6.2l-3.8 3v-3h-3z" /><path d="M7 8h6M7 10.6h4" />'),
   link: drawn('<path d="M8.6 11.4a3.3 3.3 0 0 0 4.7 0l2.6-2.6a3.3 3.3 0 0 0-4.7-4.7l-1.2 1.2" /><path d="M11.4 8.6a3.3 3.3 0 0 0-4.7 0l-2.6 2.6a3.3 3.3 0 0 0 4.7 4.7l1.2-1.2" />'),
+  // a picture in its frame, for adding one
+  picture: drawn('<path d="M3.5 4.5h13v11h-13z" /><path d="m3.8 13.6 3.5-3.5 2.8 2.8 2-2 4.1 4.1" /><circle class="tool__dot" cx="7.3" cy="7.6" r="1.1" />'),
+  // lines set to the left, to the middle and to the right, for which side of the column a picture is put to
+  left: drawn('<path d="M3 4.5h14M3 8.2h8.5M3 11.9h14M3 15.6h8.5" />'),
+  centre: drawn('<path d="M3 4.5h14M5.75 8.2h8.5M3 11.9h14M5.75 15.6h8.5" />'),
+  right: drawn('<path d="M3 4.5h14M8.5 8.2H17M3 11.9h14M8.5 15.6H17" />'),
 };
+
+/* the three places across the column a picture can be put, as the buttons that put it there say them */
+const SIDES = [
+  ["left", "Left"],
+  ["centre", "Centre"],
+  ["right", "Right"],
+];
 
 /* how a paragraph can be set, each shown in the menu as it will look on the page */
 const STYLES = [
@@ -1149,25 +1167,33 @@ export function editorField({ body = "", rows = 18, needed = true, remarks = nul
             )}
           </span>
         </span>
+        <span class="editor__group">${tool(["bold", html`<b>B</b>`, "Bold", "B"])} ${tool(["italic", html`<i>I</i>`, "Italic", "I"])}</span>
+        ${/* what is put into the text, as in a document written anywhere else: a link, a comment on what is selected, a picture */ ""}
         <span class="editor__group">
-          ${tool(["bold", html`<b>B</b>`, "Bold", "B"])} ${tool(["italic", html`<i>I</i>`, "Italic", "I"])}
           <button class="tool tool--pictured" type="button" data-do="link" title="Insert link" aria-label="Insert link" data-key="K">${ICONS.link}</button>
+          ${remarks !== null &&
+          html`<button class="tool tool--pictured tool--count" type="button" data-remark title="Comment on what is selected" aria-label="Comments" aria-expanded="false">
+            ${ICONS.remark}<span class="tool__count" data-remark-count>${remarks || ""}</span>
+          </button>`}
+          <button class="tool tool--pictured" type="button" data-do="picture" title="Add pictures from this device" aria-label="Add pictures">${ICONS.picture}</button>
+        </span>
+        ${/* which side of the column a picture stands at: for the picture that was pressed, and for nothing until one is */ ""}
+        <span class="editor__group editor__sides" role="group" aria-label="Where the picture stands">
+          ${SIDES.map(
+            ([side, label]) =>
+              html`<button class="tool tool--pictured" type="button" data-do="${side}" data-side="${side}" title="${label}: press a picture first" aria-label="Put the picture at the ${label.toLowerCase()}" aria-pressed="false" disabled>
+                ${ICONS[side]}
+              </button>`
+          )}
         </span>
         <span class="editor__group">
           ${pictured("list", "List")} ${pictured("numbered", "Numbered list")} ${pictured("quote", "Quotation")}
         </span>
         <span class="editor__group editor__inserts" ${away}>
           ${tool(["article", "Article", "Link to another article here"])}
-          ${tool(["picture", "Picture", "Add pictures from this device"])}
           ${tool(["formula", "Formula", "A formula"])}
           ${tool(["diagram", "Diagram", "A diagram, drawn from LaTeX (TikZ)"])}
         </span>
-        ${remarks !== null &&
-        html`<span class="editor__group editor__remarks">
-          <button class="tool tool--pictured tool--count" type="button" data-remark title="Internal comments: comment on what is selected" aria-label="Internal comments" aria-expanded="false">
-            ${ICONS.remark}<span class="tool__count" data-remark-count>${remarks || ""}</span>
-          </button>
-        </span>`}
         <span class="editor__group editor__views menu" ${away}>
           <button class="tool tool--menu" type="button" data-opens="views" aria-haspopup="true" aria-expanded="false" title="What the editor shows">
             <span data-view-name>Page</span>
@@ -1225,39 +1251,40 @@ export const curationOf = (post) => ({
   missionaria: Boolean(post?.missionaria),
 });
 
-/**
- * Writing something new, or with `post` changing what was written. With `on`,
- * the new post is a commentary on that one. It is written on a page of the
- * size and proportions of a sheet of paper. `centre` says the piece is the
- * essay the corpus is drawn around.
- */
-/** one internal comment: the words it is about, who made it and when, what it says, and what can be done with it */
+/* who made a comment, said as simply as can be: the first of their names, and its first letter in a round mark before it */
+const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
+const whoMark = (name) => html`<span class="remark__mark" aria-hidden="true">${[...firstName(name)][0]?.toUpperCase() || "·"}</span>`;
+
+/** one comment: who made it, what can be done with it, the words it is about and what it says; when it was made is not said */
 const remark = (session, each) =>
   html`<li class="remark${each.resolved_at && " is-resolved"}" id="comment-${each.id}">
-    <p class="remark__who">
-      <strong>${each.author_name || "A former member"}</strong> ${raw(timeTag(each.created_at, "stamp"))}
-      ${each.resolved_at && html`<span class="remark__state">Resolved</span>`}
-    </p>
+    <div class="remark__head">
+      <p class="remark__who">
+        ${whoMark(each.author_name)}
+        <strong>${firstName(each.author_name) || "A former member"}</strong>
+        ${each.resolved_at && html`<span class="remark__state">Resolved</span>`}
+      </p>
+      <div class="remark__acts">
+        <form method="post" action="/comments/${each.id}/resolve">
+          ${csrfField(session)}
+          <button class="link link--quiet" type="submit" name="to" value="${each.resolved_at ? "open" : "resolved"}">
+            ${each.resolved_at ? "Reopen" : "Resolve"}
+          </button>
+        </form>
+        ${(session.user.role === "admin" || session.user.id === each.user_id) &&
+        html`<form method="post" action="/comments/${each.id}/remove">
+          ${csrfField(session)}
+          <button class="link link--quiet" type="submit" data-confirm="Delete this comment?">Delete</button>
+        </form>`}
+      </div>
+    </div>
     ${each.quote && html`<blockquote class="note__quote remark__quote">${each.quote}</blockquote>`}
     <div class="remark__body">
       ${each.body.split(/\n{2,}/).map((paragraph) => html`<p>${raw(escapeHtml(paragraph).replace(/\n/g, "<br>"))}</p>`)}
     </div>
-    <div class="remark__acts">
-      <form method="post" action="/comments/${each.id}/resolve">
-        ${csrfField(session)}
-        <button class="link link--quiet" type="submit" name="to" value="${each.resolved_at ? "open" : "resolved"}">
-          ${each.resolved_at ? "Reopen" : "Resolve"}
-        </button>
-      </form>
-      ${(session.user.role === "admin" || session.user.id === each.user_id) &&
-      html`<form method="post" action="/comments/${each.id}/remove">
-        ${csrfField(session)}
-        <button class="link link--quiet" type="submit" data-confirm="Delete this comment?">Delete</button>
-      </form>`}
-    </div>
   </li>`;
 
-/** the internal comments of a piece, as a list; the page asks for it again whenever one of them changes */
+/** the comments of a piece, as a list; the page asks for it again whenever one of them changes */
 export const remarkList = ({ session, remarks }) =>
   remarks.length > 0
     ? html`<ol class="remarks__list" data-count="${remarks.filter((each) => !each.resolved_at).length}">
@@ -1272,23 +1299,26 @@ export const remarkList = ({ session, remarks }) =>
 const remarksSection = ({ session, post, remarks }) =>
   html`<section class="remarks" id="comments" data-remarks aria-labelledby="remarks-title">
     <div class="remarks__head">
-      <h2 class="section-title" id="remarks-title">Internal comments</h2>
+      <h2 class="section-title" id="remarks-title">Comments</h2>
       <button class="link link--quiet remarks__close" type="button" data-remarks-close hidden>Close</button>
     </div>
-    <p class="hint remarks__hint">Seen only by those who edit. To comment on a passage, select it in the text first.</p>
+    <p class="hint remarks__hint">Internal only</p>
     <div data-remarks-list>${remarkList({ session, remarks })}</div>
+    ${/* the comment that is being written: a card as the others are, with whose it will be at its head */ ""}
     <form class="form remark-form" method="post" action="/p/${post.id}/comments">
       ${csrfField(session)}
       <input type="hidden" name="quote" value="" />
+      <p class="remark__who">${whoMark(session.user.name)} <strong>${firstName(session.user.name)}</strong></p>
       <div class="remark-form__quote" data-remark-quote hidden>
         <blockquote class="note__quote"></blockquote>
         <button class="link link--quiet" type="button" data-remark-clear>Detach passage</button>
       </div>
-      <label class="visually-hidden" for="remark-body">Add an internal comment</label>
-      <textarea id="remark-body" name="body" rows="3" maxlength="${MOST_REMARK}" placeholder="Add a comment…" required></textarea>
+      <label class="visually-hidden" for="remark-body">Add a comment</label>
+      <textarea id="remark-body" name="body" rows="1" maxlength="${MOST_REMARK}" placeholder="Comment or mention others with @" data-suggest="people" required></textarea>
       <p class="remark-form__foot">
         <span class="remark-form__status" data-remark-status role="status"></span>
-        <button class="button button--small" type="submit">Comment</button>
+        <button class="remark-form__cancel" type="reset" data-remark-cancel>Cancel</button>
+        <button class="remark-form__send" type="submit">Comment</button>
       </p>
     </form>
   </section>`;
@@ -1296,6 +1326,12 @@ const remarksSection = ({ session, post, remarks }) =>
 /** as long as an internal comment may be */
 export const MOST_REMARK = 4000;
 
+/**
+ * Writing something new, or with `post` changing what was written. With `on`,
+ * the new post is a commentary on that one. It is written on a page of the
+ * size and proportions of a sheet of paper. `centre` says the piece is the
+ * essay the corpus is drawn around.
+ */
 export function writePage({ session, post, on, values, error, centre = false, remarks = null }) {
   const editing = Boolean(post);
   const v = { title: post?.title || "", body: post?.body || "", summary: "", ...curationOf(post), ...values };

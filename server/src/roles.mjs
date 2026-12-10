@@ -93,6 +93,12 @@ export function renameRole(id, typed) {
   return null;
 }
 
+/** puts the roles in the order given, the first first: the order they are listed in, and offered in */
+export function arrangeRoles(ids) {
+  const set = db.prepare("UPDATE roles SET position = ? WHERE id = ?");
+  transaction(() => ids.forEach((id, i) => set.run(i + 1, id)));
+}
+
 /**
  * Deletes a role: it is offered no longer, and whoever had it has none.
  * This is done only by an admin who presses the button for it, having been

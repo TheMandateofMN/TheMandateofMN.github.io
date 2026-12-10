@@ -591,3 +591,52 @@ test("the twenty-sixth step adds who reviews a piece, the text and the paper of 
   assert.deepEqual([supper.time, supper.end_time, supper.kind, supper.repeats, supper.repeat_every, supper.repeat_unit], ["18:30", "20:00", "event-other", "custom", 3, "day"]);
   assert.equal(rowsOf(kept.house_rooms).find((each) => each.id === room.id).guest, 1);
 });
+
+test("the twenty-seventh step gives a paper that is kept the name others see it by, and changes nothing else", () => {
+  // everything the forum holds by now, a paper among it, as it stood before the step: no paper has such a name yet
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 27);
+  db.exec("PRAGMA user_version = 26");
+  // (here only, to a scratch database: the forum itself never takes a column away)
+  db.exec("ALTER TABLE documents DROP COLUMN title");
+  const columns = () => db.prepare(`PRAGMA table_info("documents")`).all().map((column) => column.name);
+  assert.ok(!columns().includes("title"));
+  const before = everything(db);
+  for (const table of ["posts", "users", "roles", "settings", "documents", "house_events", "house_rooms"]) assert.ok(before[table].length > 0, table);
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter
+  assert.deepEqual(Object.keys(after), Object.keys(before));
+  for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
+  const unnamed = { ...after, documents: after.documents.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => column !== "title")))) };
+  assert.deepEqual(unnamed, before);
+  // and what it added says nothing yet: a paper goes by its work's title until it is given a name
+  for (const paper of rowsOf(after.documents)) assert.equal(paper.title, null, paper.name);
+  assert.deepEqual(rowsOf(after.documents).map(({ name, bytes, original }) => ({ name, bytes, original })), [{ name: "abc123.pdf", bytes: 68, original: "a paper.pdf" }]);
+
+  // started again, the forum changes nothing
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+  // a name that is given is kept through another start, and is taken away again only by whoever empties it
+  forum(`const { documents } = await import("./src/db.mjs"); documents.entitle("abc123.pdf", "A paper, as others see it");`);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept);
+  assert.equal(rowsOf(kept.documents)[0].title, "A paper, as others see it");
+  assert.deepEqual({ ...kept, documents: [] }, { ...after, documents: [] }, "and nothing else was touched by it");
+  forum(`const { documents } = await import("./src/db.mjs"); documents.entitle("abc123.pdf", "");`);
+  assert.deepEqual(read(), after);
+});

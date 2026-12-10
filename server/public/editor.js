@@ -216,6 +216,10 @@
     // the list of articles opens by itself once "[[" is typed
     article: () => (box.selectionStart === box.selectionEnd ? put("[[") : wrap("[[", "]]", "")),
     picture: () => picker.click(),
+    // (a picture is put to a side on the page, where it can be seen)
+    left: () => {},
+    centre: () => {},
+    right: () => {},
     formula: formulaInText,
     diagram: () => apart(fencedDiagram(DIAGRAM), 8, 8 + DIAGRAM.length),
   };
@@ -1562,23 +1566,38 @@
   const escaped = (text) => text.replace(/\s+/g, " ").trim().replace(/[\\[\]]/g, "\\$&");
   const PICTURE = /^!\[((?:\\.|[^\]\\])*)\]\((<[^>\n]*>|[^\s)]+)(?:\s+"((?:\\.|[^"\\])*)")?\)$/;
 
-  /* how wide a picture was drawn out to, as so many hundredths of the column: "#w=60" at the end of its address */
-  const SIZED = /#w=(\d{1,3})(>?)$/;
-  const widthOf = (src) => {
-    const said = SIZED.exec(src);
-    return said ? Math.min(100, Math.max(5, Number(said[1]))) : null;
+  /*
+   * How a picture was left, said at the end of its address: how wide it was drawn out to, as so many hundredths
+   * of the column ("#w=60"), and which side of the column it was put to where it is not at the middle ("#left",
+   * "#right"), or both ("#w=60,left"). The address may stand in angle brackets.
+   */
+  const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?(>?)$/;
+  const placedOf = (src) => {
+    const said = PLACED.exec(src);
+    if (!said || (!said[1] && !said[2])) return { width: null, side: null };
+    return { width: said[1] ? Math.min(100, Math.max(5, Number(said[1]))) : null, side: said[2] || null };
   };
-  /** an address with a width said at its end, or with none: the address may stand in angle brackets */
-  const sizedTo = (src, width) => src.replace(SIZED, "$2").replace(/(>?)$/, width ? `#w=${width}$1` : "$1");
+  /** an address without what is said at its end of how the picture was left */
+  const bare = (src) => src.replace(PLACED, (all, width, side, close) => (width || side ? close : all));
+  /** an address that says how its picture is left: so wide, to that side; or says nothing, for one left as it is */
+  const placedAs = (src, { width = null, side = null }) => {
+    const tail = [width && `w=${width}`, side].filter(Boolean).join(",");
+    return bare(src).replace(/(>?)$/, tail ? `#${tail}$1` : "$1");
+  };
+  const plain = (text = "") => text.replace(/\\(.)/g, "$1");
 
-  function pictureHeld(src, alt, words) {
+  /** a picture as it stands on the page; `img` is the picture itself where it is already there, which is kept so that it is not fetched and drawn again */
+  function pictureHeld(src, alt, words, img = document.createElement("img")) {
     const figure = document.createElement("figure");
-    figure.className = "figure";
-    const img = document.createElement("img");
-    const width = widthOf(src);
-    img.src = sizedTo(src, null).replace(/^<|>$/g, "");
+    const { width, side } = placedOf(src);
+    figure.className = `figure${side ? ` figure--${side}` : ""}`;
+    const address = bare(src).replace(/^<|>$/g, "");
+    if (img.getAttribute("src") !== address) img.src = address;
     img.alt = alt;
-    if (width) img.style.width = `${width}%`;
+    img.style.width = width ? `${width}%` : "";
+    img.style.transform = "";
+    img.style.transformOrigin = "";
+    if (!img.getAttribute("style")) img.removeAttribute("style");
     figure.append(img);
     if (words) {
       const under = document.createElement("figcaption");
@@ -1596,7 +1615,6 @@
   async function pictureOnPage(existing) {
     const found = PICTURE.exec(existing.dataset.md.trim());
     if (!found || existing.nodeName === "SPAN") return sourceOnPage(existing);
-    const plain = (text = "") => text.replace(/\\(.)/g, "$1");
     // what the picture shows is no longer asked: the words that were kept for it stay as they are
     const answer = await ask({
       heading: "Picture",
@@ -1606,20 +1624,30 @@
     page.focus({ preventScroll: true });
     if (!answer || !existing.isConnected) return;
     if (answer === REMOVE) return act(() => existing.remove());
-    act(() => existing.replaceWith(pictureHeld(found[2], plain(found[1]), answer.words.trim())));
+    act(() => existing.replaceWith(pictureHeld(found[2], plain(found[1]), answer.words.trim(), existing.querySelector("img") || undefined)));
+    // (made within that, once the page has been remembered as it was: the picture itself goes over to what is made)
   }
 
-  /* ------------------------------------------------- the size of a picture */
+  /* ------------------------------------- the size of a picture, and its side */
 
   /*
-   * A picture that stands by itself is made larger or smaller as it is in a
-   * document: pointed at, it has a handle at each corner, and a handle that
-   * is drawn out or in takes the picture with it. How wide it was left, as
-   * so many hundredths of the column, is written at the end of its address
-   * ("#w=60"), which is what the page it is read on sets it by. A handle
-   * pressed twice gives the picture back the size it has of itself. The
-   * handles stand over the page and are no part of it, so that pointing at
-   * a picture changes nothing of what is written.
+   * A picture that stands by itself is handled as it is in a document. Pointed
+   * at, or pressed once, it has a thin frame about it with a handle at each
+   * corner; pressed once it keeps them, until something else is pressed. A
+   * handle that is drawn out or in takes the picture with it, and the picture
+   * itself, drawn to the left or the right, is put to that side of the column
+   * or back at the middle of it, which the three buttons in the row over the
+   * page do as well. Pressed twice, the picture opens the box its caption is
+   * written in; a handle pressed twice gives the picture back the size it has
+   * of itself.
+   *
+   * How it was left is written at the end of its address ("#w=60,left"), which
+   * is what the page it is read on sets it by. While a handle or the picture
+   * is held nothing on the page is set out again: the picture is only shown
+   * larger, smaller or further along, once for each time the screen is drawn,
+   * and it is written where it was left when it is let go. The frame stands
+   * over the page and is no part of it, so that pointing at a picture changes
+   * nothing of what is written.
    */
   const sizer = document.createElement("div");
   sizer.className = "sizer";
@@ -1633,45 +1661,117 @@
   const panes = frame.querySelector(".editor__panes");
   panes.append(sizer);
   let sized = null; // the picture the handles stand about
-  let sizing = null; // and what is known of it while a handle is held
+  let chosen = false; // whether it was pressed, and so keeps them when it is no longer pointed at
+  let sizing = null; // what is known of it while a handle is held
+  let carrying = null; // and while the picture itself is drawn to one side
   let sizedAt = 0;
+  let drawing = 0; // the turn of the screen that what is held is next shown on
 
-  /** sets the handles about the picture they belong to, or puts them away if it is gone */
+  const isPicture = (el) => Boolean(el) && el.nodeName !== "SPAN" && PICTURE.test(el.dataset.md.trim());
+  const sideOf = (existing) => placedOf(PICTURE.exec(existing.dataset.md.trim())?.[2] || "").side;
+
+  /** sets the frame where a box is, measured within the panes */
+  function frameAt(left, top, width, height) {
+    sizer.style.left = `${left}px`;
+    sizer.style.top = `${top}px`;
+    sizer.style.width = `${width}px`;
+    sizer.style.height = `${height}px`;
+  }
+
+  /** sets the handles about the picture they belong to, or puts them away if it is gone; and the buttons that place it say where it stands */
   function frameSized() {
     const img = sized?.isConnected && view === "page" ? sized.querySelector("img") : null;
     if (!img) {
       sized = null;
+      chosen = false;
       sizer.hidden = true;
-      return;
+    } else if (!sizing && !carrying) {
+      const box = img.getBoundingClientRect();
+      const within = panes.getBoundingClientRect();
+      frameAt(box.left - within.left, box.top - within.top, box.width, box.height);
+      sizer.hidden = false;
     }
-    const box = img.getBoundingClientRect();
-    const within = panes.getBoundingClientRect();
-    sizer.style.left = `${box.left - within.left}px`;
-    sizer.style.top = `${box.top - within.top}px`;
-    sizer.style.width = `${box.width}px`;
-    sizer.style.height = `${box.height}px`;
-    sizer.hidden = false;
+    sizer.classList.toggle("is-chosen", chosen);
+    const side = chosen && sized ? sideOf(sized) || "centre" : null;
+    for (const button of bar.querySelectorAll("[data-side]")) {
+      button.disabled = !side;
+      button.setAttribute("aria-pressed", String(button.dataset.side === side));
+    }
+  }
+
+  /** takes the handles to a picture, to keep them (`keep`) or only while it is pointed at; or to none */
+  function frameAbout(found, keep = false) {
+    sized = found;
+    chosen = Boolean(found) && keep;
+    frameSized();
   }
 
   page.addEventListener("pointerover", (event) => {
-    if (sizing) return;
+    if (sizing || carrying || chosen) return;
     const found = event.target.closest?.("div.held--picture");
-    if (!found || found === sized || !PICTURE.test(found.dataset.md.trim())) return;
-    sized = found;
-    frameSized();
+    if (!found || found === sized || !isPicture(found)) return;
+    frameAbout(found);
   });
   const leftSized = (event) => {
-    if (sizing || !sized) return;
+    if (sizing || carrying || chosen || !sized) return;
     const to = event.relatedTarget;
     if (to instanceof Node && (sized.contains(to) || sizer.contains(to))) return;
-    sized = null;
-    frameSized();
+    frameAbout(null);
   };
   page.addEventListener("pointerout", leftSized);
   sizer.addEventListener("pointerout", leftSized);
   window.addEventListener("resize", frameSized);
-  // whatever else happens to the page may move the picture, or take it away
-  page.addEventListener("input", frameSized);
+  // whatever else happens to the page may move the picture, or take it away; and what is typed is not about it
+  page.addEventListener("input", () => {
+    chosen = false;
+    frameSized();
+  });
+  // pressing anywhere that is not the picture, its handles or the row of buttons lets it go
+  document.addEventListener("pointerdown", (event) => {
+    if (!chosen || sizing || carrying) return;
+    const on = event.target;
+    if (on instanceof Node && (sized?.contains(on) || sizer.contains(on) || bar.contains(on))) return;
+    frameAbout(null);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && chosen && !sizing && !carrying) frameAbout(null);
+  });
+  // (a picture is not dragged off the page as a picture is from a page that is only read, and pressing it selects nothing)
+  page.addEventListener("dragstart", (event) => {
+    if (event.target.closest?.("div.held--picture")) event.preventDefault();
+  });
+  page.addEventListener("mousedown", (event) => {
+    const found = event.target.closest?.("div.held--picture");
+    if (found && isPicture(found) && event.target.nodeName === "IMG") event.preventDefault();
+  });
+
+  /** writes how a picture was left into its address: one step to undo. What is not said in `change` stays as it is. */
+  function place(existing, change) {
+    const found = PICTURE.exec(existing.dataset.md.trim());
+    if (!found) return;
+    sizedAt = Date.now();
+    // (the frame goes with the picture to what stands in its place, and is kept if it was)
+    const kept = chosen;
+    let made;
+    act(() => {
+      // (made here, once the page has been remembered as it was: the picture itself goes over to what is made)
+      made = pictureHeld(placedAs(found[2], { ...placedOf(found[2]), ...change }), plain(found[1]), plain(found[3]).trim(), existing.querySelector("img") || undefined);
+      existing.replaceWith(made);
+      if (sized === existing) sized = made;
+    });
+    sized = made;
+    chosen = kept;
+    // once the picture has been drawn as it was left
+    const img = made.querySelector("img");
+    if (img.complete) frameSized();
+    else img.addEventListener("load", frameSized, { once: true });
+  }
+
+  /** shows what is held as it now is, the next time the screen is drawn: however often the pointer says it has moved */
+  function drawSoon(draw) {
+    cancelAnimationFrame(drawing);
+    drawing = requestAnimationFrame(draw);
+  }
 
   sizer.addEventListener("pointerdown", (event) => {
     const grip = event.target.closest(".sizer__grip");
@@ -1679,56 +1779,61 @@
     if (!grip || !img || event.button > 0) return;
     event.preventDefault();
     const box = img.getBoundingClientRect();
+    const within = panes.getBoundingClientRect();
+    const side = sideOf(sized);
     sizing = {
       grip,
       img,
-      middle: box.left + box.width / 2,
+      side,
+      x: event.clientX,
+      // a handle on the right draws the picture out as it goes right, and one on the left as it goes left
+      out: grip.dataset.corner.endsWith("e") ? 1 : -1,
+      box: { left: box.left - within.left, top: box.top - within.top, width: box.width, height: box.height },
       // the column the picture stands in, which is what its width is so many hundredths of
       column: (img.closest("figure") || sized).getBoundingClientRect().width || 1,
-      was: img.style.width,
       width: null,
     };
+    // it is shown larger or smaller from the side it is held to, or from its middle
+    img.style.transformOrigin = `${side || "center"} top`;
+    img.style.willChange = "transform";
     grip.setPointerCapture?.(event.pointerId);
     sizer.classList.add("is-sizing");
+    chosen = true;
+    sizer.classList.add("is-chosen");
   });
 
   sizer.addEventListener("pointermove", (event) => {
     if (!sizing) return;
-    // the picture stands at the middle of the column, so a corner is as far from the middle as the picture is half wide
-    const width = Math.round(Math.min(100, Math.max(10, ((2 * Math.abs(event.clientX - sizing.middle)) / sizing.column) * 100)));
+    const { box, column, side } = sizing;
+    // a picture at the middle grows on both sides at once, so it grows twice as fast as the handle goes
+    const wide = box.width + (event.clientX - sizing.x) * sizing.out * (side ? 1 : 2);
+    const width = Math.round(Math.min(100, Math.max(10, (wide / column) * 100)));
+    if (width === sizing.width) return;
     sizing.width = width;
-    sizing.img.style.width = `${width}%`;
-    sizer.dataset.size = `${width}%`;
-    frameSized();
+    drawSoon(() => {
+      if (!sizing) return;
+      const by = ((width / 100) * column) / box.width;
+      sizing.img.style.transform = `scale(${by})`;
+      const grown = box.width * by - box.width;
+      frameAt(box.left - (side === "right" ? grown : side === "left" ? 0 : grown / 2), box.top, box.width * by, box.height * by);
+      sizer.dataset.size = `${width}%`;
+    });
   });
-
-  /** writes the size a picture was left at into its address: one step to undo */
-  function resize(existing, width) {
-    const found = PICTURE.exec(existing.dataset.md.trim());
-    if (!found) return;
-    const plain = (text = "") => text.replace(/\\(.)/g, "$1");
-    const made = pictureHeld(sizedTo(found[2], width), plain(found[1]), plain(found[3]).trim());
-    sizedAt = Date.now();
-    act(() => existing.replaceWith(made));
-    sized = made;
-    // once the picture has been drawn at its new size
-    const img = made.querySelector("img");
-    if (img.complete) frameSized();
-    else img.addEventListener("load", frameSized, { once: true });
-  }
 
   const endSizing = (event) => {
     if (!sizing) return;
-    const { grip, img, was, width } = sizing;
+    const { grip, img, width } = sizing;
     sizing = null;
+    cancelAnimationFrame(drawing);
     grip.releasePointerCapture?.(event.pointerId);
     sizer.classList.remove("is-sizing");
     delete sizer.dataset.size;
-    if (event.type === "pointercancel" || width === null || !sized?.isConnected) {
-      img.style.width = was;
-      return frameSized();
-    }
-    resize(sized, width);
+    img.style.transform = "";
+    img.style.transformOrigin = "";
+    img.style.willChange = "";
+    sizedAt = Date.now();
+    if (event.type === "pointercancel" || width === null || !sized?.isConnected) return frameSized();
+    place(sized, { width });
   };
   sizer.addEventListener("pointerup", endSizing);
   sizer.addEventListener("pointercancel", endSizing);
@@ -1737,8 +1842,88 @@
   sizer.addEventListener("dblclick", (event) => {
     if (!event.target.closest(".sizer__grip") || !sized?.isConnected) return;
     event.preventDefault();
-    resize(sized, null);
+    place(sized, { width: null });
   });
+
+  /*
+   * The picture itself, taken hold of and drawn to the left or the right, goes with the hand as far
+   * as the column reaches; let go, it is put to the side it is nearest, or back at the middle. A
+   * picture that fills the column has nowhere to go. It is only taken up once it has been drawn a
+   * little way, so that a press is still a press.
+   */
+  page.addEventListener("pointerdown", (event) => {
+    if (event.button > 0 || sizing || carrying || view !== "page") return;
+    const found = event.target.closest?.("div.held--picture");
+    const img = found && isPicture(found) ? found.querySelector("img") : null;
+    if (!img || !img.contains(event.target)) return;
+    const box = img.getBoundingClientRect();
+    const column = (img.closest("figure") || found).getBoundingClientRect();
+    const within = panes.getBoundingClientRect();
+    carrying = {
+      id: event.pointerId,
+      found,
+      img,
+      x: event.clientX,
+      by: 0,
+      taken: false,
+      box: { left: box.left - within.left, top: box.top - within.top, width: box.width, height: box.height },
+      // how far to the left it can go, and to the right
+      low: column.left - box.left,
+      high: column.right - box.right,
+      room: column.width - box.width,
+      from: box.left - column.left,
+    };
+  });
+  document.addEventListener("pointermove", (event) => {
+    if (!carrying || event.pointerId !== carrying.id) return;
+    const dx = event.clientX - carrying.x;
+    if (!carrying.taken) {
+      if (Math.abs(dx) < 5 || carrying.room < 2) return;
+      carrying.taken = true;
+      carrying.img.style.willChange = "transform";
+      window.getSelection()?.removeAllRanges();
+      frameAbout(carrying.found, true);
+      sizer.classList.add("is-carrying");
+    }
+    event.preventDefault();
+    carrying.by = Math.min(carrying.high, Math.max(carrying.low, dx));
+    drawSoon(() => {
+      if (!carrying) return;
+      const { box, by } = carrying;
+      carrying.img.style.transform = `translateX(${by}px)`;
+      frameAt(box.left + by, box.top, box.width, box.height);
+    });
+  });
+  const endCarrying = (event) => {
+    if (!carrying || event.pointerId !== carrying.id) return;
+    const { found, img, taken, by, room, from } = carrying;
+    carrying = null;
+    if (!taken) return;
+    cancelAnimationFrame(drawing);
+    sizer.classList.remove("is-carrying");
+    img.style.transform = "";
+    img.style.willChange = "";
+    sizedAt = Date.now();
+    if (event.type === "pointercancel" || !found.isConnected) return frameSized();
+    // the side it was let go nearest: the left edge of the column, its middle or its right edge
+    const at = (from + by) / room;
+    const side = at < 0.25 ? "left" : at > 0.75 ? "right" : null;
+    if (side === sideOf(found)) return frameSized();
+    place(found, { side });
+    chosen = true;
+    frameSized();
+  };
+  document.addEventListener("pointerup", endCarrying);
+  document.addEventListener("pointercancel", endCarrying);
+
+  /** puts the picture that was pressed to a side of the column, or back at the middle of it: the three buttons over the page */
+  function putToSide(side) {
+    if (!chosen || !sized?.isConnected) return;
+    if ((sideOf(sized) || null) === side) return;
+    place(sized, { side });
+    chosen = true;
+    frameSized();
+  }
 
   /** anything else that is held whole is changed where it was written */
   async function sourceOnPage(existing) {
@@ -1772,19 +1957,34 @@
 
   const OPENS = { formula: formulaOnPage, diagram: diagramOnPage, picture: pictureOnPage, table: sourceOnPage, source: sourceOnPage };
 
+  /** opens what is held whole, to be changed in a box */
+  function openHeld(found, kind) {
+    lastRange = null;
+    placeIn(pieceOf(found) || found);
+    OPENS[kind](found);
+  }
+
   page.addEventListener("click", (event) => {
     // a link on the page is there to be written, not followed
     if (event.target.closest("a")) event.preventDefault();
     const found = around(event.target, "[data-md]");
     if (!found) return;
-    // letting go of a handle that sized a picture is not pressing the picture
+    // letting go of a handle that sized a picture, or of the picture, is not pressing the picture
     if (Date.now() - sizedAt < 400) return;
     const kind = /held--(\w+)/.exec(found.className)?.[1];
     if (!OPENS[kind]) return;
     event.preventDefault();
-    lastRange = null;
-    placeIn(pieceOf(found) || found);
-    OPENS[kind](found);
+    // a picture that stands by itself is taken hold of by one press, to be sized or put to a side: two open it
+    if (kind === "picture" && isPicture(found)) return frameAbout(found, true);
+    openHeld(found, kind);
+  });
+  page.addEventListener("dblclick", (event) => {
+    const found = around(event.target, "[data-md]");
+    if (!found || !found.classList.contains("held--picture") || !isPicture(found)) return;
+    event.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    frameAbout(null);
+    openHeld(found, "picture");
   });
 
   // pressing between two things that cannot be written in makes a paragraph there to write in
@@ -1820,6 +2020,9 @@
     picture: () => picker.click(),
     formula: () => formulaOnPage(),
     diagram: () => diagramOnPage(),
+    left: () => putToSide("left"),
+    centre: () => putToSide(null),
+    right: () => putToSide("right"),
   };
 
   /* --------------------------------------------------- names, as typed */
@@ -2303,7 +2506,7 @@
         else putApart([made]);
         placeIn(made);
       });
-      say("Picture added. Press it to say what it shows, or to give it a caption.");
+      say("Picture added. Press it to size it or put it to a side; press it twice to give it a caption.");
     } catch (err) {
       quietly(() => waiting.remove());
       say(err.message || "The picture could not be uploaded.", true);
@@ -2387,6 +2590,8 @@
     const still = view === "preview";
     bar.querySelector('[data-do="undo"]').disabled = still || (onPage && at <= 0);
     bar.querySelector('[data-do="redo"]').disabled = still || (onPage && at >= past.length - 1);
+    // the picture that was pressed may have gone, or been put somewhere else
+    if (sized) frameSized();
   }
 
   document.addEventListener("selectionchange", () => {
@@ -2494,7 +2699,9 @@
     box.required = needed && next !== "page";
     viewName.textContent = VIEWS[next];
     for (const button of bar.querySelectorAll("[data-show]")) button.setAttribute("aria-checked", String(button.dataset.show === next));
-    for (const button of bar.querySelectorAll("[data-do], [data-opens='styles']")) button.disabled = next === "preview";
+    for (const button of bar.querySelectorAll("[data-do]:not([data-side]), [data-opens='styles']")) button.disabled = next === "preview";
+    // (the buttons that put a picture to a side are for the picture that was pressed, and there is none now)
+    frameAbout(null);
     if (remember && next !== "preview") {
       try {
         localStorage.setItem(WAY_KEY, next === "page" ? "page" : "text");
