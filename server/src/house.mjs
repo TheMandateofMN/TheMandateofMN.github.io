@@ -79,14 +79,15 @@ export const MOST_EVERY = 99;
 
 /*
  * The three parts of the board, in the order they stand in: what each is called, what is asked
- * for when it is added to, what is said where it has nothing on it, what the button says that
- * puts one of its entries behind it, and what those put behind are called. What is pinned is
- * kept as 'alert', which is what it was first called.
+ * for when it is added to, what the button says that puts one of its entries behind it, and
+ * what those put behind are called. A part with nothing on it says nothing of that: its name
+ * stands over what it is added to with. What is pinned is kept as 'alert', which is what it was
+ * first called.
  */
 export const BOARD = {
-  alert: { name: "Pinned", tag: null, body: "Message", add: "Post", none: "Nothing pinned.", done: "Clear", past: "Cleared" },
-  mail: { name: "Mail", tag: "Recipient", body: "Description", add: "Log", none: "No mail", done: "Collected", past: "Collected" },
-  task: { name: "Tasks", tag: "Where", body: "What needs fixing, or is to be done", add: "Add", none: "Nothing to fix.", done: "Fixed", past: "Fixed" },
+  alert: { name: "Pinned", tag: null, body: "Message", add: "Post", done: "Clear", past: "Cleared" },
+  mail: { name: "Mail", tag: "Recipient", body: "Description", add: "Log", done: "Collected", past: "Collected" },
+  task: { name: "Tasks", tag: "Where", body: "What needs fixing, or is to be done", add: "Add", done: "Fixed", past: "Fixed" },
 };
 
 export const MOST = { title: 120, note: 2000, link: 500, body: 300, tag: 60, room: 40, residents: 200, notes: 1000 };
@@ -140,14 +141,17 @@ export function today(zone = config.houseZone) {
 
 const MONTH = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const LONG = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
 /** "December 2026" */
 export const monthName = (month) => MONTH.format(dateOf(`${month}-01`));
 /** "9 Dec" */
 export const dayName = (day) => SHORT.format(dateOf(day));
-/** "Wednesday 9 December 2026" */
-export const dayInFull = (day) => LONG.format(dateOf(day)).replace(",", "");
+/** "Wednesday, December 9": its year is not said, and is in the box the day is chosen in, under it */
+export const dayInFull = (day) => LONG.format(dateOf(day));
+
+/** how many days it is from one day to another: fewer than none where the second is the earlier */
+export const daysBetween = (from, to) => Math.round((dateOf(to) - dateOf(from)) / 86400000);
 
 /** "6:30 pm", from 18:30 */
 export function timeName(time) {
@@ -293,6 +297,16 @@ export const events = {
            until = ?, link = ?, note = ? WHERE id = ?`
       )
       .run(day, time, endTime, title, kind, repeats, every, unit, until, link, note, id),
+  /**
+   * Carried to another day, as it is when it is dragged there in the calendar: `days` later, or
+   * earlier where that is fewer than none. Something that repeats goes whole, every time it comes
+   * round as many days on, and its last day with it; nothing else of it is changed.
+   */
+  move(id, days) {
+    const event = events.byId(id);
+    if (!event || !days) return;
+    db.prepare("UPDATE house_events SET day = ?, until = ? WHERE id = ?").run(addDays(event.day, days), event.until ? addDays(event.until, days) : null, id);
+  },
   /** taken out of the calendar by whoever pressed for it: one entry, with every time it comes round */
   remove: (id) => db.prepare("DELETE FROM house_events WHERE id = ?").run(id),
   /**
@@ -383,16 +397,27 @@ export const rent = {
   set: (cents) => settings.set("house_rent", cents === null ? "" : String(cents)),
 };
 
+/** what the bills of the whole house come to a month, in cents: null until it has been said */
+export const bills = {
+  get: () => {
+    const kept = settings.get("house_utilities");
+    return kept === null || kept === "" ? null : Number(kept);
+  },
+  set: (cents) => settings.set("house_utilities", cents === null ? "" : String(cents)),
+};
+
 /**
- * How the house stands against what it costs: what the rooms pay in rent
- * and towards the bills between them, what the whole costs, and how far
- * short of that the rent comes (`short`, which is negative where it is over;
- * null until the cost has been said).
+ * How the house stands against what it costs: what the whole costs in rent
+ * (`overall`) and what the rooms there are pay towards it between them
+ * (`paid`), and how far short of it they come (`short`, which is negative
+ * where they are over; null until the cost has been said); and the same of
+ * the bills: what they come to (`bills`), what the rooms pay towards them
+ * (`utilities`), and how far short that is (`lacking`).
  */
-export function reckoning(list = rooms.all(), overall = rent.get()) {
+export function reckoning(list = rooms.all(), overall = rent.get(), owed = bills.get()) {
   const sum = (key) => list.reduce((total, room) => total + (room[key] || 0), 0);
-  const paid = sum("rent");
-  return { overall, paid, utilities: sum("utilities"), short: overall === null ? null : overall - paid };
+  const [paid, utilities] = [sum("rent"), sum("utilities")];
+  return { overall, paid, short: overall === null ? null : overall - paid, bills: owed, utilities, lacking: owed === null ? null : owed - utilities };
 }
 
 /**

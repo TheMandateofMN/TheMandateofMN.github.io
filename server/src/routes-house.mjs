@@ -1,14 +1,14 @@
 /*
  * The house (src/house.mjs): the page its calendar and its board are kept
  * on, the page an entry of the calendar is made or changed on, the log of
- * the tasks that have been done, and the overview of its rooms. All of it
+ * the tasks that have been done, and the map of its rooms. All of it
  * is the admins', and to anyone else is not there: who lives where and what
  * they pay is nobody else's to read.
  */
 
 import { config } from "./config.mjs";
 import { admins, field, form, NOT_FOUND, numericId, text } from "./gate.mjs";
-import { addMonths, BOARD, board, events, FLOORS, isDay, isMonth, isTime, KINDS, MOST, MOST_EVERY, PLACES, readMoney, reckoning, rent, REPEATS, rooms, taskLog, today, UNITS, weeksOf } from "./house.mjs";
+import { addDays, addMonths, bills, BOARD, board, daysBetween, events, FLOORS, isDay, isMonth, isTime, KINDS, MOST, MOST_EVERY, PLACES, readMoney, reckoning, rent, REPEATS, rooms, taskLog, today, UNITS, weeksOf } from "./house.mjs";
 import { HttpError, redirect, send, sendJson, wantsJson } from "./http.mjs";
 import { eventPage, housePage, newEventPage, overviewPage, reckoningSums, taskLogPage } from "./views-house.mjs";
 
@@ -169,6 +169,24 @@ export function houseRoutes(router) {
     toMonth(ctx, values.day);
   });
 
+  /**
+   * An entry carried to another day, as it is when it is dragged there in the calendar: `day` is
+   * the day it was let go on, and `from` the day it was taken up from, which for something that
+   * repeats may be any of the days it comes round on. It goes as many days on as lie between the
+   * two, whole: every time it comes round, and its last day with them.
+   */
+  router.post("/house/events/:id/move", keepers, form, (ctx) => {
+    const found = eventAsked(ctx);
+    const [from, to] = [field(ctx, "from") || found.day, field(ctx, "day")];
+    if (!isDay(from) || !isDay(to)) throw new HttpError(400, "That day could not be read.");
+    const days = daysBetween(from, to);
+    // (a day that is no day: one before the calendar begins, or after it ends)
+    if (!isDay(addDays(found.day, days)) || (found.until && !isDay(addDays(found.until, days)))) throw new HttpError(400, "That day could not be read.");
+    events.move(found.id, days);
+    if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { ok: true, day: addDays(found.day, days) });
+    toMonth(ctx, to);
+  });
+
   router.post("/house/events/:id/remove", keepers, form, (ctx) => {
     const found = eventAsked(ctx);
     events.remove(found.id);
@@ -226,13 +244,13 @@ export function houseRoutes(router) {
   /** the log of the tasks that have been done, month by month */
   router.get("/house/tasks", keepers, (ctx) => send(ctx.res, 200, taskLogPage({ session: ctx.session, months: taskLog() })));
 
-  /* ---------------------------------------------------------- overview */
+  /* --------------------------------------------------------------- map */
 
   const SAID = { saved: "Saved.", removed: "The room is taken off." };
   const overview = (ctx) => send(ctx.res, 200, overviewView(ctx, { said: SAID[ctx.url.searchParams.get("said")] }));
-  router.get("/house/overview", keepers, overview);
-  // it was first called the map, and the way there may still be remembered
   router.get("/house/map", keepers, overview);
+  // it was for a while called the overview, and the way there may still be remembered
+  router.get("/house/overview", keepers, overview);
 
   router.post("/house/rooms", keepers, form, (ctx) => {
     const floor = field(ctx, "floor");
@@ -240,7 +258,7 @@ export function houseRoutes(router) {
     if (!one(FLOORS, floor)) throw new HttpError(400, "That could not be read.");
     if (!name || name.length > MOST.room) return send(ctx.res, 422, overviewView(ctx, { error: name ? `Keep a room's name under ${MOST.room} characters.` : "Give the room a name." }));
     rooms.add({ floor, name });
-    redirect(ctx.res, `/house/overview#${floor}`);
+    redirect(ctx.res, `/house/map#${floor}`);
   });
 
   const roomAsked = (ctx) => {
@@ -250,7 +268,10 @@ export function houseRoutes(router) {
   };
 
   /** what the page says once something of it has been saved as it was typed: that it was, and how the house now stands */
-  const saved = (ctx) => sendJson(ctx.res, 200, { ok: true, sums: String(reckoningSums(reckoning())) });
+  const saved = (ctx) => {
+    const now = reckoning();
+    sendJson(ctx.res, 200, { ok: true, sums: { rent: String(reckoningSums(now, "rent")), utilities: String(reckoningSums(now, "utilities")) } });
+  };
 
   /**
    * A room's row, saved: by its Save button, or by the page itself as soon as something in the
@@ -276,13 +297,13 @@ export function houseRoutes(router) {
     if (error) return send(ctx.res, 422, overviewView(ctx, { error, typed: { id: found.id, name, residents, guest, rent: field(ctx, "rent"), utilities: field(ctx, "utilities"), notes } }));
     rooms.update(found.id, { name, residents, guest, rent: paid, utilities: bills, notes });
     if (json) return saved(ctx);
-    redirect(ctx.res, `/house/overview?said=saved#${found.floor}`);
+    redirect(ctx.res, `/house/map?said=saved#${found.floor}`);
   });
 
   router.post("/house/rooms/:id/remove", keepers, form, (ctx) => {
     const found = roomAsked(ctx);
     rooms.remove(found.id);
-    redirect(ctx.res, `/house/overview?said=removed#${found.floor}`);
+    redirect(ctx.res, `/house/map?said=removed#${found.floor}`);
   });
 
   /** what the whole house costs a month */
@@ -292,6 +313,17 @@ export function houseRoutes(router) {
     if (cents === undefined) return json ? sendJson(ctx.res, 422, { error: NO_SUM }) : send(ctx.res, 422, overviewView(ctx, { error: NO_SUM, typedRent: field(ctx, "rent") }));
     rent.set(cents);
     if (json) return saved(ctx);
-    redirect(ctx.res, "/house/overview?said=saved#reckoning");
+    redirect(ctx.res, "/house/map?said=saved#reckoning");
+  });
+
+  /** what the bills of the whole house come to a month */
+  router.post("/house/utilities", keepers, form, (ctx) => {
+    const json = wantsJson(ctx.req);
+    const cents = readMoney(field(ctx, "utilities"));
+    if (cents === undefined)
+      return json ? sendJson(ctx.res, 422, { error: NO_SUM }) : send(ctx.res, 422, overviewView(ctx, { error: NO_SUM, typedBills: field(ctx, "utilities") }));
+    bills.set(cents);
+    if (json) return saved(ctx);
+    redirect(ctx.res, "/house/map?said=saved#reckoning");
   });
 }

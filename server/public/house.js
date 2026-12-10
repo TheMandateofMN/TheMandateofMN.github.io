@@ -1,15 +1,18 @@
 /*
  * The pages of the house. Without this they still work: an entry of the
  * calendar is made on a page of its own, which the button over the calendar
- * leads to, and a row of the overview is saved by its button. With it:
+ * leads to, an entry is moved to another day on the page it is changed on,
+ * and a row of the map is saved by its button. With it:
  *
  * - an entry is made in a box that opens over the calendar, from the button
  *   or by pressing a day (anywhere on it but on one of its entries), which
  *   opens the box with that day filled in;
+ * - an entry is carried to another day by dragging it there: something that
+ *   repeats goes whole, every time it comes round as many days on;
  * - the form an entry is made or changed with asks every how many days,
  *   weeks or months only while "Custom" is chosen, and for a last day only
  *   of something that repeats;
- * - whatever is typed over in the overview is saved as it is typed, with no
+ * - whatever is typed over in the map is saved as it is typed, with no
  *   button pressed, and the sums under it are worked out again.
  */
 
@@ -47,10 +50,106 @@
     };
 
     calendar.classList.add("is-live");
-    for (const cell of calendar.querySelectorAll("[data-day]")) {
-      cell.tabIndex = 0;
-      cell.setAttribute("role", "button");
-      cell.setAttribute("aria-label", `Create an event on ${cell.dataset.day}`);
+    /* each day is pressed to make an entry on it: said again whenever the days are set out afresh */
+    const dress = () => {
+      for (const cell of calendar.querySelectorAll("[data-day]")) {
+        cell.tabIndex = 0;
+        cell.setAttribute("role", "button");
+        cell.setAttribute("aria-label", `Create an event on ${cell.dataset.day}`);
+      }
+      for (const slip of calendar.querySelectorAll("[data-event]")) slip.draggable = true;
+    };
+    dress();
+
+    /* ------------------------------------- an entry carried to another day */
+
+    const token = form.elements._csrf?.value;
+    let carried = null; // { id, from, slip }: the entry that is being carried, and the day it was taken up from
+    let over = null;
+
+    const overDay = (cell) => {
+      if (over === cell) return;
+      over?.classList.remove("is-over");
+      over = cell;
+      over?.classList.add("is-over");
+    };
+
+    /* the month as the server now has it, set in place of the one on the page: what repeats has moved on every day it falls on */
+    const afresh = async () => {
+      const response = await fetch(location.href, { headers: { Accept: "text/html" } });
+      if (!response.ok) throw new Error("not read");
+      const now = new DOMParser().parseFromString(await response.text(), "text/html").querySelector("[data-calendar] tbody");
+      if (!now) throw new Error("not read");
+      calendar.querySelector("tbody").replaceWith(document.importNode(now, true));
+      dress();
+    };
+
+    const move = async ({ id, from, slip }, cell) => {
+      const day = cell.dataset.day;
+      if (day === from) return;
+      // it is shown where it was let go at once, and the month is then read again
+      let list = cell.querySelector(".cal__events");
+      if (!list) {
+        list = document.createElement("ul");
+        list.className = "cal__events";
+        cell.append(list);
+      }
+      const home = slip.parentNode;
+      list.append(slip);
+      if (home && home !== list && home.children.length === 0) home.remove();
+      try {
+        const response = await fetch(`/house/events/${id}/move`, {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ _csrf: token, day, from }).toString(),
+        });
+        if (!response.ok) throw new Error("not moved");
+        await afresh();
+      } catch {
+        // it could not be moved: the page is read again, and shows where it still is
+        location.reload();
+      }
+    };
+
+    if (token) {
+      calendar.addEventListener("dragstart", (event) => {
+        const slip = event.target.closest?.("[data-event]");
+        const cell = slip?.closest("[data-day]");
+        if (!slip || !cell) return;
+        carried = { id: slip.dataset.event, from: cell.dataset.day, slip };
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", slip.textContent.trim());
+        // (the slip itself is what is seen to be carried, not the address of its page)
+        event.dataTransfer.setDragImage?.(slip, 12, 10);
+        requestAnimationFrame(() => slip.classList.add("is-carried"));
+      });
+      calendar.addEventListener("dragover", (event) => {
+        if (!carried) return;
+        const cell = event.target.closest?.("[data-day]");
+        if (!cell) return overDay(null);
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        overDay(cell);
+      });
+      calendar.addEventListener("dragleave", (event) => {
+        if (!calendar.contains(event.relatedTarget)) overDay(null);
+      });
+      calendar.addEventListener("drop", (event) => {
+        if (!carried) return;
+        const cell = event.target.closest?.("[data-day]");
+        if (!cell) return;
+        event.preventDefault();
+        const taken = carried;
+        carried = null;
+        overDay(null);
+        taken.slip.classList.remove("is-carried");
+        move(taken, cell);
+      });
+      calendar.addEventListener("dragend", () => {
+        carried?.slip.classList.remove("is-carried");
+        carried = null;
+        overDay(null);
+      });
     }
 
     calendar.addEventListener("click", (event) => {
@@ -83,11 +182,18 @@
     if (box.open) begin();
   }
 
-  /* ------------------------------------------- the overview saves itself */
+  /* ------------------------------------------------ the map saves itself */
 
   const overview = document.querySelector("[data-overview]");
   if (overview) {
-    const sums = overview.querySelector("[data-sums]");
+    // what the rooms come to, under each of the two totals: { rent, utilities }, as the server sets them out
+    const tell = (sums) => {
+      if (!sums || typeof sums !== "object") return;
+      for (const list of overview.querySelectorAll("[data-sums]")) {
+        const now = sums[list.dataset.sums];
+        if (typeof now === "string") list.innerHTML = now; // made by the server, which lets nothing through that could run
+      }
+    };
 
     for (const form of overview.querySelectorAll("form[data-autosave]")) {
       // a row's fields stand in the cells of its row and belong to its form by name; the cost of the house is in its own form
@@ -129,7 +235,7 @@
           if (mine !== turn) return;
           if (!response.ok) return say(answer.error || "That could not be saved.", true);
           kept = body;
-          if (sums && typeof answer.sums === "string") sums.innerHTML = answer.sums; // made by the server, which lets nothing through that could run
+          tell(answer.sums);
           say("Saved");
         } catch {
           if (mine === turn) say("Not saved: no connection. It is tried again when you type.", true);

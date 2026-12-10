@@ -1,5 +1,6 @@
 /*
- * The internal comments of a piece, on the page it is edited on. Without this
+ * The comments of a piece (which are internal: those who edit make them, and
+ * no member reads them), on the page it is edited on. Without this
  * they are a list under the page with a box to add to it, and each thing done
  * with one loads the page again. With it they are a panel at the side that
  * the button in the editor's bar opens and puts away, and nothing done there
@@ -98,6 +99,20 @@
   close.addEventListener("click", putAway);
   section.querySelector("[data-remark-clear]").addEventListener("click", () => attach(""));
 
+  // the box a comment is written in is a line, and grows with what is written in it
+  const fit = () => {
+    body.style.height = "auto";
+    body.style.height = `${Math.min(body.scrollHeight + 2, 220)}px`;
+  };
+  body.addEventListener("input", fit);
+  // Cancel empties it, and lets go of the passage it was about
+  form.addEventListener("reset", () => {
+    attach("");
+    last = "";
+    say("");
+    requestAnimationFrame(fit);
+  });
+
   document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.altKey && event.key.toLowerCase() === "m") {
       event.preventDefault();
@@ -140,6 +155,7 @@
       counted();
       if (asked === form) {
         body.value = "";
+        fit();
         attach("");
         last = "";
         list.lastElementChild?.lastElementChild?.scrollIntoView({ block: "nearest" });

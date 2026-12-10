@@ -1,6 +1,6 @@
 /*
  * The house: its calendar, the board beside it, the log of the tasks that
- * have been done and the overview of its rooms.
+ * have been done and the map of its rooms.
  * First what is reckoned of days and of sums, on its own; then the pages,
  * end to end, on a real server with a scratch database. Every name and sum
  * here is made up for the test.
@@ -104,7 +104,10 @@ test("days are reckoned by the calendar: what is a day, the weeks of a month, an
   assert.equal(house.addDays("2026-12-31", 1), "2027-01-01");
   assert.equal(house.addDays("2028-03-01", -1), "2028-02-29");
   assert.deepEqual([house.addMonths("2026-12", 1), house.addMonths("2026-01", -1), house.addMonths("2026-05", 14)], ["2027-01", "2025-12", "2027-07"]);
-  assert.deepEqual([house.monthName("2026-12"), house.dayName("2026-12-09"), house.dayInFull("2026-12-09")], ["December 2026", "9 Dec", "Wednesday 9 December 2026"]);
+  assert.deepEqual([house.monthName("2026-12"), house.dayName("2026-12-09"), house.dayInFull("2026-12-09")], ["December 2026", "9 Dec", "Wednesday, December 9"]);
+  assert.equal(house.dayInFull("2027-01-09"), "Saturday, January 9");
+  // how far it is from one day to another, as an entry is carried in the calendar
+  assert.deepEqual([house.daysBetween("2026-12-09", "2026-12-23"), house.daysBetween("2026-12-31", "2027-01-01"), house.daysBetween("2028-03-01", "2028-02-28"), house.daysBetween("2026-12-09", "2026-12-09")], [14, 1, -2, 0]);
   assert.deepEqual(["18:30", "09:00", "00:05", "12:00"].map(house.timeName), ["6:30 pm", "9 am", "12:05 am", "12 pm"]);
   // when something starts and when it ends, the half of the day said once where it is the same for both
   assert.deepEqual(
@@ -200,10 +203,13 @@ test("a sum is read as it is typed and shown as money; a guest is whoever has a 
   assert.deepEqual([house.residentsOf(""), house.residentsOf(null), house.residentsOf(" , * ")], [[], [], []]);
 
   const rooms = [{ rent: 125000, utilities: 8000 }, { rent: null, utilities: null }, { rent: 90050, utilities: 8000 }];
-  assert.deepEqual(house.reckoning(rooms, 500000), { overall: 500000, paid: 215050, utilities: 16000, short: 284950 });
-  assert.deepEqual(house.reckoning(rooms, 200000).short, -15050, "over what the house costs");
-  assert.deepEqual(house.reckoning(rooms, null), { overall: null, paid: 215050, utilities: 16000, short: null });
-  assert.deepEqual(house.reckoning([], null), { overall: null, paid: 0, utilities: 0, short: null });
+  assert.deepEqual(house.reckoning(rooms, 500000, null), { overall: 500000, paid: 215050, short: 284950, bills: null, utilities: 16000, lacking: null });
+  assert.deepEqual(house.reckoning(rooms, 200000, null).short, -15050, "over what the house costs");
+  assert.deepEqual(house.reckoning(rooms, null, null), { overall: null, paid: 215050, short: null, bills: null, utilities: 16000, lacking: null });
+  assert.deepEqual(house.reckoning([], null, null), { overall: null, paid: 0, short: null, bills: null, utilities: 0, lacking: null });
+  // the bills of the whole house are set against what the rooms pay towards them, as the rent is
+  assert.deepEqual(house.reckoning(rooms, null, 24000), { overall: null, paid: 215050, short: null, bills: 24000, utilities: 16000, lacking: 8000 });
+  assert.deepEqual([house.reckoning(rooms, null, 16000).lacking, house.reckoning(rooms, null, 15000).lacking], [0, -1000]);
 });
 
 /* ------------------------------------------------------------- the pages */
@@ -217,6 +223,8 @@ test("the house is the admins' to keep: to a member, to a sub-admin and to someo
     assert.equal((await post("/house/board", who, { kind: "alert", body: "Not hers to say" })).status, 404);
     assert.equal((await post("/house/rooms", who, { floor: "main", name: "A room" })).status, 404);
     assert.equal((await post("/house/rent", who, { rent: "1" })).status, 404);
+    assert.equal((await post("/house/utilities", who, { utilities: "1" })).status, 404);
+    assert.equal((await post("/house/events/1/move", who, { day: "2026-12-12" })).status, 404);
     assert.doesNotMatch(await read("/corpus", who), /href="\/house"/);
   }
   assert.deepEqual(["house_events", "house_board", "house_rooms"].map(count), [0, 0, 0]);
@@ -237,16 +245,20 @@ test("the house is the admins' to keep: to a member, to a sub-admin and to someo
 test("the forum puts nothing in the house: no room, no name, no sum, nothing on the calendar or the board", async () => {
   const page = await read("/house?m=2026-12");
   assert.doesNotMatch(page, /class="cal__events"|class="pin /);
-  assert.match(page, /<p class="board__none">Nothing pinned\.<\/p>/);
-  assert.match(page, /<p class="board__none">No mail<\/p>/);
-  assert.match(page, /<p class="board__none">Nothing to fix\.<\/p>/);
-  assert.match(await read("/house/tasks"), /Nothing has been fixed yet\./);
-  const map = await read("/house/overview");
+  // a part of the board with nothing on it says nothing of that: its name stands over what it is added to with
+  assert.doesNotMatch(page, /board__none|Nothing pinned|No mail|Nothing to fix/);
+  for (const kind of ["alert", "mail", "task"]) assert.match(page, new RegExp(`<h3 class="board__name" id="${kind}-title">[\\s\\S]*?</h3>\\s*<form class="board__add" method="post" action="/house/board">`), kind);
+  const log = await read("/house/tasks");
+  assert.match(log, /<p class="empty">Nothing has been fixed yet\.<\/p>/);
+  assert.doesNotMatch(log, /is kept here/);
+  const map = await read("/house/map");
   // the four floors, from the top, each with no room on it
   assert.deepEqual([...map.matchAll(/<h2 class="section-title" id="(\w+)-title">([^<]+)<\/h2>/g)].map((found) => found[2]), ["Upper", "Main", "Lower", "Basement", "Break even"]);
   assert.equal(map.match(/<p class="floor__none">None<\/p>/g).length, 4);
-  assert.doesNotMatch(map, /class="members members--log rooms"|Short of|Over the overall/);
+  assert.doesNotMatch(map, /class="members members--log rooms"|Short of|Over the total/);
   assert.match(map, /<input id="overall" name="rent" value=""/);
+  assert.match(map, /<input id="bills" name="utilities" value=""/);
+  assert.equal(house.bills.get(), null);
 });
 
 test("the calendar is a month of days, with what happens at the house on each; an entry is created, changed and taken out", async () => {
@@ -340,19 +352,19 @@ test("the calendar is a month of days, with what happens at the house on each; a
   for (const date of ["2026-12-20", "2026-12-23"]) assert.deepEqual(titles(day(december, date)), ["Water the garden"], date);
   for (const date of ["2026-12-21", "2026-12-29"]) assert.deepEqual(titles(day(december, date)), [], date);
   // each is marked with the type it is, which is what gives it its colour
-  assert.match(day(december, "2026-12-15"), /<li class="cal__event cal__event--maintenance">/);
-  assert.match(day(december, "2026-12-18"), /<li class="cal__event cal__event--event">/);
-  assert.match(day(december, "2026-12-01"), /<li class="cal__event cal__event--trash">/);
+  assert.match(day(december, "2026-12-15"), /<li class="cal__event cal__event--maintenance" data-event="\d+">/);
+  assert.match(day(december, "2026-12-18"), /<li class="cal__event cal__event--event" data-event="\d+">/);
+  assert.match(day(december, "2026-12-01"), /<li class="cal__event cal__event--trash" data-event="\d+">/);
   assert.doesNotMatch(december, /Winter salon/);
   const january = await read("/house?m=2027-01");
   assert.deepEqual(titles(day(january, "2027-01-09")), ["10 am Deep clean of the kitchen", "6 pm Winter salon"]);
-  assert.match(day(january, "2027-01-09"), /<li class="cal__event cal__event--event-other">/);
+  assert.match(day(january, "2027-01-09"), /<li class="cal__event cal__event--event-other" data-event="\d+">/);
   assert.deepEqual(titles(day(january, "2027-01-02")), ["Rent is due"]);
   assert.doesNotMatch(january, /Bins out|Water the garden/);
 
   // what was put on the calendar before the types were renamed is shown as the type it became, and is kept as it was
   const old = house.events.add({ title: "Power off", day: "2026-12-30", kind: "outage", layer: "outer", by: people.lillian.id });
-  assert.match(day(await read("/house?m=2026-12"), "2026-12-30"), /<li class="cal__event cal__event--maintenance">/);
+  assert.match(day(await read("/house?m=2026-12"), "2026-12-30"), /<li class="cal__event cal__event--maintenance" data-event="\d+">/);
   assert.match(await read(`/house/events/${old}`), /<option value="maintenance" selected>Maintenance<\/option>/);
   assert.deepEqual([house.events.byId(old).kind, house.events.byId(old).layer], ["outage", "outer"]);
   // changed, whom it was said to be for stays with it, though that is no longer asked
@@ -364,13 +376,14 @@ test("the calendar is a month of days, with what happens at the house on each; a
   const salon = db.prepare("SELECT id FROM house_events WHERE title = 'Winter salon'").get().id;
   const page = await read(`/house/events/${salon}`);
   assert.match(page, /<h1 class="page-title">Winter salon<\/h1>/);
-  assert.match(page, /Saturday 9 January 2027, 6 pm/);
+  // (the day is said as it is spoken: its name, the month, and which day of it)
+  assert.match(page, /<p class="hint house-form__when">\s*Saturday, January 9, 6 pm/);
   assert.match(page, /<a href="https:\/\/example\.org\/salon" rel="noopener noreferrer" target="_blank">Sign-up page<\/a>/);
   assert.match(page, /<option value="event-other" selected>Event \(Other\)<\/option>/);
   assert.match(page, /<a href="\/house" aria-current="true">House Management<\/a>/);
   assert.deepEqual(labels(page), labels(box));
-  assert.match(await read(`/house/events/${kept("Water the garden").id}`), /Sunday 20 December 2026 · every 3 days/);
-  assert.match(await read(`/house/events/${kept("Reading night").id}`), /Friday 18 December 2026, 7:30 – 9 pm/);
+  assert.match(await read(`/house/events/${kept("Water the garden").id}`), /Sunday, December 20 · every 3 days/);
+  assert.match(await read(`/house/events/${kept("Reading night").id}`), /Friday, December 18, 7:30 – 9 pm/);
   assert.equal((await get("/house/events/999999", "lillian")).status, 404);
   assert.equal((await get(`/house/events/${salon}`, "mira")).status, 404);
 
@@ -380,6 +393,41 @@ test("the calendar is a month of days, with what happens at the house on each; a
   assert.equal(sentTo(await post(`/house/events/${salon}`, "zan", { title: "Midwinter salon", day: "2027-01-16", time: "", kind: "event", link: "" })), "/house?m=2027-01");
   const changed = house.events.byId(salon);
   assert.deepEqual([changed.title, changed.day, changed.time, changed.end_time, changed.kind, changed.link, changed.created_by], ["Midwinter salon", "2027-01-16", null, null, "event", null, people.lillian.id]);
+
+  // an entry is carried to another day, as it is when it is dragged there in the calendar: it goes to the day it was let
+  // go on, and nothing else of it is changed
+  const move = (id, fields, who = "zan") => post(`/house/events/${id}/move`, who, fields);
+  assert.match(await read("/house?m=2027-01"), /<table class="cal" data-calendar data-month="2027-01">/);
+  assert.equal(sentTo(await move(salon, { from: "2027-01-16", day: "2027-01-23" })), "/house?m=2027-01");
+  const carried = house.events.byId(salon);
+  assert.deepEqual([carried.title, carried.day, carried.until, carried.kind, carried.created_by], ["Midwinter salon", "2027-01-23", null, "event", people.lillian.id]);
+  // (with no day said that it was taken up from, that is the day it is on; and let go where it was, it stays there)
+  assert.equal(sentTo(await move(salon, { day: "2027-02-03" })), "/house?m=2027-02");
+  assert.equal(house.events.byId(salon).day, "2027-02-03");
+  sentTo(await move(salon, { from: "2027-02-03", day: "2027-02-03" }));
+  sentTo(await move(salon, { from: "2027-02-03", day: "2027-01-16" }));
+  assert.equal(house.events.byId(salon).day, "2027-01-16");
+  // something that repeats goes whole: taken up from any day it falls on, every time it comes round is as many days on,
+  // and the last of them with it
+  const round = house.events.add({ title: "Sweep the yard", day: "2026-12-07", repeats: "weekly", until: "2026-12-28", by: people.lillian.id });
+  assert.deepEqual([...house.events.between("2026-12-01", "2026-12-31").entries()].filter(([, list]) => list.some((each) => each.id === round)).map(([on]) => on).sort(), ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"]);
+  const told = await fetch(`${base}/house/events/${round}/move`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
+    body: new URLSearchParams({ _csrf: people.zan.csrf, from: "2026-12-21", day: "2026-12-23" }),
+  });
+  assert.equal(told.status, 200);
+  assert.deepEqual(await told.json(), { ok: true, day: "2026-12-09" });
+  assert.deepEqual([house.events.byId(round).day, house.events.byId(round).until, house.events.byId(round).repeats], ["2026-12-09", "2026-12-30", "weekly"]);
+  assert.deepEqual([...house.events.between("2026-12-01", "2026-12-31").entries()].filter(([, list]) => list.some((each) => each.id === round)).map(([on]) => on).sort(), ["2026-12-09", "2026-12-16", "2026-12-23", "2026-12-30"]);
+  // a day that is no day is refused, and so is anyone who does not keep the house, or who has not the page's token
+  for (const fields of [{ day: "" }, { day: "2026-02-30" }, { from: "yesterday", day: "2026-12-10" }]) assert.equal((await move(round, fields)).status, 400);
+  assert.equal((await move(round, { day: "2026-12-10" }, "mira")).status, 404);
+  assert.equal((await post(`/house/events/${round}/move`, "zan", { day: "2026-12-10" }, { csrf: false })).status, 403);
+  assert.equal((await move(999999, { day: "2026-12-10" })).status, 404);
+  assert.equal(house.events.byId(round).day, "2026-12-09");
+  house.events.remove(round);
 
   // taken out by whoever presses for it, and nothing else goes with it
   assert.equal((await post(`/house/events/${salon}/remove`, "mira")).status, 404);
@@ -436,8 +484,9 @@ test("the board beside the calendar keeps what is pinned, the post, with whom it
   assert.match(part(page, "mail"), /<input name="tag" maxlength="60" list="residents" placeholder="Recipient" aria-label="Recipient" autocomplete="off" required \/>\s*<textarea name="body" rows="2" maxlength="300" placeholder="Description" aria-label="Description"><\/textarea>/);
   assert.match(part(page, "alert"), /<input name="body" maxlength="300" placeholder="Message" aria-label="Message" autocomplete="off" required \/>/);
   assert.deepEqual(["alert", "mail", "task"].map((kind) => part(page, kind).match(/<button class="button button--quiet button--small" type="submit">(\w+)<\/button>\s*<\/p>\s*<\/form>\s*(?:<p class="board__log"|<details class="board__past"|<\/section>)/)[1]), ["Post", "Log", "Add"]);
-  // and the house itself leads to the overview of its rooms
-  assert.match(page, /<a class="board__house" href="\/house\/overview" title="[^"]+"><svg[\s\S]*?<\/svg><span>House Overview<\/span><\/a>/);
+  // and the house itself leads to the map of its rooms
+  assert.match(page, /<a class="board__house" href="\/house\/map" title="[^"]+"><svg[\s\S]*?<\/svg><span>House Map<\/span><\/a>/);
+  assert.doesNotMatch(page, /House Overview/);
 
   // the post can be changed once it is logged: what came is said later, or whom it was for is put right
   const parcel = db.prepare("SELECT id FROM house_board WHERE tag = 'Ada Quill' AND body = 'Two parcels'").get().id;
@@ -511,9 +560,9 @@ test("the board beside the calendar keeps what is pinned, the post, with whom it
   assert.ok(house.board.byId(hall) && house.board.byId(leak));
 });
 
-test("the overview of the house is its rooms floor by floor: who lives in each, what they pay, and how the house stands against what it costs", async () => {
+test("the map of the house is its rooms floor by floor: who lives in each, what they pay, and how the house stands against what it costs", async () => {
   const room = async (floor, name) => {
-    assert.equal(sentTo(await post("/house/rooms", "lillian", { floor, name })), `/house/overview#${floor}`);
+    assert.equal(sentTo(await post("/house/rooms", "lillian", { floor, name })), `/house/map#${floor}`);
     return db.prepare("SELECT id FROM house_rooms WHERE floor = ? AND name = ?").get(floor, name).id;
   };
   assert.equal((await post("/house/rooms", "lillian", { floor: "attic", name: "A room" })).status, 400);
@@ -527,12 +576,13 @@ test("the overview of the house is its rooms floor by floor: who lives in each, 
   // a room begins open, with nothing paid and nothing noted
   const fresh = house.rooms.byId(east);
   assert.deepEqual([fresh.residents, fresh.guest, fresh.rent, fresh.utilities, fresh.notes], ["", 0, null, null, ""]);
-  let map = await read("/house/overview");
-  // it is called the House Overview, with nothing over its name, and the way it was first reached still leads to it
-  assert.match(map, /<title>House Overview[^<]*<\/title>/);
-  assert.match(map, /<div class="house-map" data-overview>\s*<h1 class="page-title page-title--house">House Overview<\/h1>/);
-  assert.doesNotMatch(map, /eyebrow|House map/);
-  assert.equal((await get("/house/map", "lillian")).status, 200);
+  let map = await read("/house/map");
+  // it is called the House Map, with nothing over its name and nothing said under it, and the way it was reached while it
+  // was called the overview still leads to it
+  assert.match(map, /<title>House Map[^<]*<\/title>/);
+  assert.match(map, /<div class="house-map" data-overview>\s*<h1 class="page-title page-title--house">House Map<\/h1>/);
+  assert.doesNotMatch(map, /eyebrow|House Overview|house-map__lead|Type over anything/);
+  assert.equal((await get("/house/overview", "lillian")).status, 200);
   assert.match(map, /placeholder="Room Name"/);
   // between who lives in a room and what they pay is whether they are a guest, which is a box to tick
   assert.deepEqual([...map.match(/<thead>[\s\S]*?<\/thead>/)[0].matchAll(/<th scope="col"[^>]*>(?:<span[^>]*>)?([^<]+)/g)].map((found) => found[1]), ["Room", "Residents", "Guest", "Rent", "Utilities", "Notes", "Actions"]);
@@ -542,10 +592,10 @@ test("the overview of the house is its rooms floor by floor: who lives in each, 
 
   const save = (id, fields, who = "lillian") => post(`/house/rooms/${id}`, who, fields);
   // who lives there is typed, and whether they are a guest is ticked; a sum is typed as it is said
-  assert.equal(sentTo(await save(east, { name: "East room", residents: "Ada Quill, Bo Reed*", rent: "1,250", utilities: "80", notes: "Lease to June." })), "/house/overview?said=saved#lower");
-  assert.equal(sentTo(await save(den, { name: "The den", residents: "Cy Vane", guest: "1", rent: "$900.50", utilities: "80", notes: "" }, "zan")), "/house/overview?said=saved#basement");
+  assert.equal(sentTo(await save(east, { name: "East room", residents: "Ada Quill, Bo Reed*", rent: "1,250", utilities: "80", notes: "Lease to June." })), "/house/map?said=saved#lower");
+  assert.equal(sentTo(await save(den, { name: "The den", residents: "Cy Vane", guest: "1", rent: "$900.50", utilities: "80", notes: "" }, "zan")), "/house/map?said=saved#basement");
   // the upper floor pays nothing here: its sums are left empty, which is not the same as nothing owed
-  assert.equal(sentTo(await save(north, { name: "North room", residents: "Dee Marsh", rent: "", utilities: "", notes: "" })), "/house/overview?said=saved#upper");
+  assert.equal(sentTo(await save(north, { name: "North room", residents: "Dee Marsh", rent: "", utilities: "", notes: "" })), "/house/map?said=saved#upper");
   const kept = house.rooms.byId(east);
   assert.deepEqual([kept.residents, kept.guest, kept.rent, kept.utilities, kept.notes], ["Ada Quill, Bo Reed*", 0, 125000, 8000, "Lease to June."]);
   assert.equal(house.rooms.byId(den).guest, 1);
@@ -564,7 +614,7 @@ test("the overview of the house is its rooms floor by floor: who lives in each, 
   assert.equal((await save(den, { name: "", residents: "Cy Vane", rent: "900", utilities: "", notes: "" })).status, 422);
   assert.equal((await save(999999, { name: "Nowhere" })).status, 404);
 
-  map = await read("/house/overview?said=saved");
+  map = await read("/house/map?said=saved");
   assert.match(map, /Saved\./);
   assert.match(map, new RegExp(`form="room-${east}" name="rent" value="1250"`));
   assert.match(map, new RegExp(`form="room-${den}" name="rent" value="900.50"`));
@@ -574,23 +624,46 @@ test("the overview of the house is its rooms floor by floor: who lives in each, 
   const floors = [...map.matchAll(/<section class="floor" id="(\w+)"[\s\S]*?<\/section>/g)].map((found) => [found[1], [...found[0].matchAll(/name="name" value="([^"]+)" aria-label="Name of/g)].map((each) => each[1])]);
   assert.deepEqual(floors, [["upper", ["North room"]], ["main", []], ["lower", ["East room", "West room"]], ["basement", ["The den"]]]);
 
-  // until the cost of the house is said, the rooms are only added up; said, the page says how far short of it they come
-  const sums = (page) => Object.fromEntries([...page.matchAll(/<dt>([^<]+)<\/dt>\s*<dd[^>]*>([^<]+)<\/dd>/g)].map((found) => [found[1], found[2]]));
-  assert.deepEqual(sums(map), { "Rent from the rooms": "$2,150.50", "Utilities from the rooms": "$160" });
+  // what the whole house costs is said under the floors, the rent and then the bills: each a total that is typed over, and
+  // under it the current amount, which is what the rooms there are come to. Until a total is said the rooms are only added
+  // up; said, the page says how far short of it they come
+  const sums = (markup) => Object.fromEntries([...markup.matchAll(/<dt>([^<]+)<\/dt>\s*<dd[^>]*>([^<]+)<\/dd>/g)].map((found) => [found[1], found[2]]));
+  const group = (page, of) => page.match(new RegExp(`<dl class="reckoning__sums" data-sums="${of}">([\\s\\S]*?)</dl>`))[1];
+  assert.deepEqual([...map.match(/<section class="reckoning"[\s\S]*?<\/section>/)[0].matchAll(/<label for="(\w+)">([^<]+)<\/label>/g)].map((found) => [found[1], found[2]]), [["overall", "Total rent, monthly"], ["bills", "Total utilities, monthly"]]);
+  assert.doesNotMatch(map, /Overall rent|from the rooms/);
+  assert.deepEqual(sums(group(map, "rent")), { "Current amount": "$2,150.50" });
+  assert.deepEqual(sums(group(map, "utilities")), { "Current amount": "$160" });
   assert.equal((await post("/house/rent", "lillian", { rent: "a great deal" })).status, 422);
   assert.equal(house.rent.get(), null);
-  assert.equal(sentTo(await post("/house/rent", "lillian", { rent: "5,000" })), "/house/overview?said=saved#reckoning");
+  assert.equal(sentTo(await post("/house/rent", "lillian", { rent: "5,000" })), "/house/map?said=saved#reckoning");
   assert.equal(house.rent.get(), 500000);
-  map = await read("/house/overview");
+  map = await read("/house/map");
   assert.match(map, /<input id="overall" name="rent" value="5000"/);
-  assert.deepEqual(sums(map), { "Rent from the rooms": "$2,150.50", "Utilities from the rooms": "$160", "Short of the overall rent by": "$2,849.50" });
+  assert.deepEqual(sums(group(map, "rent")), { "Current amount": "$2,150.50", "Short of the total by": "$2,849.50" });
+  assert.deepEqual(sums(group(map, "utilities")), { "Current amount": "$160" }, "the rent says nothing of the bills");
   await post("/house/rent", "zan", { rent: "2150.50" });
-  assert.equal(sums(await read("/house/overview"))["Against the overall rent"], "Breaks even");
+  assert.equal(sums(group(await read("/house/map"), "rent"))["Against the total"], "Breaks even");
   await post("/house/rent", "zan", { rent: "2000" });
-  assert.equal(sums(await read("/house/overview"))["Over the overall rent by"], "$150.50");
+  assert.equal(sums(group(await read("/house/map"), "rent"))["Over the total by"], "$150.50");
   // and it can be unsaid
   await post("/house/rent", "zan", { rent: "" });
   assert.equal(house.rent.get(), null);
+
+  // the bills of the whole house likewise: a total of their own, kept apart from the rent
+  const refusedBills = await post("/house/utilities", "lillian", { utilities: "some" });
+  assert.equal(refusedBills.status, 422);
+  assert.match(await refusedBills.text(), /<input id="bills" name="utilities" value="some"/);
+  assert.equal(house.bills.get(), null);
+  assert.equal(sentTo(await post("/house/utilities", "lillian", { utilities: "240" })), "/house/map?said=saved#reckoning");
+  assert.deepEqual([house.bills.get(), house.rent.get()], [24000, null]);
+  map = await read("/house/map");
+  assert.match(map, /<input id="bills" name="utilities" value="240"/);
+  assert.deepEqual(sums(group(map, "utilities")), { "Current amount": "$160", "Short of the total by": "$80" });
+  assert.deepEqual(sums(group(map, "rent")), { "Current amount": "$2,150.50" });
+  await post("/house/utilities", "zan", { utilities: "160" });
+  assert.equal(sums(group(await read("/house/map"), "utilities"))["Against the total"], "Breaks even");
+  await post("/house/utilities", "zan", { utilities: "" });
+  assert.equal(house.bills.get(), null);
 
   // the page saves a row itself as it is typed over, with no button pressed: it asks to be answered as data, and is told how the house now stands
   const typedOver = (path, fields, who = "lillian") =>
@@ -601,14 +674,14 @@ test("the overview of the house is its rooms floor by floor: who lives in each, 
       body: new URLSearchParams({ ...fields, _csrf: people[who].csrf }),
     });
   assert.match(map, new RegExp(`<form id="room-${east}" method="post" action="/house/rooms/${east}" data-autosave>`));
-  assert.match(map, /<form class="reckoning__rent" method="post" action="\/house\/rent" data-autosave>/);
-  assert.match(map, /<dl class="reckoning__sums" data-sums>/);
+  assert.match(map, /<form class="reckoning__total" method="post" action="\/house\/rent" data-autosave>/);
+  assert.match(map, /<form class="reckoning__total" method="post" action="\/house\/utilities" data-autosave>/);
   let answer = await typedOver(`/house/rooms/${east}`, { name: "East room", residents: "Ada Quill", guest: "1", rent: "1300", utilities: "80", notes: "Lease to June." });
   assert.equal(answer.status, 200);
   assert.match(answer.headers.get("content-type"), /^application\/json/);
   let told = await answer.json();
   assert.equal(told.ok, true);
-  assert.deepEqual(sums(told.sums), { "Rent from the rooms": "$2,200.50", "Utilities from the rooms": "$160" });
+  assert.deepEqual([sums(told.sums.rent), sums(told.sums.utilities)], [{ "Current amount": "$2,200.50" }, { "Current amount": "$160" }]);
   assert.deepEqual([house.rooms.byId(east).residents, house.rooms.byId(east).guest, house.rooms.byId(east).rent], ["Ada Quill", 1, 130000]);
   // what cannot be kept is said in a word, and the room is as it was
   answer = await typedOver(`/house/rooms/${east}`, { name: "East room", residents: "Ada Quill", rent: "13oo", utilities: "80", notes: "" });
@@ -619,13 +692,21 @@ test("the overview of the house is its rooms floor by floor: who lives in each, 
   answer = await typedOver("/house/rent", { rent: "2,500" }, "zan");
   assert.equal(answer.status, 200);
   told = await answer.json();
-  assert.equal(sums(told.sums)["Short of the overall rent by"], "$299.50");
+  assert.equal(sums(told.sums.rent)["Short of the total by"], "$299.50");
   assert.equal(house.rent.get(), 250000);
+  answer = await typedOver("/house/utilities", { utilities: "150" }, "zan");
+  assert.equal(answer.status, 200);
+  told = await answer.json();
+  assert.deepEqual([sums(told.sums.utilities), sums(told.sums.rent)], [{ "Current amount": "$160", "Over the total by": "$10" }, { "Current amount": "$2,200.50", "Short of the total by": "$299.50" }]);
+  assert.equal(house.bills.get(), 15000);
+  assert.equal((await typedOver("/house/utilities", { utilities: "plenty" }, "zan")).status, 422);
+  assert.equal(house.bills.get(), 15000);
   assert.equal((await typedOver("/house/rent", { rent: "plenty" }, "zan")).status, 422);
   assert.equal(house.rent.get(), 250000);
   // and it is the admins' alone, however it is asked for
   assert.equal((await typedOver(`/house/rooms/${east}`, { name: "Hers" }, "mira")).status, 404);
   await post("/house/rent", "zan", { rent: "" });
+  await post("/house/utilities", "zan", { utilities: "" });
   await save(east, { name: "East room", residents: "Ada Quill, Bo Reed*", rent: "1,250", utilities: "80", notes: "Lease to June." });
 
   // whoever lives in the house is offered by name where the post is logged, a guest among them, each once
@@ -635,7 +716,7 @@ test("the overview of the house is its rooms floor by floor: who lives in each, 
 
   // a room is taken off the map by whoever presses for it, and the others are as they were
   assert.equal((await post(`/house/rooms/${west}/remove`, "petra")).status, 404);
-  assert.equal(sentTo(await post(`/house/rooms/${west}/remove`, "lillian")), "/house/overview?said=removed#lower");
+  assert.equal(sentTo(await post(`/house/rooms/${west}/remove`, "lillian")), "/house/map?said=removed#lower");
   assert.equal(house.rooms.byId(west), undefined);
   assert.equal(count("house_rooms"), 3);
   assert.deepEqual([house.rooms.byId(east).residents, house.rooms.byId(east).rent], ["Ada Quill, Bo Reed*", 125000]);
