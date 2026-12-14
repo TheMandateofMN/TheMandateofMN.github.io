@@ -81,10 +81,23 @@ const eventFields = (v) => html`
   <textarea id="event-note" name="note" rows="2" maxlength="${MOST.note}">${v.note || ""}</textarea>
 `;
 
-/** one entry, as a day of the calendar lists it: in the colour of its type */
-const listed = (event) => {
+/**
+ * One entry, as a day of the calendar lists it: in the colour of its type. It leads to the page it is
+ * changed on. With the page's script it first opens a small box beside it that says what it is (`day` is
+ * the day it is listed on, which for something that repeats is one of many), and the way to change it is there.
+ */
+const listed = (event, day) => {
   const when = timeRange(event.time, event.end_time);
-  return html`<li class="cal__event cal__event--${kindOf(event.kind)}" data-event="${event.id}">
+  return html`<li
+    class="cal__event cal__event--${kindOf(event.kind)}"
+    data-event="${event.id}"
+    data-title="${event.title}"
+    data-when="${dayInFull(day)}${when && `, ${when}`}"
+    data-kind="${nameOf(KINDS, kindOf(event.kind))}"
+    ${event.repeats && html`data-again="${repeatName(event)}"`}
+    ${event.note && html`data-note="${event.note}"`}
+    ${event.link && html`data-link="${event.link}"`}
+  >
     <a href="/house/events/${event.id}" title="${[event.title, when, nameOf(KINDS, kindOf(event.kind)), event.note].filter(Boolean).join(" · ")}"
       >${when && html`<span class="cal__time">${when}</span> `}${event.title}</a
     >
@@ -97,7 +110,8 @@ const listed = (event) => {
  * entry is made and the way from month to month. An entry is made in a box
  * that opens over the calendar, from the button or by pressing a day; with
  * no script the button leads to a page of its own. An entry is carried to
- * another day by dragging it there (public/house.js). The page's title
+ * another day by dragging it there, and pressed, it says what it is in a
+ * small box beside it, from which it is changed (public/house.js). The page's title
  * stands over the calendar, in its column, so that the board begins level
  * with it. `byDay` is what falls on
  * each day shown; `board` is, for each of its parts, what is on it, what
@@ -113,7 +127,7 @@ export function housePage({ session, month, weeks, today, byDay, board, resident
       <span class="cal__date" ${each.day === today && raw('aria-current="date"')}>${each.date}</span>
       ${byDay.has(each.day) &&
       html`<ul class="cal__events">
-        ${byDay.get(each.day).map(listed)}
+        ${byDay.get(each.day).map((event) => listed(event, each.day))}
       </ul>`}
     </td>`;
 
@@ -336,9 +350,9 @@ export function taskLogPage({ session, months }) {
     session,
     current: "house-tasks",
     main: html`
-      <div class="task-log">
+      <div class="task-log${months.length === 0 && " task-log--bare"}">
         <h1 class="page-title page-title--house">Task Log</h1>
-        ${months.length === 0 && html`<p class="empty">Nothing has been fixed yet.</p>`}
+        ${months.length === 0 && html`<p class="empty task-log__none">Nothing has been fixed yet.</p>`}
         ${months.map(
           ({ month, name, items }) =>
             html`<section class="task-log__month" id="m${month}" aria-labelledby="m${month}-title">

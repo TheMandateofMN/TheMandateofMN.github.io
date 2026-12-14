@@ -249,7 +249,8 @@ test("the forum puts nothing in the house: no room, no name, no sum, nothing on 
   assert.doesNotMatch(page, /board__none|Nothing pinned|No mail|Nothing to fix/);
   for (const kind of ["alert", "mail", "task"]) assert.match(page, new RegExp(`<h3 class="board__name" id="${kind}-title">[\\s\\S]*?</h3>\\s*<form class="board__add" method="post" action="/house/board">`), kind);
   const log = await read("/house/tasks");
-  assert.match(log, /<p class="empty">Nothing has been fixed yet\.<\/p>/);
+  // the log with nothing in it says so under its name, small and at the left, and the way back stands at the foot of the page
+  assert.match(log, /<div class="task-log task-log--bare">\s*<h1 class="page-title page-title--house">Task Log<\/h1>\s*<p class="empty task-log__none">Nothing has been fixed yet\.<\/p>\s*<p class="page-foot"><a class="button button--quiet button--small" href="\/house#task">Return to House Management<\/a><\/p>\s*<\/div>/);
   assert.doesNotMatch(log, /is kept here/);
   const map = await read("/house/map");
   // the four floors, from the top, each with no room on it
@@ -352,19 +353,35 @@ test("the calendar is a month of days, with what happens at the house on each; a
   for (const date of ["2026-12-20", "2026-12-23"]) assert.deepEqual(titles(day(december, date)), ["Water the garden"], date);
   for (const date of ["2026-12-21", "2026-12-29"]) assert.deepEqual(titles(day(december, date)), [], date);
   // each is marked with the type it is, which is what gives it its colour
-  assert.match(day(december, "2026-12-15"), /<li class="cal__event cal__event--maintenance" data-event="\d+">/);
-  assert.match(day(december, "2026-12-18"), /<li class="cal__event cal__event--event" data-event="\d+">/);
-  assert.match(day(december, "2026-12-01"), /<li class="cal__event cal__event--trash" data-event="\d+">/);
+  assert.match(day(december, "2026-12-15"), /<li\s+class="cal__event cal__event--maintenance"\s+data-event="\d+"\s/);
+  assert.match(day(december, "2026-12-18"), /<li\s+class="cal__event cal__event--event"\s+data-event="\d+"\s/);
+  assert.match(day(december, "2026-12-01"), /<li\s+class="cal__event cal__event--trash"\s+data-event="\d+"\s/);
+  // each says of itself what is shown of it when it is pressed, before its form is gone to: what it is, when, its type, how
+  // it comes round, and what is noted of it; and nothing of what it has not
+  const entry = (cell, title) => cell.match(new RegExp(`<li\\s+class="cal__event[^"]*"\\s+data-event="\\d+"\\s+data-title="${title}"[^>]*>`))[0];
+  const said = (tag) => Object.fromEntries([...tag.matchAll(/data-(title|when|kind|again|note|link)="([^"]*)"/g)].map((found) => [found[1], found[2]]));
+  assert.deepEqual(said(entry(day(december, "2026-12-15"), "Bins out")), { title: "Bins out", when: "Tuesday, December 15", kind: "Trash", again: "every week" });
+  assert.deepEqual(said(entry(day(december, "2026-12-15"), "Water off &lt;till noon&gt;")), {
+    title: "Water off &lt;till noon&gt;",
+    when: "Tuesday, December 15, 9 am",
+    kind: "Maintenance",
+    note: "The whole street.",
+  });
+  assert.deepEqual(said(entry(day(december, "2026-12-18"), "Reading night")), { title: "Reading night", when: "Friday, December 18, 7:30 – 9 pm", kind: "Event (BG)" });
+  // (the card it is shown on is the script's, and has the way to change it; without the script an entry leads straight to its form)
+  const script = await (await fetch(`${base}/static/house.js`)).text();
+  assert.match(script, /cal-card/);
+  assert.match(script, /"Edit"/);
   assert.doesNotMatch(december, /Winter salon/);
   const january = await read("/house?m=2027-01");
   assert.deepEqual(titles(day(january, "2027-01-09")), ["10 am Deep clean of the kitchen", "6 pm Winter salon"]);
-  assert.match(day(january, "2027-01-09"), /<li class="cal__event cal__event--event-other" data-event="\d+">/);
+  assert.match(day(january, "2027-01-09"), /<li\s+class="cal__event cal__event--event-other"\s+data-event="\d+"\s/);
   assert.deepEqual(titles(day(january, "2027-01-02")), ["Rent is due"]);
   assert.doesNotMatch(january, /Bins out|Water the garden/);
 
   // what was put on the calendar before the types were renamed is shown as the type it became, and is kept as it was
   const old = house.events.add({ title: "Power off", day: "2026-12-30", kind: "outage", layer: "outer", by: people.lillian.id });
-  assert.match(day(await read("/house?m=2026-12"), "2026-12-30"), /<li class="cal__event cal__event--maintenance" data-event="\d+">/);
+  assert.match(day(await read("/house?m=2026-12"), "2026-12-30"), /<li\s+class="cal__event cal__event--maintenance"\s+data-event="\d+"\s/);
   assert.match(await read(`/house/events/${old}`), /<option value="maintenance" selected>Maintenance<\/option>/);
   assert.deepEqual([house.events.byId(old).kind, house.events.byId(old).layer], ["outage", "outer"]);
   // changed, whom it was said to be for stays with it, though that is no longer asked
@@ -535,7 +552,8 @@ test("the board beside the calendar keeps what is pinned, the post, with whom it
   db.prepare("UPDATE house_board SET done_at = '2026-12-04T18:00:00.000Z' WHERE id = ?").run(older);
   db.prepare("UPDATE house_board SET done_at = '2026-12-02T18:00:00.000Z' WHERE id = ?").run(first);
   let log = await read("/house/tasks");
-  assert.match(log, /<h1 class="page-title page-title--house">Task Log<\/h1>/);
+  assert.match(log, /<div class="task-log">\s*<h1 class="page-title page-title--house">Task Log<\/h1>/);
+  assert.doesNotMatch(log, /task-log--bare|task-log__none|Nothing has been fixed yet/);
   assert.match(log, /<a href="\/house" aria-current="true">House Management<\/a>/);
   const logged = (markup) =>
     [...markup.matchAll(/<section class="task-log__month"[\s\S]*?<\/section>/g)].map((found) => [

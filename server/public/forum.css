@@ -137,6 +137,10 @@
   --text-caps: 0.9rem;
   --tracking: 0.14em;
   /* the colours of the house's calendar, which its keeper chose: one for each kind of event, and one for the household's own occasions */
+  /* the cork of a bulletin board, and what is lettered on it */
+  --cork: #cfa873;
+  --cork-edge: #b08a56;
+  --cork-ink: #3a2a1f;
   --event-bg: #7a1f2b;
   --event-other: #2f6b5e;
   --event-house: #a8863f;
@@ -163,6 +167,9 @@
   --field: #100e0a;
   --reading-ink: var(--ink);
   --veil: rgba(20, 18, 13, 0.94);
+  --cork: #6a4f2e;
+  --cork-edge: #876a41;
+  --cork-ink: #f1e2b4;
   --ink: #d6c391;
   --ink-soft: #a3926c;
   --gold: #c9a84c;
@@ -698,7 +705,7 @@ code {
 /* the list of every piece has a column for each thing that is said of one, and is given the room for them and for a long
    title: a little less than it could have, so that the ends of its rows stand clear of the leaves */
 .leaf--ledger {
-  --column: calc(60rem + 2 * var(--gutter));
+  --column: calc(62rem + 2 * var(--gutter));
 }
 
 /* and it is set a size smaller than a page that is read, in everything: it is a list to be looked down, and
@@ -826,7 +833,7 @@ code {
   }
 }
 
-@media (min-width: 80rem) {
+@media (min-width: 82rem) {
   .leaf--ledger > .vines {
     display: block;
   }
@@ -1817,13 +1824,13 @@ code {
 }
 
 /*
- * The corpus is its drawings: the whole of it two, the foundations and under them the apocrypha,
- * each a section with its name over it. Without the script the page's title stands over them and
- * what is done to each under it, as on any page. With it each drawing is given the width of the
- * page and the height of the window, so that the essay at its centre is at the centre of the
- * page: the page's title lies over the top of the first, a section's name and the way to add to
- * it over the top of its own, and over the bottom right-hand corner of each what is done to it,
- * with whatever has been chosen opening above that.
+ * The whole corpus is the essay it is all for, by itself at the head of the page; under it the
+ * foundations, drawn, with their name over them; and under those the apocrypha, listed. Without
+ * the script the page's title stands over the drawing and what is done to it under it, as on any
+ * page. With it the drawing is given the width of the page and the height of the window: the
+ * page's title and the essay lie over the top of it, the section's name and the way to add to
+ * it under those, and over its bottom right-hand corner what is done to it, with whatever has
+ * been chosen opening above that.
  */
 .corpus {
   position: relative;
@@ -1832,7 +1839,7 @@ code {
   --sheet-height: 84vh;
 }
 
-/* the page's title, at the middle of the page and the largest thing on it, with what is shown under it */
+/* the page's title, with what is shown under it: at the middle of the page where a part of the corpus is drawn */
 .corpus__head {
   display: flex;
   flex-direction: column;
@@ -1883,6 +1890,151 @@ code {
 .corpus.is-live .corpus__head :is(a, button),
 .corpus.is-live .corpus__section-head :is(a, button) {
   pointer-events: auto;
+}
+
+/*
+ * Of the whole corpus the page's title and what is shown stand at the left, and at the middle, by
+ * itself, is the essay everything here answers: its title, the largest thing on the page, with
+ * whom it is for under it. Its claims fold out from under the title, over whatever is below.
+ */
+.corpus__head--whole {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.9rem 1.5rem;
+  text-align: left;
+}
+
+.corpus__lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.corpus__head--whole .page-title {
+  justify-content: flex-start;
+}
+
+.keystone {
+  position: relative;
+  grid-column: 2;
+  text-align: center;
+}
+
+.keystone__name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  margin: 0;
+  color: var(--leaf);
+}
+
+.keystone__fold > summary {
+  list-style: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.keystone__fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.keystone__title {
+  font-size: clamp(1.7rem, 4.4vw, 2.15rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
+}
+
+.keystone__fold > summary:hover .keystone__title {
+  color: var(--leaf-light);
+}
+
+/* the sign that something opens under the title: small, after it, and turned over while it is open */
+.keystone__sign {
+  display: inline-block;
+  margin-left: 0.4rem;
+  font-size: 0.5em;
+  font-weight: 400;
+  vertical-align: 0.25em;
+  transition: transform 140ms ease;
+}
+
+.keystone__fold[open] .keystone__sign {
+  transform: rotate(180deg);
+}
+
+.keystone__star {
+  margin-right: 0.3rem;
+  font-size: 0.6em;
+  vertical-align: 0.5em;
+}
+
+.keystone__motto {
+  font-size: 0.92rem;
+  font-style: italic;
+  letter-spacing: 0.01em;
+  opacity: 0.78;
+}
+
+/* its claims: a sheet let down from under the title, at the middle of the page, as tall as they are and no taller than the window spares */
+.keystone__claims {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.7rem);
+  left: 50%;
+  width: min(36rem, calc(100vw - 2 * var(--gutter)));
+  max-height: min(66vh, 40rem);
+  padding: 1rem 1.4rem 1.2rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--paper-light);
+  box-shadow: 0 18px 44px rgb(var(--shade) / 0.24);
+  overflow: auto;
+  text-align: left;
+  transform: translateX(-50%);
+}
+
+.keystone__label {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-caps);
+  font-weight: 400;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.keystone__claims .annotation__text {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.corpus.is-live .corpus__head :is(summary, .keystone__claims) {
+  pointer-events: auto;
+}
+
+/* on a narrow page the essay goes under the page's title, still at the middle */
+@media (max-width: 46rem) {
+  .corpus__head--whole {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .keystone {
+    grid-column: 1;
+    justify-self: center;
+  }
+}
+
+/* with nothing drawn under it (the apocrypha alone are shown), the head stands in the page as any does */
+.corpus.is-live .corpus__head:has(+ .corpus__section--feed),
+.corpus.is-live .corpus__head:has(+ svg + .corpus__section--feed) {
+  position: static;
+  padding-bottom: 1rem;
 }
 
 .corpus.is-live > .notice {
@@ -1938,6 +2090,92 @@ code {
   margin-top: 0;
 }
 
+/*
+ * The apocrypha, listed under the foundations: the table Editorial keeps them in, at its width and in
+ * its sizes, with only the titles in it. It is part of the page whatever is drawn over it, and the
+ * figure stands behind it as she does behind the drawing.
+ */
+.corpus .corpus__section--feed,
+.corpus.is-live .corpus__section + .corpus__section--feed {
+  margin-top: 3rem;
+  padding-bottom: 3rem;
+}
+
+.corpus__feed {
+  --text-small: 0.9rem;
+  --text-caps: 0.76rem;
+  max-width: 62rem;
+  margin-inline: auto;
+  font-size: 1.04rem;
+}
+
+.corpus__feed .ledger {
+  margin-bottom: 0;
+}
+
+.corpus__feed .ledger + .ledger__none {
+  margin: 0.9rem 0 0;
+}
+
+.ledger--read td {
+  padding-block: 0.3rem 0.34rem;
+}
+
+.ledger--read th:last-child,
+.ledger--read td:last-child {
+  width: auto;
+}
+
+/* the row a link to a piece's place on the corpus leads to */
+.ledger--read tr:target td {
+  background: var(--gilt-wash);
+}
+
+.ledger--read tr:target {
+  scroll-margin-top: 6rem;
+}
+
+.corpus__feed--lit tr:not(.is-lit) td {
+  opacity: 0.5;
+}
+
+.ledger--read tr.is-lit strong {
+  font-weight: 600;
+}
+
+.ledger__star {
+  color: var(--leaf-light);
+}
+
+@media (max-width: 40rem) {
+  /* (its one heading is its name, and is kept where a narrow page puts the headings of a table away) */
+  .members.ledger--read thead {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .members.ledger--read thead tr {
+    display: block;
+    padding: 0 0 0.5rem;
+    border-bottom: 0;
+  }
+
+  .members.ledger--read th {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .ledger.ledger--read tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.45rem 0 0.5rem;
+  }
+}
+
 .corpus.is-live .corpus__section-head {
   position: absolute;
   z-index: 2;
@@ -1981,10 +2219,14 @@ code {
 
 /* (nothing is ruled between one section and the next: the second begins where its name stands) */
 
-/* on a narrow page the first section's name goes under the page's title, which would otherwise lie over it */
+/* on a narrow page the first section's name goes under the page's title and the essay under that, which would otherwise lie over it */
 @media (max-width: 46rem) {
   .corpus.is-live .corpus__section:first-of-type .corpus__section-head {
     padding-top: calc(var(--page-top) + 5rem);
+  }
+
+  .corpus--whole.is-live .corpus__section:first-of-type .corpus__section-head {
+    padding-top: calc(var(--page-top) + 7.4rem);
   }
 }
 
@@ -3165,8 +3407,10 @@ textarea {
   box-shadow: 0 0 0 3px var(--focus-wash);
 }
 
+/* (that it is a PDF is said straight after its name, and what is done with it stands at the far end) */
 .paper-kept__mark {
   flex: none;
+  margin-right: auto;
   padding: 0.08rem 0.32rem 0.05rem calc(0.32rem + 0.08em);
   border: 1px solid var(--rule-strong);
   border-radius: 2px;
@@ -3177,14 +3421,26 @@ textarea {
   color: var(--ink-soft);
 }
 
+/* (the name is as wide as the words in it, so that the mark after it stands at their end: work.js says how wide where a browser cannot) */
 .paper-kept input.paper-kept__name {
-  flex: 1;
-  min-width: 0;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 3rem;
+  max-width: 100%;
+  field-sizing: content;
   padding: 0.32rem 0 0.36rem;
   border: 0;
   background: none;
   box-shadow: none;
   line-height: 1.4;
+}
+
+/* (the line its words are measured in, where a browser cannot size the box to them: never seen) */
+.paper-kept__measure {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
 }
 
 .paper-kept input.paper-kept__name:focus-visible {
@@ -3198,8 +3454,101 @@ textarea {
   color: var(--ink-soft);
 }
 
+/* what is said under the line (that a file is on its way, or what went wrong) stands clear of it */
 .paper-line__said {
-  margin: 0.45rem 0 0;
+  margin: 1rem 0 0;
+}
+
+/* a work's authors, each in a box of its own, one under another; and the way to another, small, under the last */
+.compose--work .form__pair {
+  align-items: start;
+}
+
+.authors input + input {
+  margin-top: 0.4rem;
+}
+
+.form__more {
+  align-self: flex-start;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+
+/* where else a work is to be found: a line to each further link, under the first */
+.links {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.links > [hidden] {
+  display: none;
+}
+
+.compose--work .links input {
+  padding: 0.32rem 0.7rem 0.36rem;
+  line-height: 1.4;
+}
+
+.links .form__more {
+  margin-top: 0;
+}
+
+/*
+ * What is said of a work, written as it will look: a box as any other is, with what makes words
+ * bold or italic along its top. (Without the script it is the plain box alone.)
+ */
+.rich.is-live {
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--field);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.rich.is-live:hover {
+  border-color: var(--rule-strong);
+}
+
+.rich.is-live:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-wash);
+}
+
+.rich__bar {
+  display: flex;
+  gap: 0.1rem;
+  padding: 0.15rem 0.3rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rich__bar[hidden],
+.rich__page[hidden] {
+  display: none;
+}
+
+.rich__bar .tool {
+  min-width: 1.75rem;
+  min-height: 1.6rem;
+  padding: 0 0.4rem 0.05rem;
+  font-size: 0.9rem;
+}
+
+.rich__page {
+  min-height: 5.6rem;
+  padding: 0.5rem 0.85rem 0.6rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  outline: 0;
+}
+
+.rich__page p {
+  margin: 0;
+}
+
+.rich__page p + p {
+  margin-top: 0.75em;
 }
 
 .paper-line__said.is-bad {
@@ -3225,10 +3574,40 @@ textarea {
   background: var(--field);
 }
 
+/* the way to the PDF by itself stands clear of the sheet over it, and a little in from its right-hand edge */
 .paper__open {
-  margin: 0.5rem 0 0;
+  margin: 1.3rem 1.75rem 0 0;
   font-size: var(--text-small);
   text-align: right;
+}
+
+/*
+ * Where nothing of a work is kept here, the place its PDF would have: a faint box, ruled with a broken
+ * line, of no great height. For those who may change the work it is the way to add one.
+ */
+.paper-place {
+  display: grid;
+  place-items: center;
+  height: clamp(8rem, 24vh, 12rem);
+  margin: 1.8rem 0 0;
+  border: 1px dashed var(--rule-strong);
+  border-radius: 3px;
+  font-size: var(--text-small);
+  font-style: italic;
+  text-decoration: none;
+  color: var(--ink-soft);
+  opacity: 0.6;
+  transition: opacity 140ms ease;
+}
+
+a.paper-place:hover,
+a.paper-place:focus-visible {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.post__head--work:has(+ .paper-place) {
+  margin-bottom: 0;
 }
 
 .work__text {
@@ -6033,10 +6412,10 @@ input[type="radio"] {
 /* (every row is the same height, the first under the heading and the one that is pinned among them:
    the heading's rule is the only thing that sets them apart from it) */
 
-/* (the column has room for the list a status is chosen from and, close beside it, for the name of whoever is to
-   review, and no more: what is ticked stands near what is said) */
+/* (the column has room for the list a status is chosen from, the flag after it and, close beside that, the name of
+   whoever is to review, and no more: what is ticked stands near what is said) */
 .ledger .ledger__status {
-  width: 11.6rem;
+  width: 12.3rem;
   padding-right: 0.4rem;
 }
 
@@ -6266,6 +6645,372 @@ input[type="radio"] {
   color: var(--ink-soft);
 }
 
+/* what is said of a piece in that column, on one line: how far along it is (or of the foundations, a note), its flag, and whom it waits for */
+.ledger__said {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+/* (the list a status is chosen from keeps its width: it is the name after the flag that gives way) */
+.ledger__said > form {
+  flex: none;
+}
+
+.ledger__said select {
+  max-width: none;
+}
+
+.ledger__said > form[data-note] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* a note is typed where a status would be chosen: as wide as its column has room for, and in the ink of the page */
+.ledger .ledger__note {
+  flex: 1 1 auto;
+  width: 100%;
+  margin-left: calc(-0.3rem - 1px);
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.ledger__said .is-saving .ledger__note {
+  opacity: 0.6;
+}
+
+.ledger__status--note {
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A title that its keeper has marked: struck through, as something that may be cut or is put off for
+ * now, or highlighted, as a pen would. What marks it is two very small buttons after the title, which
+ * are seen when the row is pointed at.
+ */
+.ledger tr.is-struck .ledger__title a {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: currentColor;
+  color: var(--ink-soft);
+}
+
+.ledger tr.is-highlit .ledger__title strong {
+  padding: 0.02em 0.2em 0.06em;
+  margin-left: -0.2em;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--saffron-amber) 42%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* (they take no room on the line, so that a title is never broken for their sake: they stand in the room the cell keeps after its title) */
+.ledger__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  width: 0;
+  white-space: nowrap;
+  vertical-align: middle;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.ledger td.ledger__title:has(.ledger__marks) {
+  padding-right: 2.4rem;
+}
+
+.ledger tr:hover .ledger__marks,
+.ledger__marks:focus-within {
+  opacity: 1;
+}
+
+/* (where nothing points, as on a telephone, they are seen faintly, or they could not be found) */
+@media (hover: none) {
+  .ledger__marks {
+    opacity: 0.6;
+  }
+}
+
+.ledger__marks form {
+  flex: none;
+  display: inline-flex;
+  margin: 0;
+}
+
+.mark-tool {
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: none;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.mark-tool--struck span {
+  text-decoration: line-through;
+}
+
+.mark-tool:hover,
+.mark-tool:focus-visible {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.mark-tool[aria-pressed="true"] {
+  border-color: var(--rule-strong);
+  background: var(--field);
+  color: var(--ink);
+}
+
+.mark-tool__glyph,
+.flag__glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mark-tool__glyph {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.ledger__marks .is-saving .mark-tool {
+  opacity: 0.5;
+}
+
+/*
+ * The flag of a piece: very small, between how far along the piece is and whom it waits for. It is
+ * faint while nothing has been said of the piece, and raised in red, its cloth filled, where
+ * something has that is not yet dealt with. Under it opens a small box: what was said, and where
+ * more is.
+ */
+.flag {
+  position: relative;
+  flex: none;
+}
+
+.flag__mark {
+  display: grid;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.15rem;
+  border-radius: 2px;
+  list-style: none;
+  color: var(--rule-strong);
+  cursor: pointer;
+}
+
+.flag__mark::-webkit-details-marker {
+  display: none;
+}
+
+.flag__glyph {
+  width: 0.74rem;
+  height: 0.74rem;
+}
+
+.flag__mark:hover,
+.flag[open] .flag__mark {
+  color: var(--ink-soft);
+}
+
+.flag.is-raised .flag__mark {
+  color: var(--accent);
+}
+
+.flag.is-raised .flag__cloth {
+  fill: currentColor;
+}
+
+.flag__box {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 0.3rem);
+  left: -0.7rem;
+  width: min(18rem, calc(100vw - 2rem));
+  padding: 0.6rem 0.7rem 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--paper-light);
+  box-shadow: 0 12px 30px rgb(var(--shade) / 0.22);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  color: var(--ink);
+  cursor: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.flag__comments {
+  max-height: 14rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+}
+
+.flag__comment + .flag__comment {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.flag__who {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.flag__who strong {
+  font-weight: 500;
+}
+
+.flag .flag__who form {
+  display: inline;
+  margin: 0;
+}
+
+.flag__who .link {
+  font-size: 0.74rem;
+}
+
+.flag__comment .note__quote {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+}
+
+.flag__words p {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.flag .flag__form {
+  display: block;
+  margin: 0;
+}
+
+.flag__form textarea {
+  min-height: 2.7rem;
+  padding: 0.3rem 0.5rem 0.35rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.flag__send {
+  margin: 0.4rem 0 0;
+  text-align: right;
+}
+
+.flag__send .remark-form__send {
+  padding: 0.18rem 0.75rem 0.22rem;
+  font-size: 0.8rem;
+}
+
+/* (until something is written there is nothing to send, and the button says so by being faint) */
+.flag__form:has(textarea:placeholder-shown) .remark-form__send {
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+}
+
+.flag.is-saving .flag__box {
+  opacity: 0.7;
+}
+
+/*
+ * On a narrow page a piece is a short entry: its title on a line of its own, after the handle it is
+ * moved by; under the title what is said of it; and under that the two boxes, each with its name
+ * before it, since the headings of the table are put away, and at the end of their line what is done
+ * with the piece. The box under a flag opens as wide as the line it is on.
+ */
+@media (max-width: 40rem) {
+  .ledger:not(.ledger--read) tr {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.3rem 0.9rem;
+  }
+
+  .ledger td.ledger__move {
+    grid-area: 1 / 1;
+    width: auto;
+    padding-right: 0;
+  }
+
+  .ledger td.ledger__title,
+  .ledger td.ledger__title:has(.ledger__marks) {
+    grid-area: 1 / 2 / auto / -1;
+    padding-right: 2.4rem;
+  }
+
+  .ledger td.ledger__status {
+    grid-area: 2 / 2 / auto / -1;
+    width: auto;
+    padding-right: 0;
+    text-align: left;
+  }
+
+  .ledger td.ledger__tick {
+    grid-row: 3;
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: auto;
+    padding-inline: 0;
+    font-size: 0.74rem;
+    line-height: 1.2;
+    color: var(--ink-soft);
+  }
+
+  .ledger td.ledger__tick + td.ledger__tick {
+    grid-column: 3;
+  }
+
+  .ledger td.ledger__tick::before {
+    content: "Published";
+  }
+
+  .ledger td.ledger__tick + td.ledger__tick::before {
+    content: "Missionaria";
+  }
+
+  .ledger td.members__actions {
+    grid-area: 3 / 4;
+    width: auto;
+  }
+
+  .ledger td.members__actions > * {
+    margin-top: 0;
+  }
+
+  .ledger__said {
+    position: relative;
+  }
+
+  .flag {
+    position: static;
+  }
+
+  .flag__box {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+}
+
 /* the cell the handle stands in takes hold of the row as the handle does */
 tbody[data-order] td.ledger__move {
   cursor: grab;
@@ -6478,8 +7223,16 @@ tbody.is-ordering {
   margin-top: 0;
 }
 
-.post__title--work cite {
-  font-style: italic;
+/* whose a work is and what, across from its title, and under them what is done with it: at the right-hand end of the line */
+.work__side {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  max-width: 50%;
+  margin-left: auto;
+  text-align: right;
 }
 
 .post__title--work a {
@@ -6500,11 +7253,38 @@ tbody.is-ordering {
   white-space: nowrap;
 }
 
-/* whose it is and what, standing clear of the title over it */
+.work__side .work__acts {
+  margin-left: 0;
+}
+
 .work__by {
-  margin: 1.2rem 0 0;
-  font-size: 1.15rem;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  text-wrap: balance;
   color: var(--ink-soft);
+}
+
+/* where else a work is to be found, under what is said of it */
+.work__links {
+  margin: 1.1rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.work__links li + li {
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 40rem) {
+  .work__side {
+    align-items: flex-start;
+    max-width: none;
+    margin-left: 0;
+    text-align: left;
+  }
 }
 
 .post--work .annotation {
@@ -8044,6 +8824,73 @@ textarea.sheet-form__notes {
 }
 
 /*
+ * What an entry is, in a small box beside it that opens when the entry is pressed: its title, when
+ * it is, what type of thing, and what was written of it, with the way to change it at its foot.
+ */
+.cal__event.is-open {
+  box-shadow: 0 0 0 1px var(--slip);
+}
+
+.cal-card {
+  position: absolute;
+  z-index: 20;
+  width: min(17.5rem, calc(100vw - 1rem));
+  padding: 0.75rem 0.95rem 0.8rem;
+  border: 1px solid var(--rule-strong);
+  border-left: 4px solid var(--slip, var(--event-house));
+  border-radius: 4px;
+  background: var(--paper-light);
+  box-shadow: 0 14px 36px rgb(var(--shade) / 0.28);
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.cal-card:focus {
+  outline: 0;
+}
+
+.cal-card__title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.cal-card__when {
+  margin: 0.2rem 0 0;
+  font-variant-numeric: lining-nums;
+}
+
+.cal-card__kind {
+  margin: 0.1rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.cal-card__note {
+  max-height: 9rem;
+  margin: 0.5rem 0 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.cal-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+}
+
+.cal-card__foot .cal-card__edit {
+  margin: 0 0 0 auto;
+}
+
+/*
  * The box an entry is made in: a small sheet that opens over the calendar, with the page dimmed
  * behind it, and is put away again. Its fields are set small, so that the whole of it is no
  * larger than it need be. Where there is no script it is open only when what was typed could not
@@ -8307,6 +9154,22 @@ textarea.sheet-form__notes {
   margin-top: 0.1rem;
 }
 
+/* what is pinned is on cork, as a notice is on the board itself: filled with it, and lettered in the ink that reads on it */
+.pin--alert {
+  border-color: var(--cork-edge);
+  background: var(--cork);
+  color: var(--cork-ink);
+}
+
+.pin--alert .pin__foot,
+.pin--alert.is-past .pin__words {
+  color: color-mix(in srgb, var(--cork-ink) 78%, transparent);
+}
+
+.pin--alert .link--quiet:not(.link--danger) {
+  color: inherit;
+}
+
 .pin__words,
 .pin__foot {
   margin: 0;
@@ -8498,6 +9361,24 @@ textarea.sheet-form__notes {
 
 .task-log .section-title {
   margin: 2rem 0 0.5rem;
+}
+
+/* a log with nothing in it says so quietly, at the left under its title; and the way back stands low on the page, at its right */
+.task-log--bare {
+  display: flex;
+  flex-direction: column;
+  min-height: 58vh;
+}
+
+.task-log__none {
+  margin: 0.9rem 0 0;
+  font-size: 1rem;
+  text-align: left;
+}
+
+.task-log--bare .page-foot {
+  margin-top: auto;
+  padding-top: 3rem;
 }
 
 .task-log__list {
@@ -8776,8 +9657,18 @@ textarea.sheet-form__notes {
  */
 .reckoning {
   width: 100%;
-  max-width: 19.5rem;
+  max-width: 23rem;
   margin: 3rem 0 0 auto;
+  padding: 1.2rem 1.5rem 1.4rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+}
+
+/* (it stands in a box of its own, a little in from the right-hand edge where the page is wide enough to spare it) */
+@media (min-width: 60rem) {
+  .reckoning {
+    margin-right: 5rem;
+  }
 }
 
 .reckoning .section-title {

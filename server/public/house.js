@@ -9,6 +9,9 @@
  *   opens the box with that day filled in;
  * - an entry is carried to another day by dragging it there: something that
  *   repeats goes whole, every time it comes round as many days on;
+ * - an entry that is pressed says what it is in a small box beside it: its
+ *   title, when it is, what type of thing, and whatever was written of it,
+ *   with the way to the page it is changed on;
  * - the form an entry is made or changed with asks every how many days,
  *   weeks or months only while "Custom" is chosen, and for a last day only
  *   of something that repeats;
@@ -36,9 +39,99 @@
     show();
   }
 
+  const calendar = document.querySelector("[data-calendar]");
+
+  /* ----------------------------------------- what an entry is, beside it */
+
+  if (calendar) {
+    let card = null; // the box that is open
+    let from = null; // and the entry it was opened from
+    const put = (name, words, tag = "p") => {
+      const part = document.createElement(tag);
+      part.className = `cal-card__${name}`;
+      part.textContent = words;
+      return part;
+    };
+    const shut = ({ back = false } = {}) => {
+      if (!card) return;
+      card.remove();
+      from?.classList.remove("is-open");
+      if (back) from?.querySelector("a")?.focus();
+      card = from = null;
+    };
+    /* beside the entry: to its right where the window has room, to its left where it has not, and never off the window */
+    const place = () => {
+      if (!card || !from) return;
+      const slip = from.getBoundingClientRect();
+      const width = card.offsetWidth;
+      const height = card.offsetHeight;
+      const gap = 8;
+      let left = slip.right + gap;
+      if (left + width > window.innerWidth - gap) left = slip.left - gap - width;
+      if (left < gap) left = Math.max(gap, Math.min(slip.left, window.innerWidth - gap - width));
+      const top = Math.max(gap, Math.min(slip.top - 6, window.innerHeight - gap - height));
+      card.style.left = `${Math.round(left + window.scrollX)}px`;
+      card.style.top = `${Math.round(top + window.scrollY)}px`;
+    };
+    const open = (slip) => {
+      const again = from === slip;
+      shut();
+      if (again) return;
+      const said = slip.dataset;
+      const link = slip.querySelector("a");
+      card = document.createElement("div");
+      card.className = `cal-card ${[...slip.classList].filter((name) => name.startsWith("cal__event--")).join(" ")}`;
+      card.setAttribute("role", "dialog");
+      card.setAttribute("aria-label", said.title || "Event");
+      card.tabIndex = -1;
+      card.append(put("title", said.title || link.textContent.trim(), "h2"), put("when", said.when || ""));
+      card.append(put("kind", [said.kind, said.again && `Repeats ${said.again}`].filter(Boolean).join(" · ")));
+      if (said.note) card.append(put("note", said.note));
+      const foot = document.createElement("p");
+      foot.className = "cal-card__foot";
+      // (only an address the server has let through as a web address is on the entry)
+      if (/^https?:\/\//i.test(said.link || "")) {
+        const sign = document.createElement("a");
+        sign.href = said.link;
+        sign.target = "_blank";
+        sign.rel = "noopener noreferrer";
+        sign.textContent = "Sign-up page";
+        foot.append(sign);
+      }
+      const edit = document.createElement("a");
+      edit.className = "button button--quiet button--small cal-card__edit";
+      edit.href = link.href;
+      edit.textContent = "Edit";
+      foot.append(edit);
+      card.append(foot);
+      document.body.append(card);
+      from = slip;
+      slip.classList.add("is-open");
+      place();
+      card.focus({ preventScroll: true });
+    };
+
+    calendar.addEventListener("click", (event) => {
+      const slip = event.target.closest?.("[data-event]");
+      if (!slip || !event.target.closest("a")) return;
+      // (pressed with a key held that opens a link elsewhere, it is the link it is)
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
+      event.preventDefault();
+      open(slip);
+    });
+    // an entry that is taken up to be carried is no longer being read
+    calendar.addEventListener("dragstart", () => shut());
+    document.addEventListener("pointerdown", (event) => {
+      if (card && !card.contains(event.target) && !from?.contains(event.target)) shut();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && card) shut({ back: true });
+    });
+    window.addEventListener("resize", place);
+  }
+
   /* -------------------------------------------- the box over the calendar */
 
-  const calendar = document.querySelector("[data-calendar]");
   const box = document.querySelector("dialog[data-add]");
   if (calendar && box && typeof box.showModal === "function") {
     const form = box.querySelector("form");

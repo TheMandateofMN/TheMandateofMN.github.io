@@ -20,6 +20,9 @@ export const REVIEW = "needs-review";
 /* the most letters in the name of whoever a piece waits to be reviewed by (posts.reviewer) */
 export const MOST_REVIEWER = 40;
 
+/* the most letters in what its keeper notes of a piece in the list of every piece (posts.note) */
+export const MOST_NOTE = 200;
+
 /* the stages a piece goes through, in order */
 export const STAGES = [
   { key: "not-started", name: "Not Started" },

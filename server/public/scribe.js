@@ -10,6 +10,13 @@
  * a box to tick or a list to choose from is left to be what it is. A row
  * that is dragged goes with the hand, and the rows it passes slide out of
  * its way.
+ *
+ * A title is struck through or highlighted, and a note is kept, without the
+ * page being loaded again. And the flag of a piece opens the box of what
+ * has been said of it: by itself when it is pointed at, where something
+ * has been said, and for anyone who presses it, when it stays open until
+ * something else is pressed. What is said there is sent, and what is dealt
+ * with taken out, where it stands.
  */
 
 (() => {
@@ -39,7 +46,8 @@
     const select = form.querySelector("select");
     const button = form.querySelector("button");
     // who a piece that needs review waits for: a box that comes up beside the status when that one is chosen
-    const reviewer = form.querySelector("[data-reviewer]");
+    // (it stands outside the form, after the flag, and is the form's all the same)
+    const reviewer = form.elements.reviewer ?? null;
     if (!select) continue;
     if (button) button.hidden = true;
     let was = select.value;
@@ -97,6 +105,173 @@
       });
     }
   }
+
+  /* -------------------------------------------------------------- marks */
+
+  // a title struck through, or highlighted: the button says which it now is, and asks for the other the next time
+  for (const form of document.querySelectorAll("form[data-mark]")) {
+    const key = form.dataset.mark;
+    const button = form.querySelector("button");
+    const next = form.elements[key];
+    const row = form.closest("tr");
+    if (!button || !next || !row) continue;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (form.classList.contains("is-saving")) return;
+      form.classList.add("is-saving");
+      const on = next.value === "1";
+      try {
+        const response = await post(form);
+        if (!response.ok) throw new Error(String(response.status));
+        row.classList.toggle(key === "struck" ? "is-struck" : "is-highlit", on);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+        next.value = on ? "0" : "1";
+        say(key === "struck" ? (on ? "Struck through." : "No longer struck through.") : on ? "Highlighted." : "No longer highlighted.");
+      } catch {
+        say("That could not be saved. Try again.");
+        window.alert("That could not be saved. Try again.");
+      } finally {
+        form.classList.remove("is-saving");
+      }
+    });
+  }
+
+  /* -------------------------------------------------------------- notes */
+
+  // what is noted of one of the foundations: kept when the box is left, or on Enter
+  for (const form of document.querySelectorAll("form[data-note]")) {
+    const note = form.elements.note;
+    const button = form.querySelector("button");
+    if (!note) continue;
+    if (button) button.hidden = true;
+    let was = note.value;
+    const keep = async () => {
+      const typed = note.value.replace(/\s+/g, " ").trim();
+      note.value = typed;
+      if (typed === was) return;
+      form.classList.add("is-saving");
+      try {
+        const response = await post(form);
+        if (!response.ok) throw new Error(String(response.status));
+        was = typed;
+        say(typed ? "Note saved." : "Note taken off.");
+      } catch {
+        note.value = was;
+        say("That could not be saved. Try again.");
+        window.alert("That note could not be saved. Try again.");
+      } finally {
+        form.classList.remove("is-saving");
+      }
+    };
+    note.addEventListener("change", keep);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      keep();
+    });
+    note.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        note.blur();
+      } else if (event.key === "Escape") {
+        note.value = was;
+        note.blur();
+      }
+    });
+  }
+
+  /* -------------------------------------------------------------- flags */
+
+  const flags = [...document.querySelectorAll("details[data-flag]")];
+  // the one that was pressed open, which stays open until something else is pressed
+  let pinned = null;
+  const shut = (flag) => {
+    flag.open = false;
+    if (pinned === flag) pinned = null;
+  };
+  for (const flag of flags) {
+    const mark = flag.querySelector("summary");
+    const list = flag.querySelector("[data-flag-list]");
+    const form = flag.querySelector("form[data-flag-form]");
+    if (!mark || !list || !form) continue;
+    const words = form.elements.body;
+    const name = mark.getAttribute("aria-label").replace(/: \d+$/, "");
+    const raised = () => flag.classList.contains("is-raised");
+    const pin = () => {
+      for (const other of flags) if (other !== flag) shut(other);
+      pinned = flag;
+      flag.open = true;
+    };
+
+    // pressed, it opens and stays; pressed again, it closes
+    mark.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (pinned === flag) return shut(flag);
+      pin();
+      if (!raised()) words.focus();
+    });
+    // pointed at, one that has something said under it shows it, for as long as it is pointed at
+    flag.addEventListener("mouseenter", () => {
+      if (pinned || !raised()) return;
+      flag.open = true;
+    });
+    flag.addEventListener("mouseleave", () => {
+      if (pinned !== flag) flag.open = false;
+    });
+    // (whoever begins to write in it means it to stay)
+    flag.addEventListener("focusin", (event) => {
+      if (event.target !== mark && pinned !== flag) pin();
+    });
+    flag.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !flag.open) return;
+      shut(flag);
+      mark.focus();
+    });
+
+    /** what the box now holds, as the forum answers it: the comments that are not dealt with, and how many */
+    const shown = ({ html, count }) => {
+      list.innerHTML = html;
+      flag.classList.toggle("is-raised", count > 0);
+      mark.title = count > 0 ? `${count} ${count === 1 ? "comment" : "comments"}` : "Comment";
+      mark.setAttribute("aria-label", count > 0 ? `${name}: ${count}` : name);
+    };
+    const send = async (asked, extra = {}) => {
+      const body = new URLSearchParams(new FormData(asked));
+      for (const [key, value] of Object.entries(extra)) body.set(key, value);
+      const response = await fetch(asked.action, { method: "POST", headers: { Accept: "application/json" }, body });
+      const answer = await response.json().catch(() => ({}));
+      if (!response.ok || typeof answer.html !== "string") throw new Error(answer.error || "That could not be saved. Try again.");
+      shown(answer);
+    };
+    // a comment, and one marked as dealt with: both from where they stand (the forms of the list are made anew each time)
+    flag.addEventListener("submit", async (event) => {
+      const asked = event.target;
+      const comment = asked === form;
+      if (!comment && !asked.matches("form[data-flag-resolve]")) return;
+      event.preventDefault();
+      if (flag.classList.contains("is-saving")) return;
+      flag.classList.add("is-saving");
+      try {
+        await send(asked, comment ? {} : { to: "resolved" });
+        if (comment) words.value = "";
+        say(comment ? "Comment added." : "Resolved.");
+      } catch (error) {
+        say(error.message);
+        window.alert(error.message);
+      } finally {
+        flag.classList.remove("is-saving");
+      }
+    });
+    // Enter sends what was written, and Shift with Enter begins a new line
+    words.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      if (words.value.trim()) form.requestSubmit();
+    });
+  }
+  // pressing anywhere else closes the one that was pressed open
+  document.addEventListener("pointerdown", (event) => {
+    if (pinned && !pinned.contains(event.target)) shut(pinned);
+  });
 
   /* -------------------------------------------------------------- boxes */
 
@@ -251,7 +426,7 @@
       row.addEventListener("pointerdown", (event) => {
         if (event.pointerType !== "mouse" || event.button > 0 || held || taken) return;
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        if (event.target.closest("button, select, input, label, textarea")) return;
+        if (event.target.closest("button, select, input, label, textarea, details")) return;
         taken = { id: event.pointerId, x: event.clientX, y: event.clientY, link: Boolean(event.target.closest("a")) };
         document.addEventListener("pointermove", drawn);
         document.addEventListener("pointerup", release);

@@ -885,6 +885,22 @@ const MIGRATIONS = [
   -- work's title, and never by what the file was called on the device it was sent up from.
   ALTER TABLE documents ADD COLUMN title TEXT;
   `,
+
+  // 28: what its keeper marks a piece with in Editorial, and the further links of a work
+  `
+  -- In the list of every piece a title can be struck through, as one that may be cut or is put
+  -- off for now, and it can be highlighted. Both are said there and seen there, and nowhere else.
+  ALTER TABLE posts ADD COLUMN struck INTEGER NOT NULL DEFAULT 0 CHECK (struck IN (0, 1));
+  ALTER TABLE posts ADD COLUMN highlit INTEGER NOT NULL DEFAULT 0 CHECK (highlit IN (0, 1));
+
+  -- A few words its keeper notes of a piece in that list, where one of the apocrypha has its
+  -- status: typed as they are, and read only there.
+  ALTER TABLE posts ADD COLUMN note TEXT;
+
+  -- Where else a work is to be found, besides its link: further addresses, one to a line. The
+  -- link a work has stays where it is, in posts.link, and is the first of them.
+  ALTER TABLE posts ADD COLUMN more_links TEXT;
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -1191,8 +1207,8 @@ export const posts = {
     const { lastInsertRowid } = db
       .prepare(
         `INSERT INTO posts (author_id, parent_id, title, body, status, stage, position, created_at, published_at, updated_at,
-                            kind, creator, medium, link, layer)
-         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM posts), ?, ?, ?, ?, ?, ?, ?, ?)`
+                            kind, creator, medium, link, more_links, layer)
+         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM posts), ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         authorId,
@@ -1208,15 +1224,21 @@ export const posts = {
         work?.creator || null,
         work?.medium || null,
         work?.link || null,
+        work?.moreLinks || null,
         work || layer === "foundations" ? "foundations" : "apocrypha"
       );
     return Number(lastInsertRowid);
   },
-  /** what is said of a work besides its title and its annotation; when it was made is not said, of a work or of anything */
-  describe: (id, { creator, medium, link }) =>
-    db
-      .prepare("UPDATE posts SET creator = ?, medium = ?, link = ? WHERE id = ? AND kind = 'work'")
-      .run(creator || null, medium || null, link || null, id),
+  /**
+   * What is said of a work besides its title and its annotation; when it was made is not said, of a work or of
+   * anything. `creator` is whose it is, several names with "; " between them where it has several authors.
+   * `moreLinks` is where else it is to be found, an address to a line: a form that does not ask says nothing of
+   * them (undefined), and those that are kept stay.
+   */
+  describe(id, { creator, medium, link, moreLinks }) {
+    db.prepare("UPDATE posts SET creator = ?, medium = ?, link = ? WHERE id = ? AND kind = 'work'").run(creator || null, medium || null, link || null, id);
+    if (moreLinks !== undefined) db.prepare("UPDATE posts SET more_links = ? WHERE id = ? AND kind = 'work'").run(moreLinks || null, id);
+  },
   /** the text of a work that is kept here, typed in where the work is added: nothing, for a work that is only pointed to */
   setWorkText: (id, text) => db.prepare("UPDATE posts SET work_text = ? WHERE id = ? AND kind = 'work'").run(text || null, id),
   /**
@@ -1224,6 +1246,16 @@ export const posts = {
    * waiting, and is there again if it waits again.
    */
   setReviewer: (id, name) => db.prepare("UPDATE posts SET reviewer = ? WHERE id = ?").run(name || null, id),
+  /**
+   * How a piece's title is marked in the list of every piece: struck through, highlighted, both or
+   * neither. Only what is said is changed, and nothing else of the piece is, not even when it was last saved.
+   */
+  mark(id, { struck, highlit } = {}) {
+    if (struck !== undefined) db.prepare("UPDATE posts SET struck = ? WHERE id = ?").run(struck ? 1 : 0, id);
+    if (highlit !== undefined) db.prepare("UPDATE posts SET highlit = ? WHERE id = ?").run(highlit ? 1 : 0, id);
+  },
+  /** the few words its keeper notes of a piece in the list of every piece, as they were typed */
+  setNote: (id, note) => db.prepare("UPDATE posts SET note = ? WHERE id = ?").run(note || null, id),
   /**
    * What those who keep the corpus say of a piece, which is theirs alone to say: the few words
    * that open under its title on the corpus, whether it shows and tells, whether it is for the
@@ -1322,6 +1354,17 @@ export const remarks = {
   /** those of a piece, in the order they were made */
   byPost: (postId) =>
     db.prepare(`${REMARK} WHERE post_comments.post_id = ? AND post_comments.removed_at IS NULL ORDER BY post_comments.id`).all(postId),
+  /** those of a piece that have not been dealt with, in the order they were made */
+  openOf: (postId) =>
+    db
+      .prepare(
+        `${REMARK} WHERE post_comments.post_id = ? AND post_comments.removed_at IS NULL AND post_comments.resolved_at IS NULL
+         ORDER BY post_comments.id`
+      )
+      .all(postId),
+  /** every one that has not been dealt with, of whatever piece, in the order they were made: what the list of every piece flags */
+  open: () =>
+    db.prepare(`${REMARK} WHERE post_comments.removed_at IS NULL AND post_comments.resolved_at IS NULL ORDER BY post_comments.id`).all(),
   /** marks one as dealt with, or as open again */
   resolve: (id, by) =>
     db

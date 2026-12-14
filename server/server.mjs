@@ -107,13 +107,14 @@ import { paced, sweepPace } from "./src/pace.mjs";
 import { editable, renderPost, typeset } from "./src/render.mjs";
 import { find } from "./src/search.mjs";
 import { EDIT_ROLES, NEW_ROLE, readRole, roles } from "./src/roles.mjs";
-import { MOST_REVIEWER, readStage, REVIEW, stageOf } from "./src/status.mjs";
+import { MOST_NOTE, MOST_REVIEWER, readStage, REVIEW, stageOf } from "./src/status.mjs";
 import { svgOf } from "./src/tex.mjs";
 import {
   accountPage,
   canonPage,
   changesPage,
   errorPage,
+  flagComments,
   historyPage,
   memberPage,
   MOST_REMARK,
@@ -237,6 +238,8 @@ router.get("/", member, (ctx) => {
       pinned: posts.pinned()?.id ?? null,
       centre: posts.centre()?.id ?? null,
       projects: config.projects ? { mine: projects.of(user.id), open: projects.openTo(user.id).length } : null,
+      // what those who edit have said of each piece and not yet dealt with, which is theirs alone to see
+      remarks: may(ctx, "edit") ? remarks.open() : [],
     })
   );
 });
@@ -278,6 +281,36 @@ router.post("/p/:id/status", member, form, (ctx) => {
 /** the box beside a piece's status that says whether it is published: ticked, the piece is on the corpus */
 router.post("/p/:id/published", member, form, (ctx) => {
   publish(ctx, ownPost(ctx), ticked(ctx, "published"));
+  backToList(ctx);
+});
+
+/** a piece that is there, for those who edit: what they mark and note in the list of every piece is said of any of them */
+function listedPost(ctx) {
+  const post = posts.byId(numericId(ctx.params.id));
+  if (!post) throw new HttpError(404, NOT_FOUND);
+  return post;
+}
+
+/**
+ * Marks a piece's title in the list of every piece, or takes the mark off: struck through, as
+ * something that may be cut or is put off for now, or highlighted. Each is said by itself, and
+ * what the form does not speak of is left as it is. It changes nothing of the piece anywhere else.
+ */
+router.post("/p/:id/mark", allowed("edit"), form, (ctx) => {
+  const post = listedPost(ctx);
+  const said = (name) => (ctx.form.has(name) ? ticked(ctx, name) : undefined);
+  posts.mark(post.id, { struck: said("struck"), highlit: said("highlit") });
+  backToList(ctx);
+});
+
+/** what its keeper notes of a piece in the list of every piece: a few words, as they are typed */
+router.post("/p/:id/note", allowed("edit"), form, (ctx) => {
+  const post = listedPost(ctx);
+  // a form that does not ask leaves the note that is kept as it is
+  if (ctx.form.has("note")) {
+    const note = field(ctx, "note").replace(/\s+/g, " ").slice(0, MOST_NOTE);
+    if (note !== (post.note || "")) posts.setNote(post.id, note);
+  }
   backToList(ctx);
 });
 
@@ -531,11 +564,21 @@ router.post("/p/:id/edit", member, form, (ctx) => {
 /** the internal comments of a piece, for those who edit; nothing, which shows nothing, for anyone else */
 const remarksOf = (ctx, post) => (may(ctx, "edit") ? remarks.byPost(post.id) : null);
 
-/** after one of them changed: the list as it now is, for the page that asked from its script, or the page again */
-const remarksNow = (ctx, postId) =>
-  wantsJson(ctx.req)
+/**
+ * After one of them changed: the list as it now is, for the page that asked from its script, or the page
+ * again. One made or dealt with from the flag of a piece in the list of every piece (`back` says so) is
+ * answered with what that flag's box now holds, or with the list of every piece.
+ */
+function remarksNow(ctx, postId) {
+  if (field(ctx, "back") === "editorial") {
+    if (!wantsJson(ctx.req)) return redirect(ctx.res, "/");
+    const open = remarks.openOf(postId);
+    return sendJson(ctx.res, 200, { html: String(flagComments({ session: ctx.session, remarks: open })), count: open.length });
+  }
+  return wantsJson(ctx.req)
     ? sendJson(ctx.res, 200, { html: String(remarkList({ session: ctx.session, remarks: remarks.byPost(postId) })) })
     : redirect(ctx.res, `/p/${postId}/edit#comments`);
+}
 
 /** a comment that is there, on a piece that is */
 function remarkAsked(ctx) {
@@ -546,7 +589,8 @@ function remarkAsked(ctx) {
 
 router.post("/p/:id/comments", allowed("edit"), form, (ctx) => {
   const post = visiblePost(ctx);
-  if (post.kind === "work") throw new HttpError(404, NOT_FOUND);
+  // a work made elsewhere has no page its comments are read on: they are made and read from its flag in the list of every piece
+  if (post.kind === "work" && field(ctx, "back") !== "editorial") throw new HttpError(404, NOT_FOUND);
   const body = text(ctx, "body").trim();
   const quote = field(ctx, "quote").replace(/\s+/g, " ").slice(0, 600);
   if (!body) throw new HttpError(422, "Write the comment first.");

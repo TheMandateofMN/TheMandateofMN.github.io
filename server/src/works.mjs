@@ -14,15 +14,18 @@
  */
 
 /* what type of thing a work can be said to be */
-export const MEDIA = ["Book (whole)", "Book (part)", "Essay", "Paper", "Passage", "Site", "Film", "Video", "Image"];
+export const MEDIA = ["Book (whole)", "Book (part)", "Essay", "Paper", "Passage", "Poem", "Speech", "Site", "Film", "Video", "Image"];
 
 /* what one could be said to be before those were chosen: a work that was called one of these keeps the word until it is given another */
-const OLDER = ["Painting", "Poem", "Play", "Music", "Talk", "Game", "Other"];
+const OLDER = ["Painting", "Play", "Music", "Talk", "Game", "Other"];
 
 /* the two layers of the corpus: the foundations, which every work made elsewhere is of, and the apocrypha */
 export const LAYERS = ["foundations", "apocrypha"];
 
 const MOST = { title: 200, creator: 160, link: 600, body: 20_000, text: 600_000 };
+/* how many authors a work can be said to have, and how many places it is to be found at besides the first */
+export const MOST_AUTHORS = 12;
+export const MOST_LINKS = 12;
 
 /* the address of a PDF that was sent up and is kept here, which a work's link may be */
 const PAPER = /^\/papers\/[a-z0-9]+\.pdf$/;
@@ -42,6 +45,23 @@ export const toneOf = (post) =>
 
 const oneLine = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
+/**
+ * Whose a work is, as the names of its authors: they are kept as one line with "; " between
+ * them, the first author first, and a work that has one author is kept as that name alone.
+ */
+export const authorsOf = (creator) =>
+  String(creator ?? "")
+    .split(";")
+    .map(oneLine)
+    .filter(Boolean);
+
+/** where else a work is to be found, besides its link: the addresses that are kept of it, one to a line */
+export const moreLinksOf = (post) =>
+  String(post?.more_links ?? "")
+    .split("\n")
+    .map(oneLine)
+    .filter(Boolean);
+
 /** an address that leads out of the forum: http or https, and nothing else */
 export function outwardLink(value) {
   try {
@@ -54,33 +74,50 @@ export function outwardLink(value) {
 
 /**
  * What a form says of a work, set straight: { values, error }. `get` reads a
- * field of the form by name. A work needs a title; the rest may be left out.
+ * field of the form by name, and `all` every field of that name, where the
+ * form has several: a work may have several authors, each typed in a box of
+ * its own (or in one box, with a semicolon between them), and may be found
+ * at several addresses, of which the first is its link and the rest are
+ * typed under it. A work needs a title; the rest may be left out.
  * `kept(link)` says whether a link that is the address of a PDF kept here
  * leads to one that is. A form that does not ask for the work's own text
- * says nothing of it (`text` is then undefined), and what is kept stays.
+ * says nothing of it (`text` is then undefined), and what is kept stays;
+ * and so with the further addresses (`moreLinks`).
  */
-export function readWork(get, { kept = () => true } = {}) {
+export function readWork(get, { kept = () => true, all = (name) => [get(name)].filter((value) => value != null) } = {}) {
   const text = get("text");
+  const authors = all("creator").flatMap(authorsOf);
+  const asked = all("more_link");
+  const further = asked.map(oneLine).filter(Boolean);
   const values = {
     title: oneLine(get("title")),
-    creator: oneLine(get("creator")),
+    creator: authors.join("; "),
     medium: [...MEDIA, ...OLDER].includes(get("medium")) ? get("medium") : "",
     link: oneLine(get("link")),
     body: String(get("body") ?? "").replace(/\r\n?/g, "\n").trim(),
     ...(text != null && { text: String(text).replace(/\r\n?/g, "\n").trim() }),
   };
-  const long = Object.keys(MOST).find((key) => (values[key] ?? "").length > MOST[key]);
+  // a work with no link of its own but others under it is found at the first of those
+  if (!values.link && further.length > 0) values.link = further.shift();
+  const long = Object.keys(MOST).find((key) => (key === "creator" ? authors.some((name) => name.length > MOST.creator) : (values[key] ?? "").length > MOST[key]));
   const paper = PAPER.test(values.link);
+  const reached = further.map(outwardLink);
   const error = !values.title
     ? "A work needs its title."
     : long
-      ? `Keep ${{ body: "the annotation", creator: "the author" }[long] ?? `the ${long}`} under ${MOST[long]} characters.`
-      : paper && !kept(values.link)
-        ? "That PDF is not here. Upload it again, or give a link instead."
-        : values.link && !paper && !outwardLink(values.link)
-          ? "The link should be a web address, beginning with https://, or a PDF uploaded here."
-          : null;
+      ? `Keep ${{ body: "the annotation", creator: "each author" }[long] ?? `the ${long}`} under ${MOST[long]} characters.`
+      : authors.length > MOST_AUTHORS
+        ? `A work can have up to ${MOST_AUTHORS} authors.`
+        : paper && !kept(values.link)
+          ? "That PDF is not here. Upload it again, or give a link instead."
+          : (values.link && !paper && !outwardLink(values.link)) || reached.includes(null) || further.some((link) => link.length > MOST.link)
+            ? "A link should be a web address, beginning with https://, or a PDF uploaded here."
+            : further.length > MOST_LINKS
+              ? `A work can have up to ${MOST_LINKS + 1} links.`
+              : null;
   if (values.link && !paper && !error) values.link = outwardLink(values.link);
+  // what the form says of the further addresses: each as a browser would write it, none twice, and none that is the link itself
+  if (asked.length > 0) values.moreLinks = error ? further.join("\n") : [...new Set(reached)].filter((link) => link !== values.link).join("\n");
   return { values, error };
 }
 
@@ -116,15 +153,27 @@ export function readCuration(get, { work, centre = false }) {
 export const typeOf = (medium) => (medium && medium !== "Other" ? medium : "");
 
 /**
- * Whose a work is, in a word: the family name, which is the last word of the
- * name as it is usually written, or what stands before a comma.
+ * Whose a work is, in a word: the family name of its first author, which is
+ * the last word of the name as it is usually written, or what stands before
+ * a comma. "And others", where that was typed after the name, is no part of it.
  */
 export function surname(creator) {
-  const name = oneLine(creator);
+  const name = (authorsOf(creator)[0] ?? "").replace(/[\s,]+(?:et\.?\s+al\.?|and\s+others)$/i, "");
   if (name.includes(",")) return name.split(",")[0].trim();
   return name.split(" ").pop();
 }
 
-/** whose a work is and what type of thing, as they are written together under its title */
+/** the authors of a work as they are said together: one name, two with "and" between them, more with commas and then "and" */
+export function authorsSaid(creator) {
+  const names = authorsOf(creator);
+  // names written family name first have commas of their own, and are told apart by semicolons
+  if (names.some((name) => name.includes(","))) return names.join("; ");
+  return names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/**
+ * Whose a work is and what type of thing, as they are written together: every author of it;
+ * or `short`, as the list of every piece has it, the family name of the first alone.
+ */
 export const byline = (post, { short = false } = {}) =>
-  [short ? surname(post.creator) : oneLine(post.creator), typeOf(post.medium)].filter(Boolean).join(" · ");
+  [short ? surname(post.creator) : authorsSaid(post.creator), typeOf(post.medium)].filter(Boolean).join(" · ");

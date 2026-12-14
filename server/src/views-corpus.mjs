@@ -1,8 +1,9 @@
 /*
- * The corpus: everything published here drawn about the essay at its
- * centre, in two sections, the foundations and under them the apocrypha,
- * each on a sheet set out as an old survey map is (see map.mjs); and the
- * form a work made elsewhere is added to the foundations or changed with.
+ * The corpus: the essay everything here answers, standing by itself at the
+ * head of the page; under it the foundations, drawn on a sheet set out as
+ * an old survey map is (see map.mjs); and under those the apocrypha, listed
+ * as Editorial lists them. And the form a work made elsewhere is added to
+ * the foundations or changed with.
  */
 
 import { CAPS_SIZE } from "./graph.mjs";
@@ -10,7 +11,7 @@ import { contours, region } from "./map.mjs";
 import { config } from "./config.mjs";
 import { MOST_PAPER_NAME, paperFor } from "./papers.mjs";
 import { annotationOf, asset, csrfField, curationChecks, curationOf, editorField, html, may, notice, page, raw } from "./views.mjs";
-import { MEDIA } from "./works.mjs";
+import { authorsOf, MEDIA, moreLinksOf } from "./works.mjs";
 
 /* drawn from the back forward, so the lines that say most lie on top */
 const EDGE_ORDER = ["descent", "address", "note", "wrote", "link", "commentary"];
@@ -114,8 +115,8 @@ export const drawnAs = (each, marked = false) =>
 const LAND = { width: 2800, height: 1900 };
 
 /*
- * The two sections the whole corpus is drawn in, the foundations over the apocrypha: what each
- * is called, what is said where it has nothing in it yet, and how it is added to.
+ * The two sections of the whole corpus, the foundations over the apocrypha: what each is
+ * called, what is said where it has nothing in it yet, and how it is added to.
  */
 const SECTIONS = {
   foundations: { name: "Foundations", none: "Nothing has been added to the foundations yet.", add: { href: "/submit", label: "Add Foundation" } },
@@ -123,30 +124,47 @@ const SECTIONS = {
 };
 
 /**
- * The corpus. The whole of it is drawn in two sections, one under the
- * other: the foundations, and then the apocrypha, each on a sheet of its
- * own about the essay at the centre, with its name over it and the way to
- * add to it. `sheets` are those that are drawn, each { key, graph }: with
- * `layer` one of the two, that one alone. Behind them all, and still while
- * they pass over her, is the figure the essay at the centre is kept by: she
- * is part of the page and not of either drawing, so she stands where she
- * stands and is the size she is whichever section is shown, however it is
- * zoomed, and while it is arranged.
+ * The corpus. The whole of it is three things, one under the other. First
+ * the essay it is all for, `centre` ({ id, title, hand, motto, claims }),
+ * which stands by itself at the middle of the head of the page: it is its
+ * title, and its claims fold out from under that. Then the foundations,
+ * drawn on a sheet of their own with their name over it and the way to add
+ * to them: `sheets` are what is drawn, each { key, graph }. Then the
+ * apocrypha, `feed`, which are not drawn but listed, as Editorial lists
+ * them and in the same order, with nothing to change them by: each is its
+ * title, which leads to it. With `layer` one of the two, that one alone is
+ * under the essay. Behind them all, and still while they pass over her, is
+ * the figure the essay is kept by: she is part of the page and of none of
+ * them, so she stands where she stands and is the size she is whatever is
+ * shown, however the drawing is zoomed, and while it is arranged.
  *
  * With `focus` ({ id, reach, of }) it is the part of the corpus around one
  * node instead, on one sheet with no name over it. `marked` says that the
  * pieces which both show and tell are marked out, and the rest let fall
  * back; `missing` that a node was asked for which the corpus does not have;
- * `arranging` that its keeper is dragging the titles to where they
- * belong and giving each its shape; and `lit` ({ name, ids }) that the
- * pieces one member wrote are lit up, the corpus otherwise as it is.
+ * `arranging` that its keeper is dragging the titles of the foundations to
+ * where they belong and giving each its shape; and `lit` ({ name, ids })
+ * that the pieces one member wrote are lit up, the corpus otherwise as it is.
  *
- * Each drawing is given the whole width of the page and the height of the
- * window: the page's title lies over the top of the first, the name of each
- * section over its own, and over the bottom corner of each what is done to
- * it, with whatever has been chosen opening above that.
+ * The drawing is given the whole width of the page and the height of the
+ * window: the page's title and the essay lie over the top of it, the name of
+ * its section under those, and over its bottom corner what is done to it,
+ * with whatever has been chosen opening above that.
  */
-export function corpusPage({ session, sheets, counts, people, layer = "all", marked = false, focus = null, missing = false, arranging = false, lit: glowing = null }) {
+export function corpusPage({
+  session,
+  sheets,
+  centre: keystone = null,
+  feed = null,
+  counts,
+  people,
+  layer = "all",
+  marked = false,
+  focus = null,
+  missing = false,
+  arranging = false,
+  lit: glowing = null,
+}) {
   const edits = may(session, "edit");
   // those who publish add to the corpus from here; nobody else adds to it at all
   const publishes = edits || may(session, "write");
@@ -193,11 +211,12 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
     </template>`;
   const view = (shown, href, label) =>
     shown ? html`<strong>${label}</strong>` : html`<a href="${href}">${label}</a>`;
-  const empty = sheets.every(({ graph }) => graph.nodes.length === 0);
   const centre = focus && sheets[0].graph.nodes.find((each) => each.id === focus.id);
   const around = focus?.id ?? null;
-  // the whole corpus is what is drawn in sections, about the figure
+  // the whole corpus is what is set out in sections, about the figure
   const whole = !around;
+  // with nothing published there is nothing to set out, whichever layer was asked for
+  const empty = whole ? counts.posts + counts.commentaries + counts.works === 0 : sheets[0].graph.nodes.length === 0;
   // the pieces that both show and tell can be marked out; it is offered where there is one to mark
   const marking =
     counts.showTell > 0 &&
@@ -287,8 +306,8 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
   /** a section of the whole corpus: its name and the way to add to it, over its drawing */
   const section = (sheet) => {
     const { name, none, add } = SECTIONS[sheet.key];
-    // a section with nothing of its own in it, the essay at the centre apart, says so under its name
-    const bare = sheet.graph.nodes.every((each) => each.main);
+    // a section with nothing in it says so under its name
+    const bare = sheet.graph.nodes.length === 0;
     return html`<section class="corpus__section corpus__section--${sheet.key}" id="${sheet.key}" aria-labelledby="${sheet.key}-title">
       <div class="corpus__section-head">
         <div class="corpus__layer">
@@ -298,6 +317,63 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
         ${publishes && html`<p class="page-head__acts"><a class="button button--small" href="${add.href}">${add.label}</a></p>`}
       </div>
       ${drawing(sheet)}
+    </section>`;
+  };
+
+  /**
+   * The essay at the centre, by itself: its title, and under that, small, whom it is for. Where it has claims they
+   * fold out from under the title, which is then what is pressed; it leads nowhere else from here.
+   */
+  const name = (each) =>
+    html`<span class="keystone__title">${marked && each.showTell && html`<span class="keystone__star" aria-hidden="true">✧</span>`}${each.title}${each.hand &&
+      html`<sup class="hand">${each.hand}</sup>`}${each.claims.trim() && html`<span class="keystone__sign" aria-hidden="true">▾</span>`}</span>
+      <span class="keystone__motto">${each.motto}</span>`;
+  const standing = (each) =>
+    html`<div class="keystone${glowing?.ids.has(each.id) && " is-lit"}" id="${each.id}" data-keystone>
+      ${each.claims.trim()
+        ? html`<details class="keystone__fold">
+            <summary class="keystone__name" title="Claims">${name(each)}</summary>
+            <div class="keystone__claims">
+              <h2 class="keystone__label">Claims</h2>
+              <div class="prose annotation__text">${annotationOf(each.claims)}</div>
+            </div>
+          </details>`
+        : html`<p class="keystone__name">${name(each)}</p>`}
+    </div>`;
+
+  /**
+   * The apocrypha, listed: the table Editorial keeps them in, with only what is read of it. Each row is a
+   * title, with the letter after it that says whose, and is where a link to that piece's place on the corpus leads.
+   */
+  const listing = (pieces) => {
+    const { name: called, none, add } = SECTIONS.apocrypha;
+    const row = (post) =>
+      html`<tr id="p${post.id}" class="${[glowing?.ids.has(`p${post.id}`) && "is-lit", marked && post.show_tell && "is-marked"].filter(Boolean).join(" ")}">
+        <td class="ledger__title">
+          <strong
+            ><a href="/p/${post.id}"
+              >${marked && post.show_tell && html`<span class="ledger__star" aria-hidden="true">✧ </span>`}${post.title
+                ? html`${post.title}${post.hand && html`<sup class="hand">${post.hand}</sup>`}`
+                : html`<span class="ledger__untitled">[Untitled]</span>`}</a
+            ></strong
+          >
+        </td>
+      </tr>`;
+    return html`<section class="corpus__section corpus__section--apocrypha corpus__section--feed" id="apocrypha" aria-labelledby="apocrypha-title">
+      <div class="corpus__feed${marked && " corpus__feed--marked"}${glowing && " corpus__feed--lit"}">
+        ${publishes && html`<p class="page-head__acts page-head__acts--end"><a class="button button--small" href="${add.href}">${add.label}</a></p>`}
+        <table class="members ledger ledger--apocrypha ledger--read">
+          <thead>
+            <tr>
+              <th scope="col" id="apocrypha-title">${called}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pieces.map(row)}
+          </tbody>
+        </table>
+        ${pieces.length === 0 && html`<p class="empty empty--notes ledger__none">${none}</p>`}
+      </div>
     </section>`;
   };
 
@@ -317,7 +393,9 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
           ${contours({ ...LAND, cx: LAND.width / 2, cy: LAND.height / 2 }).map(ring)}
         </svg>`}
         ${whole && !empty && html`<img class="corpus__figure" src="${asset("figure.webp")}" alt="" width="560" height="1015" aria-hidden="true" data-corpus-figure />`}
-        <div class="corpus__head">
+        <div class="corpus__head${whole && " corpus__head--whole"}">
+          ${/* of the whole corpus, the page's title and what is shown stand at the left, and the essay at the middle */ ""}
+          ${whole && raw('<div class="corpus__lead">')}
           <h1 class="page-title page-title--corpus"><span>Corpus</span></h1>
           ${!empty &&
           centre &&
@@ -346,6 +424,8 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
           html`<p class="graph__views graph__lit">
             What <strong>${glowing.name}</strong> wrote is lit · <a href="${corpusHref({ layer, marked })}">Show all alike</a>
           </p>`}
+          ${whole && raw("</div>")}
+          ${whole && !empty && keystone && standing(keystone)}
           ${/* around one piece there are no sections to add to, and both ways of adding stand with the title */ ""}
           ${!whole &&
           publishes &&
@@ -378,7 +458,7 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
               </filter>
             </defs>
           </svg>
-          ${whole ? sheets.map(section) : drawing(sheets[0])}
+          ${whole ? html`${sheets.map(section)} ${feed && listing(feed)}` : drawing(sheets[0])}
         `}
         ${/* with the corpus empty there is still the way to begin it */ ""}
         ${empty &&
@@ -399,8 +479,12 @@ export function corpusPage({ session, sheets, counts, people, layer = "all", mar
  * The form a work made elsewhere is added to the foundations with, or with `post` changed with: its
  * title, whose it is and what type of thing side by side, where it is to be
  * found (a link, or a PDF of it sent up from this device, which is then kept here and stands in
- * the link's place), its annotation, and its own text where the work is kept here whole: an essay,
- * typed in the box a piece is written in. When it was made is not asked. `creators` are
+ * the link's place; and under that any further links), its annotation, and its own text where the
+ * work is kept here whole: an essay, typed in the box a piece is written in. A work may have
+ * several authors, each in a box of its own: the page's script adds a box, and without it they
+ * are typed in the one box with a semicolon between them. The annotation is written as it will
+ * look, with what makes words bold or italic over it (public/work.js); without the script it is
+ * a plain box that takes the marks. When it was made is not asked. `creators` are
  * the authors there are already, to be chosen from or added to. What is added here is published as it is added: only those who keep
  * the corpus add to it, and there is no one to look it over.
  */
@@ -411,6 +495,7 @@ export function workPage({ session, post = null, creators = [], values, error })
     creator: post?.creator || "",
     medium: post?.medium || MEDIA[0],
     link: post?.link || "",
+    moreLinks: moreLinksOf(post).join("\n"),
     body: post?.body || "",
     text: post?.work_text || "",
     ...curationOf(post),
@@ -422,6 +507,12 @@ export function workPage({ session, post = null, creators = [], values, error })
   // a PDF that was sent up stands where the link would: what is seen there is what it is called, not its address
   const paper = paperFor(v.link, { title: v.title });
   const called = values?.paper_name ?? paper?.given ?? "";
+  // every author in a box of its own, and one box where none has been said
+  const authors = authorsOf(v.creator);
+  if (authors.length === 0) authors.push("");
+  const further = String(v.moreLinks || "").split("\n").filter(Boolean);
+  const another = (link, extra = "") =>
+    html`<input class="links__more" name="more_link" type="text" inputmode="url" value="${link}" maxlength="600" autocomplete="off" spellcheck="false" placeholder="https://" aria-label="Another link" ${raw(extra)} />`;
   return page({
     title: editing ? `Edit · ${post.title}` : heading,
     session,
@@ -442,9 +533,14 @@ export function workPage({ session, post = null, creators = [], values, error })
         <input id="title" name="title" value="${v.title}" maxlength="200" autocomplete="off" required />
 
         <div class="form__pair">
-          <div>
+          <div class="authors" data-authors>
             <label for="creator">Author</label>
-            <input id="creator" name="creator" value="${v.creator}" maxlength="160" autocomplete="off" list="creators" />
+            ${authors.map(
+              (name, i) =>
+                html`<input ${i === 0 ? raw('id="creator"') : raw('aria-label="Another author"')} name="creator" value="${name}" maxlength="160" autocomplete="off" list="creators" />`
+            )}
+            ${/* the way to another author's box, which is the script's: it is not there without it */ ""}
+            <button class="link link--quiet form__more" type="button" data-author-add hidden>Add author</button>
             <datalist id="creators">
               ${creators.map((name) => html`<option value="${name}"></option>`)}
             </datalist>
@@ -463,7 +559,6 @@ export function workPage({ session, post = null, creators = [], values, error })
           <input id="link" name="link" type="text" inputmode="url" value="${v.link}" maxlength="600" autocomplete="off" spellcheck="false" placeholder="https://" />
           ${/* a PDF that is kept stands here in the link's place, by what it is called for those who open it, which is typed over there */ ""}
           <div class="paper-kept" data-paper-kept ${!paper && raw("hidden")}>
-            <span class="paper-kept__mark" aria-hidden="true">PDF</span>
             <input
               class="paper-kept__name"
               name="paper_name"
@@ -475,6 +570,8 @@ export function workPage({ session, post = null, creators = [], values, error })
               title="What the PDF is called for those who open it. Left empty, it goes by the work's title."
               data-paper-name
             />
+            ${/* that it is a PDF is said after its name */ ""}
+            <span class="paper-kept__mark" aria-hidden="true">PDF</span>
             <a class="paper-kept__act" href="${paper?.href ?? "#"}" target="_blank" rel="noopener" data-paper-open>Open</a>
             <button class="link paper-kept__act" type="button" data-paper-remove hidden>Remove</button>
           </div>
@@ -482,9 +579,24 @@ export function workPage({ session, post = null, creators = [], values, error })
           <input type="file" accept="application/pdf,.pdf" hidden data-paper-file />
         </div>
         <p class="hint paper-line__said" data-paper-said role="status" hidden></p>
+        ${/* where else it is to be found: a line for each further link, and the way to another, which is the script's. One
+             empty line is always there, so that a page with no script can add a link, and so that the form says what the
+             further links are even when there are none; the script keeps it out of sight until it is asked for */ ""}
+        <div class="links" data-links>
+          ${further.map((link) => another(link))} ${another("", "data-link-spare")}
+          <button class="link link--quiet form__more" type="button" data-link-add hidden>Add another link</button>
+        </div>
 
-        <label for="body">Annotation</label>
-        <textarea id="body" name="body" rows="3" maxlength="20000" data-suggest="people articles">${v.body}</textarea>
+        <label for="body" id="body-label">Annotation</label>
+        ${/* written as it will look, with bold and italic over it, where there is a script: the box is what the form sends */ ""}
+        <div class="rich" data-rich>
+          <div class="rich__bar" role="toolbar" aria-label="Formatting" hidden>
+            <button class="tool" type="button" data-rich-do="bold" title="Bold" aria-label="Bold" aria-pressed="false"><b>B</b></button>
+            <button class="tool" type="button" data-rich-do="italic" title="Italic" aria-label="Italic" aria-pressed="false"><i>I</i></button>
+          </div>
+          <div class="rich__page" data-rich-page role="textbox" aria-multiline="true" aria-labelledby="body-label" spellcheck="true" hidden></div>
+          <textarea id="body" name="body" rows="3" maxlength="20000" data-suggest="people articles">${v.body}</textarea>
+        </div>
 
         ${/* the work itself, where it is kept here whole: written in the box a piece is written in */ ""}
         <label for="text">Text</label>

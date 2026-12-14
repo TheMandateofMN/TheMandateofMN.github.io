@@ -84,12 +84,32 @@ function beforeTheTwentyThird(db) {
  * (Here only, as above.)
  */
 function beforeTheTwentySixth(db) {
+  beforeTheTwentyEighth(db);
   for (const table of NEWEST) db.exec(`DROP TABLE IF EXISTS ${table}`);
   for (const [table, added] of Object.entries(ADDED)) {
     const columns = db.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
     for (const column of added) if (columns.includes(column)) db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
   }
 }
+
+/**
+ * And back to how one stood before the twenty-eighth, which added to a piece how its title is marked
+ * in the list of every piece and what is noted of it there, and to a work where else it is to be
+ * found. (Here only, as above.)
+ */
+function beforeTheTwentyEighth(db) {
+  const columns = db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
+  for (const column of MARKS) if (columns.includes(column)) db.exec(`ALTER TABLE posts DROP COLUMN ${column}`);
+}
+
+/* what the twenty-eighth step added to a piece */
+const MARKS = ["struck", "highlit", "note", "more_links"];
+
+/** what everything() gives, with every piece as it was before the twenty-eighth step */
+const beforeMarks = (kept) => ({
+  ...kept,
+  posts: kept.posts.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !MARKS.includes(column))))),
+});
 
 /* the tables the twenty-first and twenty-second steps added, those the twenty-fourth and twenty-fifth did, and the one the twenty-sixth did */
 const LATER = ["thought_replies", "member_notes", "roles"];
@@ -104,7 +124,7 @@ const ADDED = {
 
 /** what everything() gives, as it was before the twenty-sixth step: without its table, and without what it added to a row */
 const beforePapers = (kept) => {
-  const rest = { ...kept };
+  const rest = beforeMarks(kept);
   for (const table of NEWEST) delete rest[table];
   for (const [table, added] of Object.entries(ADDED)) {
     if (!(table in rest)) continue;
@@ -599,6 +619,7 @@ test("the twenty-seventh step gives a paper that is kept the name others see it 
   assert.ok(latest >= 27);
   db.exec("PRAGMA user_version = 26");
   // (here only, to a scratch database: the forum itself never takes a column away)
+  beforeTheTwentyEighth(db);
   db.exec("ALTER TABLE documents DROP COLUMN title");
   const columns = () => db.prepare(`PRAGMA table_info("documents")`).all().map((column) => column.name);
   assert.ok(!columns().includes("title"));
@@ -621,7 +642,7 @@ test("the twenty-seventh step gives a paper that is kept the name others see it 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter
   assert.deepEqual(Object.keys(after), Object.keys(before));
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
-  const unnamed = { ...after, documents: after.documents.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => column !== "title")))) };
+  const unnamed = { ...beforeMarks(after), documents: after.documents.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => column !== "title")))) };
   assert.deepEqual(unnamed, before);
   // and what it added says nothing yet: a paper goes by its work's title until it is given a name
   for (const paper of rowsOf(after.documents)) assert.equal(paper.title, null, paper.name);
@@ -639,4 +660,71 @@ test("the twenty-seventh step gives a paper that is kept the name others see it 
   assert.deepEqual({ ...kept, documents: [] }, { ...after, documents: [] }, "and nothing else was touched by it");
   forum(`const { documents } = await import("./src/db.mjs"); documents.entitle("abc123.pdf", "");`);
   assert.deepEqual(read(), after);
+});
+
+test("the twenty-eighth step lets a title be marked and noted in the list of every piece and a work be found in more places than one, and changes nothing else", () => {
+  // everything the forum holds by now, as it stood before the step: no piece is marked or noted, and a work has its one link
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 28);
+  db.exec("PRAGMA user_version = 27");
+  // (here only, to a scratch database: the forum itself never takes a column away)
+  beforeTheTwentyEighth(db);
+  const columns = () => db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
+  for (const column of MARKS) assert.ok(!columns().includes(column), column);
+  const before = everything(db);
+  for (const table of ["posts", "users", "roles", "settings", "post_comments", "documents", "house_events", "house_rooms"]) assert.ok(before[table].length > 0, table);
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added to a piece
+  assert.deepEqual(Object.keys(after), Object.keys(before));
+  for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
+  assert.deepEqual(beforeMarks(after), before);
+  // and what it added says nothing yet: no title is marked, nothing is noted, and no work is found anywhere but at its link
+  for (const post of rowsOf(after.posts)) assert.deepEqual([post.struck, post.highlit, post.note, post.more_links], [0, 0, null, null], post.title);
+
+  // started again, the forum changes nothing
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+  // what is done afterwards is kept through another start, and touches nothing else of the piece: not even when it was last changed
+  const piece = rowsOf(after.posts).find((post) => post.kind !== "work");
+  const work = rowsOf(after.posts).find((post) => post.kind === "work");
+  forum(`
+    const { posts } = await import("./src/db.mjs");
+    posts.mark(${piece.id}, { struck: true });
+    posts.mark(${piece.id}, { highlit: true });
+    posts.setNote(${work.id}, "to be read again");
+    posts.describe(${work.id}, { creator: ${JSON.stringify(work.creator)}, medium: ${JSON.stringify(work.medium)}, link: ${JSON.stringify(work.link)}, moreLinks: "https://example.org/one\\nhttps://example.org/two" });
+  `);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept);
+  const marked = rowsOf(kept.posts).find((post) => post.id === piece.id);
+  assert.deepEqual([marked.struck, marked.highlit, marked.note], [1, 1, null]);
+  assert.deepEqual({ ...marked, struck: 0, highlit: 0 }, piece, "marking a title changes nothing else of the piece");
+  const found = rowsOf(kept.posts).find((post) => post.id === work.id);
+  assert.deepEqual([found.note, found.more_links, found.link], ["to be read again", "https://example.org/one\nhttps://example.org/two", work.link]);
+  // a mark is taken off as it was put on, one at a time; and a work that is described again without a word of its further links keeps them
+  forum(`
+    const { posts } = await import("./src/db.mjs");
+    posts.mark(${piece.id}, { struck: false });
+    posts.describe(${work.id}, { creator: ${JSON.stringify(work.creator)}, medium: ${JSON.stringify(work.medium)}, link: ${JSON.stringify(work.link)} });
+  `);
+  const later = read();
+  const unmarked = rowsOf(later.posts).find((post) => post.id === piece.id);
+  assert.deepEqual([unmarked.struck, unmarked.highlit], [0, 1]);
+  assert.equal(rowsOf(later.posts).find((post) => post.id === work.id).more_links, "https://example.org/one\nhttps://example.org/two");
+  assert.deepEqual({ ...later, posts: [] }, { ...after, posts: [] }, "and nothing but the pieces was touched by it");
 });
