@@ -8,12 +8,12 @@ import { csrfMatches } from "./auth.mjs";
 import { config } from "./config.mjs";
 import { posts, users } from "./db.mjs";
 import { allowed, field, form, may, member, numericId, publisher } from "./gate.mjs";
-import { FURTHEST, layout, measured, NARROWEST, scatter, WIDEST } from "./graph.mjs";
+import { FURTHEST, layout, measured, MOTTO, NARROWEST, scatter, WIDEST } from "./graph.mjs";
 import { HttpError, readBody, redirect, send, sendJson } from "./http.mjs";
 import { keepPaper, namePaper, paperOf, sendPaper } from "./papers.mjs";
 import { corpusPage, drawnAs, workPage } from "./views-corpus.mjs";
 import { graphData, neighbourhood, postSaved } from "./weave.mjs";
-import { readCuration, readWork } from "./works.mjs";
+import { authorsOf, readCuration, readWork } from "./works.mjs";
 
 // setting the corpus out takes a moment, so the latest drawings are kept while nothing has changed
 const MOST_DRAWN = 24;
@@ -52,8 +52,27 @@ function withHomes(nodes, { nodes: all, edges }) {
   return nodes.map((node) => ({ ...node, home: homes.get(node.id) }));
 }
 
-/* the two sections the whole corpus is drawn in, in the order they stand on the page */
+/* the two sections of the whole corpus, in the order they stand on the page: the foundations, which are drawn, and the apocrypha, which are listed */
 const SECTIONS = ["foundations", "apocrypha"];
+
+/**
+ * The essay everything is drawn around, as it stands by itself at the head of the whole corpus:
+ * its title, whom it is for, and its claims, which open under it. Nothing, while there is no such essay.
+ */
+function keystone() {
+  const centre = posts.centre();
+  const post = centre && posts.byId(centre.id);
+  return post ? { id: `p${post.id}`, title: post.title, hand: post.hand || "", motto: MOTTO, claims: post.annotation || "", showTell: Boolean(post.show_tell) } : null;
+}
+
+/**
+ * The apocrypha as they are listed on the corpus: what is written here and published, in the
+ * order its keeper has put it in. The essay at the centre is not among them: it stands by itself.
+ */
+const feed = (centre) =>
+  posts
+    .ledger()
+    .filter((post) => post.status === "published" && post.kind !== "work" && post.layer === "apocrypha" && `p${post.id}` !== centre?.id);
 
 const REACHES = { 1: 1, 2: 2, 3: 3, all: Infinity };
 /* the layers by the names they have now, and by those they were once asked for with */
@@ -73,7 +92,7 @@ const LAYERS = {
  */
 function readSubmission(ctx) {
   const get = (name) => ctx.form.get(name);
-  const work = readWork(get, { kept: (link) => Boolean(paperOf(link)) });
+  const work = readWork(get, { kept: (link) => Boolean(paperOf(link)), all: (name) => ctx.form.getAll(name) });
   const curation = may(ctx, "edit") ? readCuration(get, { work: true }) : null;
   return {
     values: { ...work.values, ...curation?.values },
@@ -90,7 +109,9 @@ function nameItsPaper(ctx, link) {
 }
 
 /** the form a work is added or changed with */
-const workView = (ctx, extra = {}) => workPage({ session: ctx.session, creators: posts.creators(), ...extra });
+const workView = (ctx, extra = {}) =>
+  // (the authors there are already, each by themselves: a work of several is kept as all of their names together)
+  workPage({ session: ctx.session, creators: [...new Set(posts.creators().flatMap(authorsOf))], ...extra });
 
 /** saves what a form says of a work that is already there, and publishes it if it was not */
 export function saveWork(ctx, post) {
@@ -185,21 +206,30 @@ export function corpusRoutes(router) {
     const layer = (!around && !arranging && Object.hasOwn(LAYERS, query.get("layer")) && LAYERS[query.get("layer")]) || "all";
     const whole = graphData({ people, apocrypha: layer !== "foundations", foundations: layer !== "apocrypha" });
     const part = around ? neighbourhood(whole, around, REACHES[reach]) : null;
-    // a part of it is set out freely, on one sheet; the whole of it section by section, each layer about
-    // the centre on a sheet of its own, every title where it was put
+    // A part of it is set out freely, on one sheet. Of the whole, the foundations are drawn on a sheet of their
+    // own, every title where it was put: it is set out about the essay at the centre as it always was, so that
+    // each title stands where it stood, and the essay itself is then left out of the drawing, since it stands
+    // by itself at the head of the page. The apocrypha are not drawn but listed.
+    const centre = part ? null : keystone();
+    const shows = (key) => layer === "all" || layer === key;
     const sheets = part
       ? [{ key: null, graph: setOut(part, layout) }]
-      : SECTIONS.filter((key) => layer === "all" || layer === key).map((key) => {
-          const data = graphData({ apocrypha: key === "apocrypha", foundations: key === "foundations" });
+      : SECTIONS.filter((key) => key === "foundations" && shows(key)).map((key) => {
+          const data = graphData({ apocrypha: false, foundations: true });
           const graph = setOut(data, ring);
-          return { key, graph: arranging ? { ...graph, nodes: withHomes(graph.nodes, data) } : graph };
+          const nodes = (arranging ? withHomes(graph.nodes, data) : graph.nodes).filter((node) => !node.main);
+          return { key, graph: { ...graph, nodes } };
         });
+    // (while the foundations are arranged, they are all there is on the page)
+    const listed = !part && !arranging && shows("apocrypha") ? feed(centre) : null;
     send(
       ctx.res,
       200,
       corpusPage({
         session: ctx.session,
         sheets,
+        centre,
+        feed: listed,
         counts: whole.counts,
         people,
         layer,
@@ -275,7 +305,11 @@ export function corpusRoutes(router) {
    * Adding to the foundations a work made elsewhere, which is published as
    * it is added. It is for those who publish here, as writing a new piece is.
    */
-  router.get("/submit", publisher, (ctx) => send(ctx.res, 200, workView(ctx)));
+  router.get("/submit", publisher, (ctx) => {
+    // whoever began a new piece and then said it is of the foundations arrives with the title they had typed
+    const title = (ctx.url.searchParams.get("title") || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    send(ctx.res, 200, workView(ctx, title ? { values: { title } } : {}));
+  });
 
   router.post("/submit", publisher, form, (ctx) => {
     const { values, work, curation, error } = readSubmission(ctx);

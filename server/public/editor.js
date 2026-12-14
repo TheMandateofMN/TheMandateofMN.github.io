@@ -2859,6 +2859,29 @@
     event.returnValue = "";
   });
 
+  /*
+   * A new piece that is said to be of the foundations is a work to be added to them, and the form for that
+   * is gone to at once, with the title that was typed. Whatever else was written is kept in this browser, as
+   * any unsaved writing is, and is offered back where a new piece is next begun.
+   */
+  const layer = form.elements.layer;
+  if (layer?.dataset?.leads) {
+    layer.addEventListener("change", () => {
+      if (layer.value !== "foundations") return;
+      clearTimeout(keeper);
+      keep();
+      leaving = true;
+      const typed = title.value.trim();
+      window.location.assign(typed ? `${layer.dataset.leads}?title=${encodeURIComponent(typed)}` : layer.dataset.leads);
+    });
+    // come back to (with the browser's Back), the form is a new piece's again, of the layer it began as
+    window.addEventListener("pageshow", () => {
+      if (layer.value !== "foundations") return;
+      layer.value = [...layer.options].find((option) => option.defaultSelected)?.value ?? "apocrypha";
+      leaving = false;
+    });
+  }
+
   /* ----------------------------------------------------------- beginning */
 
   try {

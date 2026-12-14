@@ -1,22 +1,23 @@
 /*
- * The corpus. Without this it is its drawings, in each of which every title
- * is a link, under the page's title and over the few things that are done to
- * them. The whole corpus is two drawings, the foundations and under them the
- * apocrypha; a part of it is one. With this, each drawing is given the whole
- * width of the page and the height of the window, so that the essay at its
- * centre stands at the centre of the page, with the title lying over its
- * top and the rest over its bottom corner; it can be zoomed and moved
- * about; and selecting a title says what it is: its name, who made it and
- * what kind of thing it is, and folded under that what is said of it on the
- * corpus (a work's annotation, the claims of the essay at the centre), with
- * the way to its own page, which is where it is changed from. Where a
- * drawing has lines, pointing at a title picks out what it touches.
+ * The corpus. Without this it is the essay it is all for, by itself at the
+ * head of the page, with its claims folded under its title; a drawing, in
+ * which every title is a link, under the page's title and over the few
+ * things that are done to it; and of the whole corpus, under the drawing of
+ * the foundations, the list of the apocrypha. A part of the corpus is one
+ * drawing. With this, a drawing is given the whole width of the page and
+ * the height of the window, with the title lying over its top and the rest
+ * over its bottom corner; it can be zoomed and moved about; and selecting a
+ * title says what it is: its name, who made it and what kind of thing it
+ * is, and folded under that what is said of it on the corpus (a work's
+ * annotation), with the way to its own page, which is where it is changed
+ * from. Where a drawing has lines, pointing at a title picks out what it
+ * touches. The essay's claims open when its title is pressed, and close
+ * again when anything else is.
  *
- * Behind the drawings of the whole corpus is the figure the essay at the
- * centre is kept by. She is not part of either: she is told here where the
- * middle of a drawing comes when it fills the window, and stands there, the
- * same size, while the page is scrolled from one to the other and whatever
- * is done to them.
+ * Behind the whole corpus is the figure the essay is kept by. She is no
+ * part of the drawing: she is told here where the middle of it comes when it
+ * fills the window, and stands there, the same size, while the page is
+ * scrolled past her and whatever is done to it.
  *
  * Those who keep the corpus can also arrange it: the page then comes marked
  * data-arrange, and every title can be dragged to where it belongs (or moved
@@ -30,6 +31,29 @@
 
 (() => {
   "use strict";
+
+  /*
+   * The essay at the head of the whole corpus: its claims fold out from under its title. A page that links to
+   * its place on the corpus (/corpus#p12) arrives with them open; and they close when anything else is pressed,
+   * or with Escape, as a list that was dropped down does.
+   */
+  const keystone = document.querySelector("[data-keystone]");
+  const claims = keystone?.querySelector("details");
+  if (claims) {
+    const asked = () => {
+      if (decodeURIComponent(window.location.hash.slice(1)) === keystone.id) claims.open = true;
+    };
+    asked();
+    window.addEventListener("hashchange", asked);
+    document.addEventListener("pointerdown", (event) => {
+      if (claims.open && !keystone.contains(event.target)) claims.open = false;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !claims.open) return;
+      claims.open = false;
+      claims.querySelector("summary").focus();
+    });
+  }
 
   const graphs = [...document.querySelectorAll("[data-graph]")];
   if (graphs.length === 0) return;
@@ -65,9 +89,9 @@
 
   /*
    * A page that links to a piece's place on the corpus (/corpus#p12) arrives with it chosen, in the
-   * drawing it is of: the essay at the centre is in both, and is chosen among the apocrypha, which
-   * it is one of. The drawing is brought up the window, and the box that says what the piece is is
-   * ringed with light for a moment, so that it is seen.
+   * drawing it is in. The drawing is brought up the window, and the box that says what the piece is is
+   * ringed with light for a moment, so that it is seen. A piece that is not drawn is found by the browser
+   * itself: one of the apocrypha is a row of their list, and the essay stands at the head of the page.
    */
   function arrive() {
     const id = decodeURIComponent(window.location.hash.slice(1));

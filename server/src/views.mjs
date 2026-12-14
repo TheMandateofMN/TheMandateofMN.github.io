@@ -12,8 +12,8 @@ import { markAddress } from "./mark.mjs";
 import { paperFor } from "./papers.mjs";
 import { can, held, isSubAdmin, PERMISSIONS, scribes } from "./permissions.mjs";
 import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, typeset } from "./render.mjs";
-import { isPublished, MOST_REVIEWER, REVIEW, stageName, stageOf, STAGES } from "./status.mjs";
-import { byline, MOST_ANNOTATION, outwardLink } from "./works.mjs";
+import { isPublished, MOST_NOTE, MOST_REVIEWER, REVIEW, stageName, stageOf, STAGES } from "./status.mjs";
+import { byline, MOST_ANNOTATION, moreLinksOf, outwardLink } from "./works.mjs";
 
 class Markup {
   constructor(value) {
@@ -450,7 +450,8 @@ function shelf({ mine, open }) {
 /*
  * The two layers of the corpus, each of which has a table of its own in the list of every piece.
  * How far along a piece is, is said of the apocrypha: the foundations are works made elsewhere,
- * and the few pieces written here that have joined them, and their table has no such column.
+ * and the few pieces written here that have joined them, and where the apocrypha have their
+ * status these have a note, which is whatever its keeper types.
  */
 export const LAYERS = [
   { layer: "apocrypha", name: "Apocrypha", none: "Nothing has been written yet.", status: true, add: { href: "/write", label: "New Piece" } },
@@ -469,11 +470,45 @@ export const layerName = (post) => LAYERS.find(({ layer }) => layer === post.lay
 /* what a piece with no title is called in the list of every piece */
 const UNTITLED = "[Untitled]";
 
+/* the small pictures of the list of every piece: a flag, for what has been said of a piece, and the pen a title is highlighted with */
+const small = (paths, name) =>
+  html`<svg class="${name}" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">${raw(paths)}</svg>`;
+const FLAG = small('<path d="M6.5 21V3.5" /><path class="flag__cloth" d="M6.5 4.5h11l-2.6 3.75 2.6 3.75h-11z" />', "flag__glyph");
+const PEN = small('<path d="m13.5 5 5.5 5.5-7 7-4.6.9-.9-.9.9-4.6z" /><path d="M4 21h16" />', "mark-tool__glyph");
+
+/**
+ * What those who edit have said of a piece and not yet dealt with, as the box that opens from its
+ * flag in the list of every piece shows it: who said each, what they said, and the way to mark it as
+ * dealt with, which takes it out of the box. The page asks for it again whenever one of them changes.
+ */
+export const flagComments = ({ session, remarks }) =>
+  html`${remarks.length > 0 &&
+  html`<ol class="flag__comments">
+    ${remarks.map(
+      (each) =>
+        html`<li class="flag__comment">
+          <div class="flag__who">
+            <strong>${firstName(each.author_name) || "A former member"}</strong>
+            <form method="post" action="/comments/${each.id}/resolve" data-flag-resolve>
+              ${csrfField(session)}
+              <input type="hidden" name="back" value="editorial" />
+              <button class="link link--quiet" type="submit" name="to" value="resolved">Resolve</button>
+            </form>
+          </div>
+          ${each.quote && html`<blockquote class="note__quote remark__quote">${each.quote}</blockquote>`}
+          <div class="flag__words">
+            ${each.body.split(/\n{2,}/).map((paragraph) => html`<p>${raw(escapeHtml(paragraph).replace(/\n/g, "<br>"))}</p>`)}
+          </div>
+        </li>`
+    )}
+  </ol>`}`;
+
 /**
  * Editorial: where the corpus is kept from. Every piece there is, in two
  * tables: the apocrypha, which is what is written here, and the
  * foundations. Each piece of the apocrypha has its status, which its keeper
- * says; every piece has a box that says whether it is published, which is
+ * says; each of the foundations a note in that place, which its keeper
+ * types; every piece has a box that says whether it is published, which is
  * what puts it on the corpus; a box that says whether it is for the wider
  * public; and the way to change it. Each table is in the order its keeper
  * has put it in, which those who edit change by dragging a row. One piece
@@ -482,10 +517,20 @@ const UNTITLED = "[Untitled]";
  * is its id; only that piece has the way to unpin it, and while none is
  * pinned only `centre`, the piece the corpus is drawn around for want of
  * one, has the way to be. A piece with no title is listed as untitled.
+ *
+ * Those who edit can mark a title here, for themselves and one another: it
+ * can be struck through, as something that may be cut or is put off for
+ * now, and it can be highlighted. And each piece has a small flag: it is
+ * raised where something has been said of the piece that is not yet dealt
+ * with (`remarks`, the comments those who edit make to one another), and it
+ * opens a box that shows what was said and takes another comment.
  */
-export function scribePage({ session, pieces, pinned = null, centre = null, projects = null }) {
+export function scribePage({ session, pieces, pinned = null, centre = null, projects = null, remarks = [] }) {
   const edits = may(session, "edit");
   const writes = may(session, "write");
+  // what has been said of each piece and is not yet dealt with
+  const said = new Map();
+  for (const each of remarks) (said.get(each.post_id) || said.set(each.post_id, []).get(each.post_id)).push(each);
   /* a box that is saved as it is ticked: the form sends "0" with it, so that the box left empty is an answer too */
   const box = ({ post, name, on, label, action }) =>
     html`<form method="post" action="${action}" data-tick>
@@ -496,16 +541,50 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
       <button class="link" type="submit">Set</button>
     </form>`;
   const tick = (on, label) => (on ? html`<span class="ledger__yes" title="${label}">✓<span class="visually-hidden">${label}</span></span>` : "");
+  /* one of the two ways a title is marked: a small button after it, pressed while the title is so marked */
+  const marks = (post, name) => {
+    const one = (key, on, label, face) =>
+      html`<form method="post" action="/p/${post.id}/mark" data-mark="${key}">
+        ${csrfField(session)}
+        <input type="hidden" name="${key}" value="${on ? 0 : 1}" />
+        <button class="mark-tool mark-tool--${key}" type="submit" title="${label}" aria-label="${label}: ${name}" aria-pressed="${on ? "true" : "false"}">${face}</button>
+      </form>`;
+    return html`<span class="ledger__marks">
+      ${one("struck", Boolean(post.struck), "Strike through", html`<span aria-hidden="true">S</span>`)}
+      ${one("highlit", Boolean(post.highlit), "Highlight", PEN)}
+    </span>`;
+  };
+  /* the flag of a piece, and the box that opens from it: what has been said of the piece, and where more is said */
+  const flag = (post, name) => {
+    const open = said.get(post.id) ?? [];
+    return html`<details class="flag${open.length > 0 && " is-raised"}" data-flag>
+      <summary class="flag__mark" title="${open.length > 0 ? plural(open.length, "comment") : "Comment"}" aria-label="Comments on ${name}${open.length > 0 && `: ${open.length}`}">
+        ${FLAG}
+      </summary>
+      <div class="flag__box">
+        <div class="flag__list" data-flag-list>${flagComments({ session, remarks: open })}</div>
+        <form class="flag__form" method="post" action="/p/${post.id}/comments" data-flag-form>
+          ${csrfField(session)}
+          <input type="hidden" name="back" value="editorial" />
+          <label class="visually-hidden" for="flag-${post.id}">Comment on ${name}</label>
+          <textarea id="flag-${post.id}" name="body" rows="2" maxlength="${MOST_REMARK}" placeholder="Comment" required></textarea>
+          <p class="flag__send"><button class="remark-form__send" type="submit">Comment</button></p>
+        </form>
+      </div>
+    </details>`;
+  };
   const row = (post, status) => {
     const work = post.kind === "work";
     // those who edit change any piece; those who publish, what is theirs
     const mine = edits || (writes && post.author_id === session.user.id);
     const name = post.title || UNTITLED;
+    // (of a work with several authors, the first alone is named here)
     const by = work && byline(post, { short: true });
     const isPinned = post.id === pinned;
     // while no piece is pinned, the one the corpus is drawn around can be: no other piece has the choice
     const pins = edits && pinned === null && post.id === centre;
-    return html`<tr data-id="${post.id}"${isPinned && raw(' class="is-pinned"')}>
+    const classes = [isPinned && "is-pinned", post.struck && "is-struck", post.highlit && "is-highlit"].filter(Boolean).join(" ");
+    return html`<tr data-id="${post.id}"${classes && raw(` class="${classes}"`)}>
       ${edits &&
       html`<td class="ledger__move">
         ${isPinned ? pinMark("Pinned: it stands first, and the corpus is drawn around it") : grip(name)}
@@ -514,32 +593,50 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
         <strong
           ><a href="/p/${post.id}">${post.title ? html`${post.title}${post.hand && html`<sup class="hand">${post.hand}</sup>`}` : html`<span class="ledger__untitled">${UNTITLED}</span>`}</a></strong
         >
-        ${by && html`<span class="ledger__more">${by}</span>`}
+        ${by && html`<span class="ledger__more">${by}</span>`} ${edits && marks(post, name)}
       </td>
-      ${status &&
-      html`<td class="ledger__status">
-        ${mine
-          ? html`<form method="post" action="/p/${post.id}/status" data-status>
-              ${csrfField(session)}
-              <label class="visually-hidden" for="status-${post.id}">Status of ${name}</label>
-              <select id="status-${post.id}" name="status">
-                ${STAGES.map(({ key, name: label }) => html`<option value="${key}" ${key === stageOf(post) && raw("selected")}>${label}</option>`)}
-              </select>
-              ${/* a piece that needs review says whom it waits for: a box that is there while it waits, with nothing written in it and nothing round it until the row is pointed at */ ""}
-              <input
-                class="ledger__reviewer"
-                name="reviewer"
-                value="${post.reviewer || ""}"
-                maxlength="${MOST_REVIEWER}"
-                aria-label="Who is to review ${name}"
-                autocomplete="off"
-                data-reviewer
-                ${stageOf(post) !== REVIEW && raw("hidden disabled")}
-              />
-              <button class="link" type="submit">Set</button>
-            </form>`
-          : html`${stageName(post)}${stageOf(post) === REVIEW && post.reviewer && html` <span class="ledger__reviewer-name">${post.reviewer}</span>`}`}
-      </td>`}
+      ${status
+        ? html`<td class="ledger__status">
+            ${mine
+              ? html`<div class="ledger__said">
+                  <form id="status-${post.id}-form" method="post" action="/p/${post.id}/status" data-status>
+                    ${csrfField(session)}
+                    <label class="visually-hidden" for="status-${post.id}">Status of ${name}</label>
+                    <select id="status-${post.id}" name="status">
+                      ${STAGES.map(({ key, name: label }) => html`<option value="${key}" ${key === stageOf(post) && raw("selected")}>${label}</option>`)}
+                    </select>
+                    <button class="link" type="submit">Set</button>
+                  </form>
+                  ${/* its flag, between how far along it is and whom it waits for */ ""}
+                  ${edits && flag(post, name)}
+                  ${/* a piece that needs review says whom it waits for: a box that is there while it waits, with nothing written in it and
+                       nothing round it until the row is pointed at. It stands after the flag, and belongs to the form the status is said with */ ""}
+                  <input
+                    class="ledger__reviewer"
+                    form="status-${post.id}-form"
+                    name="reviewer"
+                    value="${post.reviewer || ""}"
+                    maxlength="${MOST_REVIEWER}"
+                    aria-label="Who is to review ${name}"
+                    autocomplete="off"
+                    data-reviewer
+                    ${stageOf(post) !== REVIEW && raw("hidden disabled")}
+                  />
+                </div>`
+              : html`${stageName(post)}${stageOf(post) === REVIEW && post.reviewer && html` <span class="ledger__reviewer-name">${post.reviewer}</span>`}`}
+          </td>`
+        : html`<td class="ledger__status ledger__status--note">
+            ${edits
+              ? html`<div class="ledger__said">
+                  <form method="post" action="/p/${post.id}/note" data-note>
+                    ${csrfField(session)}
+                    <input class="ledger__reviewer ledger__note" name="note" value="${post.note || ""}" maxlength="${MOST_NOTE}" aria-label="Note on ${name}" autocomplete="off" />
+                    <button class="link" type="submit">Set</button>
+                  </form>
+                  ${flag(post, name)}
+                </div>`
+              : post.note}
+          </td>`}
       <td class="ledger__tick">
         ${mine
           ? box({ post, name: "published", on: isPublished(post), label: `${name} is published`, action: `/p/${post.id}/published` })
@@ -574,7 +671,7 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
           <tr>
             ${edits && html`<th class="ledger__move"><span class="visually-hidden">Order</span></th>`}
             <th scope="col">${name}</th>
-            ${status && html`<th scope="col" class="ledger__status">Status</th>`}
+            <th scope="col" class="ledger__status">${status ? "Status" : "Note"}</th>
             <th scope="col" class="ledger__tick">Published</th>
             <th scope="col" class="ledger__tick">Missionaria</th>
             <th scope="col" class="members__actions"><span class="visually-hidden">Actions</span></th>
@@ -879,11 +976,23 @@ const pieceFoot = (session) =>
       : html`<a class="button button--quiet button--small" href="/corpus">Return to Corpus</a>`}
   </p>`;
 
+/* a link as it is read in a list of them: where it leads, without the letters every address begins with */
+const linkSaid = (href) =>
+  clip(
+    String(href)
+      .replace(/^https?:\/\/(www\.)?/i, "")
+      .replace(/\/$/, ""),
+    70
+  );
+
 /**
  * The page of a work made elsewhere, which is all the corpus says of it and nothing more:
- * its title, whose it is and what type of thing, and its annotation, which
- * stands straight under them. Beside the title, the way to where
- * it stands on the corpus and, for those who may, the way to change it.
+ * its title, set as the title of a piece written here is; across from it whose it is and what
+ * type of thing, and under those the way to where it stands on the corpus and, for those who
+ * may, the way to change it; and its annotation, which stands straight under the title. Where
+ * the work is to be found in more places than one, they are listed under that. Under them is
+ * the work itself, where it is kept here: its text, or a PDF of it. Where neither is, a faint
+ * box of no great height holds the place a PDF would have.
  */
 function workArticle({ post, mayEdit, numbers }) {
   const by = byline(post);
@@ -891,28 +1000,42 @@ function workArticle({ post, mayEdit, numbers }) {
   // kept here is that place, and is set out besides where the text of a piece would be
   const paper = paperFor(post.link, { title: post.title });
   const found = paper?.href || (post.link && outwardLink(post.link));
+  // and where else: with more places than one, every one of them is listed, the first among them
+  const further = moreLinksOf(post).map(outwardLink).filter(Boolean);
+  const places = further.length > 0 ? [!paper && post.link && outwardLink(post.link), ...further].filter(Boolean) : [];
   const acts = pieceActs({ post, mayEdit, numbers });
+  const kept = Boolean(post.work_text?.trim());
   return html`<article class="post post--work">
     <header class="post__head post__head--work">
       <div class="work__top">
-        <h1 class="post__title post__title--work">
-          ${found
-            ? html`<a href="${found}" rel="noopener noreferrer" title="Where it is to be found"><cite>${post.title}</cite></a>`
-            : html`<cite>${post.title}</cite>`}
+        <h1 class="post__title post__title--text post__title--work">
+          ${found ? html`<a href="${found}" rel="noopener noreferrer" title="Where it is to be found">${post.title}</a>` : post.title}
         </h1>
-        ${acts.length > 0 && html`<p class="work__acts">${acts}</p>`}
+        ${(by || acts.length > 0) &&
+        html`<div class="work__side">
+          ${by && html`<p class="work__by">${by}</p>`} ${acts.length > 0 && html`<p class="work__acts">${acts}</p>`}
+        </div>`}
       </div>
-      ${by && html`<p class="work__by">${by}</p>`}
       ${annotation(post.body)}
+      ${places.length > 0 &&
+      html`<ul class="work__links" aria-label="Where it is to be found">
+        ${places.map((href) => html`<li><a href="${href}" rel="noopener noreferrer">${linkSaid(href)}</a></li>`)}
+      </ul>`}
     </header>
     ${/* the work itself, where it is kept here whole: read as a piece is */ ""}
-    ${post.work_text?.trim() && html`<div class="prose work__text" data-article>${raw(renderPost(post.work_text))}</div>`}
+    ${kept && html`<div class="prose work__text" data-article>${raw(renderPost(post.work_text))}</div>`}
     ${paper &&
     html`<div class="paper">
       ${/* (it opens at the width of its box, with the list of its pages put away: a browser's own reader is asked for that in the address) */ ""}
       <iframe class="paper__sheet" src="${paper.href}#navpanes=0&amp;pagemode=none&amp;view=FitH" title="${post.title} (PDF)" loading="lazy"></iframe>
       <p class="paper__open"><a href="${paper.href}" target="_blank" rel="noopener">Open the PDF</a></p>
     </div>`}
+    ${/* nothing of the work is kept here yet: the place its PDF would have is held, faintly, and is the way to add one for those who may */ ""}
+    ${!paper &&
+    !kept &&
+    (mayEdit
+      ? html`<a class="paper-place" href="/p/${post.id}/edit"><span>Add a PDF</span></a>`
+      : html`<p class="paper-place"><span>No PDF yet</span></p>`)}
   </article>`;
 }
 
@@ -1378,7 +1501,8 @@ export function writePage({ session, post, on, values, error, centre = false, re
           !commentary &&
           html`<div class="compose__layer">
             <label for="layer">Layer</label>
-            <select id="layer" name="layer">
+            ${/* a new piece said to be of the foundations is a work to be added to them: the script goes to the form for that */ ""}
+            <select id="layer" name="layer" ${!editing && raw('data-leads="/submit"')}>
               ${LAYERS.map(({ layer, name }) => html`<option value="${layer}" ${layer === v.layer && raw("selected")}>${name}</option>`)}
             </select>
           </div>`}
