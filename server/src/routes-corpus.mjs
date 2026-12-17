@@ -1,17 +1,19 @@
 /*
- * The corpus and what it is made of besides the writing: the drawing of it
- * all, where each title stands on it and the shape it has there, the works
- * of the foundations, and the essay it is drawn around.
+ * The corpus and what it is made of besides the writing: its claims, the
+ * drawing of the foundations, where each title stands on it and the shape it
+ * has there, the works themselves, and what the admins change of all that
+ * where it stands (Editor Mode).
  */
 
 import { csrfMatches } from "./auth.mjs";
 import { config } from "./config.mjs";
+import { asBullets, claimSources, claimsOf, withClaims } from "./claims.mjs";
 import { posts, users } from "./db.mjs";
-import { allowed, field, form, may, member, numericId, publisher } from "./gate.mjs";
-import { FURTHEST, layout, measured, MOTTO, NARROWEST, scatter, WIDEST } from "./graph.mjs";
-import { HttpError, readBody, redirect, send, sendJson } from "./http.mjs";
+import { admin, field, form, isAdmin, may, member, publisher } from "./gate.mjs";
+import { FURTHEST, layout, measured, NARROWEST, scatter, WIDEST } from "./graph.mjs";
+import { HttpError, readBody, redirect, send, sendJson, wantsJson } from "./http.mjs";
 import { keepPaper, namePaper, paperOf, sendPaper } from "./papers.mjs";
-import { corpusPage, drawnAs, workPage } from "./views-corpus.mjs";
+import { corpusPage, drawnAs, nodeForm, workPage } from "./views-corpus.mjs";
 import { graphData, neighbourhood, postSaved } from "./weave.mjs";
 import { authorsOf, readCuration, readWork } from "./works.mjs";
 
@@ -23,7 +25,7 @@ function setOut({ nodes, edges }, how) {
   const key = JSON.stringify([
     how.name,
     // whatever a node's place or the room it takes is worked out from
-    nodes.map((node) => [node.id, node.kind, node.layer, node.label, node.weight, node.main, node.hand, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.wrap, node.caps]),
+    nodes.map((node) => [node.id, node.kind, node.layer, node.label, node.weight, node.main, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.wrap, node.caps]),
     edges,
   ]);
   let sheet = drawn.get(key);
@@ -52,39 +54,39 @@ function withHomes(nodes, { nodes: all, edges }) {
   return nodes.map((node) => ({ ...node, home: homes.get(node.id) }));
 }
 
-/* the two sections of the whole corpus, in the order they stand on the page: the foundations, which are drawn, and the apocrypha, which are listed */
-const SECTIONS = ["foundations", "apocrypha"];
-
 /**
- * The essay everything is drawn around, as it stands by itself at the head of the whole corpus:
- * its title, whom it is for, and its claims, which open under it. Nothing, while there is no such essay.
+ * The claims, as they stand at the head of the corpus: the bullets of the text of the Claims
+ * piece, which is the piece pinned in Editorial. Nothing while no piece is pinned, or while it is
+ * not published, unless it is being kept (`editing`): the admins see it as it is. Where the
+ * text has no bullets yet, what was once kept as the claims in a box of their own stands in for
+ * them (`borrowed`), until they are saved into the text.
  */
-function keystone() {
-  const centre = posts.centre();
-  const post = centre && posts.byId(centre.id);
-  return post ? { id: `p${post.id}`, title: post.title, hand: post.hand || "", motto: MOTTO, claims: post.annotation || "", showTell: Boolean(post.show_tell) } : null;
+function claimed({ editing = false } = {}) {
+  const post = posts.pinned();
+  if (!post || (post.status !== "published" && !editing)) return null;
+  const own = claimsOf(post.body);
+  const kept = own.length === 0 ? asBullets(post.annotation) : "";
+  return {
+    id: post.id,
+    published: post.status === "published",
+    items: own.length > 0 ? own : claimsOf(kept),
+    // each run of bullets as it is written, which is what is typed over in Editor Mode
+    sources: own.length > 0 ? claimSources(post.body) : kept ? [kept] : [],
+    base: post.updated_at,
+    borrowed: own.length === 0 && Boolean(kept),
+  };
 }
 
 /**
  * The apocrypha as they are listed on the corpus: what is written here and published, in the
- * order its keeper has put it in. The essay at the centre is not among them: it stands by itself.
+ * order its keeper has put it in. The Claims piece is not among them: it has a section of its own.
  */
-const feed = (centre) =>
-  posts
-    .ledger()
-    .filter((post) => post.status === "published" && post.kind !== "work" && post.layer === "apocrypha" && `p${post.id}` !== centre?.id);
+function feed() {
+  const pinned = posts.pinned()?.id ?? null;
+  return posts.ledger().filter((post) => post.status === "published" && post.kind !== "work" && post.layer === "apocrypha" && post.id !== pinned);
+}
 
 const REACHES = { 1: 1, 2: 2, 3: 3, all: Infinity };
-/* the layers by the names they have now, and by those they were once asked for with */
-const LAYERS = {
-  all: "all",
-  foundations: "foundations",
-  apocrypha: "apocrypha",
-  antecedents: "foundations",
-  succession: "apocrypha",
-  lineages: "foundations",
-  written: "apocrypha",
-};
 
 /**
  * What a form says of a work, with what those who edit say of it besides. A
@@ -147,7 +149,8 @@ function readPlaces(value) {
     const found = /^p([1-9]\d{0,14}):(-?\d{1,5}(?:\.\d{1,2})?),(-?\d{1,5}(?:\.\d{1,2})?)$/.exec(word);
     if (!found) throw new HttpError(400, "Those places could not be read.");
     const post = posts.byId(Number(found[1]));
-    if (!post || post.status !== "published") continue;
+    // (a work that is not published is drawn in Editor Mode, and keeps the place it is given there)
+    if (!post || (post.status !== "published" && post.kind !== "work")) continue;
     const within = (n) => Math.min(FURTHEST, Math.max(-FURTHEST, Number(n)));
     places.push({ id: post.id, x: within(found[2]), y: within(found[3]) });
   }
@@ -165,22 +168,25 @@ function readShapes(value) {
     const found = /^p([1-9]\d{0,14}):(\d{1,3})$/.exec(word);
     if (!found) throw new HttpError(400, "Those shapes could not be read.");
     const post = posts.byId(Number(found[1]));
-    if (!post || post.status !== "published") continue;
+    if (!post || (post.status !== "published" && post.kind !== "work")) continue;
     const w = Number(found[2]);
     shapes.push({ id: post.id, w: w === 0 ? null : Math.min(WIDEST, Math.max(NARROWEST, w)) });
   }
   return shapes;
 }
 
+/** a work as it is drawn in Editor Mode, the ones that are not published among them: the node of that id, if there is one */
+const workNode = (id) => graphData({ drafts: true }).nodes.find((each) => each.id === `p${id}` && each.kind === "work");
+
 export function corpusRoutes(router) {
   /**
-   * The whole corpus, in its two sections, of which ?layer=foundations or
-   * ?layer=apocrypha draws one alone; or with ?around=p12 (a post or a work) or ?around=u3 (a
-   * member) the part of it within ?reach= steps of that node, of which
-   * ?show=people draws the members in. ?mark=show-tell marks the pieces that
-   * both show and tell, and lets the rest fall back. With ?arrange=1, for
-   * those who edit, the titles of the whole can be dragged to where they
-   * belong, several at once, and each given its shape.
+   * The corpus: its claims, the foundations drawn, and the apocrypha listed, on one page; or
+   * with ?around=p12 (a post or a work) or ?around=u3 (a member) the part of it within ?reach=
+   * steps of that node, of which ?show=people draws the members in. ?mark=show-tell marks the
+   * pieces that both show and tell, and lets the rest fall back; ?by=name lights up what that
+   * member wrote. With ?edit=1, for the admins and for nobody else, it is in Editor Mode: the
+   * claims are typed over where they stand, the titles of the foundations dragged to where
+   * they belong and changed from their panels, and each section added to.
    */
   router.get("/corpus", member, (ctx) => {
     const query = ctx.url.searchParams;
@@ -189,10 +195,11 @@ export function corpusRoutes(router) {
     // the members are drawn about a piece or about one of themselves, never in the whole; and a member
     // can only be looked around with the members showing
     const people = Boolean(around) && (query.get("show") === "people" || around[0] === "u");
-    const arranging = !around && query.get("arrange") === "1" && may(ctx, "edit");
+    // (the corpus was arranged from ?arrange=1, which is still understood)
+    const editing = !around && (query.get("edit") === "1" || query.get("arrange") === "1") && isAdmin(ctx);
     // ?by=name lights up what that member wrote, in the whole corpus as it is: the pieces written here that are
     // theirs, and not what they put here for someone else or the works they added, which somebody else made
-    const author = !around && !arranging && query.get("by") ? users.byUsername(query.get("by")) : null;
+    const author = !around && !editing && query.get("by") ? users.byUsername(query.get("by")) : null;
     const lit = author && {
       name: author.name,
       ids: new Set(
@@ -202,41 +209,35 @@ export function corpusRoutes(router) {
           .map((post) => `p${post.id}`)
       ),
     };
-    // every title is there to be dragged, whichever layer was being looked at
-    const layer = (!around && !arranging && Object.hasOwn(LAYERS, query.get("layer")) && LAYERS[query.get("layer")]) || "all";
-    const whole = graphData({ people, apocrypha: layer !== "foundations", foundations: layer !== "apocrypha" });
+    const whole = graphData({ people });
     const part = around ? neighbourhood(whole, around, REACHES[reach]) : null;
     // A part of it is set out freely, on one sheet. Of the whole, the foundations are drawn on a sheet of their
-    // own, every title where it was put: it is set out about the essay at the centre as it always was, so that
-    // each title stands where it stood, and the essay itself is then left out of the drawing, since it stands
-    // by itself at the head of the page. The apocrypha are not drawn but listed.
-    const centre = part ? null : keystone();
-    const shows = (key) => layer === "all" || layer === key;
-    const sheets = part
-      ? [{ key: null, graph: setOut(part, layout) }]
-      : SECTIONS.filter((key) => key === "foundations" && shows(key)).map((key) => {
-          const data = graphData({ apocrypha: false, foundations: true });
-          const graph = setOut(data, ring);
-          const nodes = (arranging ? withHomes(graph.nodes, data) : graph.nodes).filter((node) => !node.main);
-          return { key, graph: { ...graph, nodes } };
-        });
-    // (while the foundations are arranged, they are all there is on the page)
-    const listed = !part && !arranging && shows("apocrypha") ? feed(centre) : null;
+    // own, every title where it was put: it is set out about the Claims piece, as it always was, so that each
+    // title stands where it stood, and that piece is then left out of the drawing, since its claims stand at
+    // the head of the page. The apocrypha are not drawn but listed. In Editor Mode the works that are not
+    // published are drawn too.
+    const drawnOf = () => {
+      const data = graphData({ apocrypha: false, foundations: true, drafts: editing });
+      const graph = setOut(data, ring);
+      const nodes = (editing ? withHomes(graph.nodes, data) : graph.nodes).filter((node) => !node.main);
+      const left = new Set(graph.nodes.filter((node) => node.main).map((node) => node.id));
+      return { key: "foundations", graph: { ...graph, nodes, edges: graph.edges.filter((edge) => !left.has(edge.from) && !left.has(edge.to)) } };
+    };
     send(
       ctx.res,
       200,
       corpusPage({
         session: ctx.session,
-        sheets,
-        centre,
-        feed: listed,
+        sheets: part ? [{ key: null, graph: setOut(part, layout) }] : [drawnOf()],
+        claims: part ? null : claimed({ editing }),
+        feed: part ? null : feed(),
         counts: whole.counts,
         people,
-        layer,
-        marked: !arranging && query.get("mark") === "show-tell" && whole.counts.showTell > 0,
+        marked: !editing && query.get("mark") === "show-tell" && whole.counts.showTell > 0,
         focus: part ? { id: around, reach, of: whole.nodes.length } : null,
         missing: Boolean(around && !part),
-        arranging,
+        editing,
+        saved: editing && query.get("saved") === "1",
         lit: lit && lit.ids.size > 0 ? lit : null,
       })
     );
@@ -245,9 +246,10 @@ export function corpusRoutes(router) {
   /**
    * Keeps where the titles of the corpus were dragged to, and the shapes they were given; or
    * with `reset`, lets them all go back to where they would stand by themselves, as they would
-   * be broken there.
+   * be broken there. Until this is done the corpus everyone reads is as it was last kept. It
+   * is the admins', as all of Editor Mode is.
    */
-  router.post("/corpus/arrange", allowed("edit"), form, (ctx) => {
+  router.post("/corpus/arrange", admin, form, (ctx) => {
     if (field(ctx, "reset")) posts.unplace();
     else {
       // both are read before either is kept, so that what cannot be read keeps nothing
@@ -256,18 +258,19 @@ export function corpusRoutes(router) {
       posts.place(places);
       posts.shape(shapes);
     }
-    redirect(ctx.res, "/corpus");
+    redirect(ctx.res, field(ctx, "reset") ? "/corpus?edit=1" : "/corpus?edit=1&saved=1");
   });
 
   /**
    * How one title would be drawn with ?w= letters to the line, or with ?w=0 as it would be
-   * broken by itself: what the page asks while a title is being shaped, so that it is seen as
-   * it will be kept. With ?step=-1 or ?step=1 it is the next shape narrower or wider than that
-   * which breaks its lines differently, if there is one. Nothing is kept by asking.
+   * broken by itself: what the page asks while a title is being shaped, and after what it says
+   * was changed, so that it is seen as it will be kept. With ?step=-1 or ?step=1 it is the next
+   * shape narrower or wider than that which breaks its lines differently, if there is one.
+   * Nothing is kept by asking.
    */
-  router.get("/corpus/shape", allowed("edit"), (ctx) => {
+  router.get("/corpus/shape", admin, (ctx) => {
     const query = ctx.url.searchParams;
-    const node = graphData().nodes.find((each) => each.id === query.get("id") && each.kind !== "person");
+    const node = graphData({ drafts: true }).nodes.find((each) => each.id === query.get("id") && each.kind !== "person");
     if (!node || !/^\d{1,3}$/.test(query.get("w") || "")) throw new HttpError(400, "That shape could not be read.");
     const asked = Number(query.get("w"));
     let wrap = asked === 0 ? null : Math.min(WIDEST, Math.max(NARROWEST, asked));
@@ -291,6 +294,53 @@ export function corpusRoutes(router) {
       ...room,
       drawn: String(drawnAs({ ...shaped, ...room })),
     });
+  });
+
+  /**
+   * What the panel of a work says of it in Editor Mode, saved where the work stands: its
+   * title, what type of thing it is, whether it is published, and its notes. Whose it is and
+   * where it is found are not asked here, and stay as they are kept. The page's script is
+   * answered with the work as it now is: its panel again, and what its title says of it.
+   */
+  router.post("/corpus/node", admin, form, (ctx) => {
+    const post = /^[1-9]\d{0,14}$/.test(field(ctx, "id")) ? posts.byId(Number(field(ctx, "id"))) : null;
+    if (!post || post.kind !== "work") throw new HttpError(404, "That work is no longer here.");
+    // (only what the panel asks is read: the rest is not the form's to say, and is not looked at)
+    const said = readWork((name) => (["title", "medium", "body"].includes(name) ? ctx.form.get(name) : null));
+    if (said.error) throw new HttpError(422, said.error);
+    const published = ctx.form.getAll("published").includes("1");
+    // a work that is published from here is taken to be completed, as one published from its own form is
+    posts.update(post.id, {
+      title: said.values.title,
+      body: said.values.body,
+      status: published ? "published" : "draft",
+      stage: published && post.status !== "published" ? "finished" : null,
+    });
+    posts.describe(post.id, { creator: post.creator, medium: said.values.medium, link: post.link });
+    postSaved(post.id, { by: ctx.session.user.id });
+    if (!wantsJson(ctx.req)) return redirect(ctx.res, "/corpus?edit=1");
+    const each = workNode(post.id);
+    sendJson(ctx.res, 200, { name: each.name, by: each.by, detail: each.detail, draft: each.draft, wrap: each.wrap ?? 0, form: String(nodeForm({ session: ctx.session, each })) });
+  });
+
+  /**
+   * The claims, typed over where they stand in Editor Mode: `claims` is what each run of
+   * bullets in the text of the Claims piece now says, and those lines of the text are changed
+   * and no others. It is saved as any change to that piece is, and kept as a wording of it.
+   */
+  router.post("/corpus/claims", admin, form, (ctx) => {
+    const post = posts.pinned();
+    if (!post) throw new HttpError(404, "No piece is pinned as the Claims.");
+    const changed = "The Claims piece was changed while you were writing. Go back, copy what you typed, load the corpus again and put it in.";
+    if (field(ctx, "base") !== post.updated_at) throw new HttpError(409, changed);
+    const typed = ctx.form.getAll("claims").map((value) => String(value).replace(/\r\n?/g, "\n"));
+    const body = withClaims(post.body, typed);
+    if (body === null) throw new HttpError(409, changed);
+    if (body !== post.body) {
+      posts.update(post.id, { title: post.title, body, status: post.status });
+      postSaved(post.id, { by: ctx.session.user.id, summary: "Claims" });
+    }
+    redirect(ctx.res, "/corpus?edit=1#claims");
   });
 
   // the corpus was the graph, and is still looked for there

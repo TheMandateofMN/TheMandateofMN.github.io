@@ -705,7 +705,7 @@ code {
 /* the list of every piece has a column for each thing that is said of one, and is given the room for them and for a long
    title: a little less than it could have, so that the ends of its rows stand clear of the leaves */
 .leaf--ledger {
-  --column: calc(62rem + 2 * var(--gutter));
+  --column: calc(66rem + 2 * var(--gutter));
 }
 
 /* and it is set a size smaller than a page that is read, in everything: it is a list to be looked down, and
@@ -713,6 +713,8 @@ code {
 .column--ledger {
   --text-small: 0.9rem;
   --text-caps: 0.76rem;
+  /* (its title stands half as far under the menu as a page's does: the list is what the page is) */
+  padding-top: calc(var(--page-top) / 2);
   font-size: 1.04rem;
 }
 
@@ -1824,46 +1826,46 @@ code {
 }
 
 /*
- * The whole corpus is the essay it is all for, by itself at the head of the page; under it the
- * foundations, drawn, with their name over them; and under those the apocrypha, listed. Without
- * the script the page's title stands over the drawing and what is done to it under it, as on any
- * page. With it the drawing is given the width of the page and the height of the window: the
- * page's title and the essay lie over the top of it, the section's name and the way to add to
- * it under those, and over its bottom right-hand corner what is done to it, with whatever has
- * been chosen opening above that.
+ * The whole corpus is one page of three sections, each under its name: the claims, a list; the
+ * foundations, drawn; and the apocrypha, listed. The page's title, the names of the sections,
+ * the claims and the list all begin at the same place, the left of one column down the middle of
+ * the page (`--inner`); the drawing has the whole width of the page under its name. With the
+ * script the drawing is given nearly the height of the window, and over its bottom right-hand
+ * corner whatever has been chosen opens.
  */
 .corpus {
   position: relative;
-  /* where the middle of a drawing comes in the window, and how tall a drawing is: corpus.js says, and these are near it */
-  --figure-y: 53vh;
+  --inner: 62rem;
+  /* how tall a drawing is: corpus.js says, and this is near it */
   --sheet-height: 84vh;
+  --text-small: 0.9rem;
 }
 
-/* the page's title, with what is shown under it: at the middle of the page where a part of the corpus is drawn */
+/* the page's title at the left, with what is shown under it; and at the right, for the admins, the switch Editor Mode is turned on with */
 .corpus__head {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  padding: var(--page-top) 0 1rem;
-  text-align: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  max-width: var(--inner);
+  margin-inline: auto;
+  padding: var(--page-top) 0 1.6rem;
 }
 
 .corpus__head .page-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
   margin: 0;
   font-size: clamp(1.55rem, 4vw, 1.8rem);
   line-height: 1.05;
   letter-spacing: 0.01em;
 }
 
-.corpus__head .page-head__acts {
-  justify-content: center;
-  gap: 0.7rem 1.1rem;
-  margin-top: 0.5rem;
+.corpus__lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
 .corpus__head .graph__views {
@@ -1876,198 +1878,101 @@ code {
   font-size: 0.58rem;
 }
 
-.corpus.is-live .corpus__head {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding-bottom: 0;
-  /* what lies over the drawing lets the hand through to it, but for its own links and buttons */
-  pointer-events: none;
-}
-
-.corpus.is-live .corpus__head :is(a, button),
-.corpus.is-live .corpus__section-head :is(a, button) {
-  pointer-events: auto;
+.corpus > .notice,
+.corpus > .empty {
+  max-width: var(--inner);
+  margin-inline: auto;
 }
 
 /*
- * Of the whole corpus the page's title and what is shown stand at the left, and at the middle, by
- * itself, is the essay everything here answers: its title, the largest thing on the page, with
- * whom it is for under it. Its claims fold out from under the title, over whatever is below.
+ * The switch: a track with a knob in it, and its name after. It is a link, since it leads to the
+ * same page in the other mode; turned on, the track is filled and the knob has crossed it.
  */
-.corpus__head--whole {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: start;
-  gap: 0.9rem 1.5rem;
-  text-align: left;
-}
-
-.corpus__lead {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-  min-width: 0;
-}
-
-.corpus__head--whole .page-title {
-  justify-content: flex-start;
-}
-
-.keystone {
-  position: relative;
-  grid-column: 2;
-  text-align: center;
-}
-
-.keystone__name {
-  display: flex;
-  flex-direction: column;
+.switch {
+  flex: none;
+  display: inline-flex;
   align-items: center;
-  gap: 0.05rem;
-  margin: 0;
-  color: var(--leaf);
-}
-
-.keystone__fold > summary {
-  list-style: none;
-  border-radius: 3px;
-  cursor: pointer;
-}
-
-.keystone__fold > summary::-webkit-details-marker {
-  display: none;
-}
-
-.keystone__title {
-  font-size: clamp(1.7rem, 4.4vw, 2.15rem);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: 0.005em;
-}
-
-.keystone__fold > summary:hover .keystone__title {
-  color: var(--leaf-light);
-}
-
-/* the sign that something opens under the title: small, after it, and turned over while it is open */
-.keystone__sign {
-  display: inline-block;
-  margin-left: 0.4rem;
-  font-size: 0.5em;
-  font-weight: 400;
-  vertical-align: 0.25em;
-  transition: transform 140ms ease;
-}
-
-.keystone__fold[open] .keystone__sign {
-  transform: rotate(180deg);
-}
-
-.keystone__star {
-  margin-right: 0.3rem;
-  font-size: 0.6em;
-  vertical-align: 0.5em;
-}
-
-.keystone__motto {
-  font-size: 0.92rem;
-  font-style: italic;
-  letter-spacing: 0.01em;
-  opacity: 0.78;
-}
-
-/* its claims: a sheet let down from under the title, at the middle of the page, as tall as they are and no taller than the window spares */
-.keystone__claims {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 0.7rem);
-  left: 50%;
-  width: min(36rem, calc(100vw - 2 * var(--gutter)));
-  max-height: min(66vh, 40rem);
-  padding: 1rem 1.4rem 1.2rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: 4px;
-  background: var(--paper-light);
-  box-shadow: 0 18px 44px rgb(var(--shade) / 0.24);
-  overflow: auto;
-  text-align: left;
-  transform: translateX(-50%);
-}
-
-.keystone__label {
-  margin: 0 0 0.5rem;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
   font-size: var(--text-caps);
-  font-weight: 400;
   letter-spacing: var(--tracking);
+  text-decoration: none;
   text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.switch__track {
+  box-sizing: border-box;
+  display: inline-block;
+  width: 2.15rem;
+  height: 1.2rem;
+  padding: 2px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--paper-light);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.switch__knob {
+  display: block;
+  width: calc(1.2rem - 6px);
+  height: calc(1.2rem - 6px);
+  border-radius: 50%;
+  background: var(--ink-soft);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.switch:hover {
+  color: var(--ink);
+}
+
+.switch.is-on {
   color: var(--accent);
 }
 
-.keystone__claims .annotation__text {
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
+.switch.is-on .switch__track {
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
-.corpus.is-live .corpus__head :is(summary, .keystone__claims) {
-  pointer-events: auto;
+.switch.is-on .switch__knob {
+  background: var(--paper-light);
+  transform: translateX(0.95rem);
 }
 
-/* on a narrow page the essay goes under the page's title, still at the middle */
-@media (max-width: 46rem) {
-  .corpus__head--whole {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .keystone {
-    grid-column: 1;
-    justify-self: center;
+@media (prefers-reduced-motion: reduce) {
+  .switch__track,
+  .switch__knob {
+    transition: none;
   }
 }
 
-/* with nothing drawn under it (the apocrypha alone are shown), the head stands in the page as any does */
-.corpus.is-live .corpus__head:has(+ .corpus__section--feed),
-.corpus.is-live .corpus__head:has(+ svg + .corpus__section--feed) {
-  position: static;
-  padding-bottom: 1rem;
-}
-
-.corpus.is-live > .notice {
-  position: absolute;
-  z-index: 2;
-  top: calc(var(--page-top) + 7.5rem);
-  left: 0;
-}
-
-/* a section of the whole corpus: one of its two layers, with its name at one end of a line and the way to add to it at the other */
+/* a section of the whole corpus, with its name at one end of a line and in Editor Mode the way to add to it at the other */
 .corpus__section {
   position: relative;
 }
 
 .corpus__section + .corpus__section {
-  margin-top: 2.5rem;
+  margin-top: 2.4rem;
 }
 
 .corpus__section-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1.5rem;
-  padding: 0 0 0.9rem;
+  max-width: var(--inner);
+  margin-inline: auto;
+  padding: 0 0 0.8rem;
 }
 
 .corpus__section-head .page-head__acts {
   flex: none;
-  margin-left: auto;
+  margin: 0 0 0 auto;
 }
 
-/* its name, in spaced capitals, as the name of a region is lettered across a map */
+/* its name, in spaced capitals, as the name of a region is lettered across a map: every section's is set the same */
 .corpus__layer-name {
   margin: 0;
   font-size: 0.88rem;
@@ -2085,26 +1990,95 @@ code {
   color: var(--ink-soft);
 }
 
-/* with the script, the name lies over the top of the section's own drawing; the first section's stands level with the page's title */
-.corpus.is-live .corpus__section + .corpus__section {
-  margin-top: 0;
+/* the claims: a list of plain words, with the way to the text they are the bullets of under it */
+.claims__read,
+.claims__form {
+  max-width: var(--inner);
+  margin-inline: auto;
+}
+
+.claims,
+.claims__under {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+
+.claims {
+  max-width: 46rem;
+  list-style: disc;
+  font-size: 1.04rem;
+  line-height: 1.45;
+}
+
+.claims li {
+  margin: 0.32rem 0;
+  padding-left: 0.15rem;
+}
+
+.claims li::marker {
+  color: var(--accent);
+}
+
+.claims__under {
+  margin-top: 0.2rem;
+  list-style: circle;
+}
+
+.claims__more {
+  margin: 0.9rem 0 0;
+  font-size: var(--text-small);
+}
+
+/* in Editor Mode they are typed over where they stand: the bullets as they are written in the text */
+.claims__form textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.claims__form .hint {
+  max-width: 46rem;
+  margin: 0 0 0.6rem;
+  font-size: var(--text-small);
+  color: var(--ink-soft);
+}
+
+.claims__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.1rem;
+  margin: 0.2rem 0 0;
+  font-size: var(--text-small);
+}
+
+.claims__acts .button {
+  margin: 0;
 }
 
 /*
  * The apocrypha, listed under the foundations: the table Editorial keeps them in, at its width and in
- * its sizes, with only the titles in it. It is part of the page whatever is drawn over it, and the
- * figure stands behind it as she does behind the drawing.
+ * its sizes. Each row is a title, and under it in softer ink the opening of the piece, on one line and
+ * cut short where the line ends.
  */
-.corpus .corpus__section--feed,
-.corpus.is-live .corpus__section + .corpus__section--feed {
-  margin-top: 3rem;
+.corpus .corpus__section--feed {
   padding-bottom: 3rem;
 }
 
 .corpus__feed {
-  --text-small: 0.9rem;
   --text-caps: 0.76rem;
-  max-width: 62rem;
+  max-width: var(--inner);
   margin-inline: auto;
   font-size: 1.04rem;
 }
@@ -2113,17 +2087,36 @@ code {
   margin-bottom: 0;
 }
 
-.corpus__feed .ledger + .ledger__none {
-  margin: 0.9rem 0 0;
+/* (it has no headings: the name of the section stands over it, and the first row is ruled above as every row is below) */
+.ledger--read tbody tr:first-child td {
+  border-top: 1px solid var(--rule);
 }
 
-.ledger--read td {
-  padding-block: 0.3rem 0.34rem;
+.ledger.ledger--read td {
+  height: auto;
+  padding: 0.5rem 0 0.55rem;
 }
 
 .ledger--read th:last-child,
 .ledger--read td:last-child {
   width: auto;
+}
+
+.ledger--read .ledger__title strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed__excerpt {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-small);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
 }
 
 /* the row a link to a piece's place on the corpus leads to */
@@ -2148,47 +2141,14 @@ code {
 }
 
 @media (max-width: 40rem) {
-  /* (its one heading is its name, and is kept where a narrow page puts the headings of a table away) */
-  .members.ledger--read thead {
-    position: static;
-    display: block;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-  }
-
-  .members.ledger--read thead tr {
-    display: block;
-    padding: 0 0 0.5rem;
-    border-bottom: 0;
-  }
-
-  .members.ledger--read th {
+  .ledger.ledger--read tbody tr {
     display: block;
     padding: 0;
-    border: 0;
   }
 
-  .ledger.ledger--read tbody tr {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0.45rem 0 0.5rem;
+  .ledger.ledger--read td {
+    display: block;
   }
-}
-
-.corpus.is-live .corpus__section-head {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: 1.5rem 0 0;
-  pointer-events: none;
-}
-
-/* (under the page's title and what is shown under that, not beside them) */
-.corpus.is-live .corpus__section:first-of-type .corpus__section-head {
-  padding-top: calc(var(--page-top) + 5rem);
 }
 
 /* what the corpus is arranged with is small, and stands out of the drawing's way */
@@ -2202,51 +2162,21 @@ code {
   font-size: 0.88rem;
 }
 
-.corpus .graph__tools {
-  padding: 0.12rem;
-}
-
-.corpus .graph__tools .tool {
-  min-width: 1.6rem;
-  min-height: 1.55rem;
-  padding: 0.05rem 0.4rem 0.1rem;
-  font-size: 0.82rem;
-}
-
-.corpus .graph__tools .tool:not([data-zoom="fit"]) {
-  font-size: 1rem;
-}
-
-/* (nothing is ruled between one section and the next: the second begins where its name stands) */
-
-/* on a narrow page the first section's name goes under the page's title and the essay under that, which would otherwise lie over it */
-@media (max-width: 46rem) {
-  .corpus.is-live .corpus__section:first-of-type .corpus__section-head {
-    padding-top: calc(var(--page-top) + 5rem);
-  }
-
-  .corpus--whole.is-live .corpus__section:first-of-type .corpus__section-head {
-    padding-top: calc(var(--page-top) + 7.4rem);
-  }
-}
-
 /*
- * The figure the essay at the centre is kept by, behind both sections. She is part of the page
- * and not of either drawing: she stays where she is in the window while the sections are
- * scrolled past her, the same size whichever is shown and however it is zoomed. The script says
- * where the middle of a drawing comes when it fills the window (`--figure-y`), and how tall a
- * drawing is (`--sheet-height`); the essay's title lies across her at a little under half her
- * height, which is where she is hung from.
+ * The figure the corpus is kept by, behind the foundations. She is part of the page and not of
+ * the drawing: she stands at the middle of its frame, the same size however it is zoomed. How
+ * tall a drawing is the script says (`--sheet-height`).
  */
 .corpus__figure {
   --figure-height: clamp(17rem, calc(var(--sheet-height) * 0.52), 32rem);
-  position: fixed;
+  position: absolute;
   z-index: 0;
-  top: calc(var(--figure-y) - var(--figure-height) * 0.46);
+  top: 50%;
   left: 50%;
   width: auto;
+  max-width: none;
   height: var(--figure-height);
-  transform: translateX(-50%);
+  transform: translate(-50%, -48%);
   opacity: 0.2;
   pointer-events: none;
   user-select: none;
@@ -2257,20 +2187,33 @@ code {
   opacity: 0.16;
 }
 
-/* The contour lines of the whole corpus, which close about where she stands. Like her they are part of the
-   page and not of either drawing: there is one set of them, and it stays where it is while the sections pass. */
-.corpus__contours {
-  position: fixed;
+/* The contour lines of the whole corpus, which close about where she stands: as much of them as the frame
+   shows, falling away at its top and its foot so that they end nowhere. */
+.corpus__land {
+  position: absolute;
   z-index: 0;
-  top: var(--figure-y);
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+}
+
+.corpus__contours {
+  position: absolute;
+  top: 50%;
   left: 50%;
   max-width: none;
   transform: translate(-50%, -50%);
 }
 
-/* (the drawings pass over her) */
+/* (the drawing passes over her) */
 .corpus__section,
 .corpus > .graph-frame {
+  z-index: 1;
+}
+
+.graph-frame > .graph {
   z-index: 1;
 }
 
@@ -2282,7 +2225,7 @@ code {
   position: relative;
 }
 
-/* what is done to the drawing, at its bottom right: the arranging of it and the zooming, and over them what has been chosen */
+/* what lies over the drawing, at its bottom right: what has been chosen, and in Editor Mode, under that, the keeping of where the titles stand */
 .graph__corner {
   display: flex;
   flex-direction: column;
@@ -2297,12 +2240,11 @@ code {
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem 1.1rem;
-  /* as tall as the box the zooming is done from, whatever stands beside it: so that box is where it is, arranging or not */
-  min-height: 2.6rem;
 }
 
 .corpus.is-live .graph__corner {
   position: absolute;
+  z-index: 2;
   right: 0.6rem;
   bottom: 0.6rem;
   max-width: calc(100% - 1.2rem);
@@ -2362,7 +2304,7 @@ code {
   -webkit-user-select: none;
 }
 
-/* where there are two, one under the other, a finger drawn up or down moves the page from one to the next, and across moves the drawing */
+/* in the whole corpus it is a part of a page that is scrolled: a finger drawn up or down moves the page, and across moves the drawing */
 .corpus--whole .graph.is-live {
   touch-action: pan-y;
 }
@@ -2373,26 +2315,6 @@ code {
 
 .graph.is-live .graph__sheet {
   min-width: 0;
-}
-
-.graph__tools {
-  flex: none;
-  display: flex;
-  gap: 0.15rem;
-  padding: 0.2rem;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  background: var(--veil);
-}
-
-.graph__tools .tool {
-  min-width: 2.1rem;
-  color: var(--ink);
-}
-
-.graph__tools .tool:not([data-zoom="fit"]) {
-  font-size: 1.3rem;
-  line-height: 1.1;
 }
 
 /*
@@ -2545,8 +2467,96 @@ code {
   font-size: 0.85rem;
 }
 
-/* arranging the corpus: the saving of it and the ways out, where the way into arranging stood, beside the box the
-   zooming is done from: its button is the small one that every page begins things with, and nothing is ruled round it */
+/*
+ * The panel of a title in Editor Mode: the form the work is changed with where it stands. Its
+ * title, its type, whether it is published and its notes, each under a small name; and at its
+ * foot what it is saved and left by.
+ */
+.graph__card--edit {
+  width: 19rem;
+  background: var(--paper-light);
+}
+
+.graph__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+}
+
+.graph__edit.is-saving {
+  opacity: 0.7;
+}
+
+.graph__edit > label:not(.check) {
+  margin-top: 0.35rem;
+  font-size: 0.7rem;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.graph__edit > label:first-of-type {
+  margin-top: 0;
+}
+
+.graph__edit :is(input:not([type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.35;
+}
+
+.graph__edit textarea {
+  min-height: 4.6rem;
+  resize: vertical;
+}
+
+.graph__edit-check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.5rem 0 0.1rem;
+}
+
+.graph__edit-check input {
+  margin: 0;
+}
+
+.graph__edit-said {
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.graph__edit .graph__card-links {
+  align-items: center;
+  padding-top: 0.3rem;
+}
+
+.graph__edit .graph__card-links .button {
+  margin: 0;
+}
+
+/* a work that is not published is drawn among the rest in Editor Mode, faintly: nobody else is shown it */
+.node.is-draft {
+  opacity: 0.45;
+}
+
+.node.is-draft .node__plate {
+  stroke: var(--rule-strong);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 3;
+}
+
+/* arranging the corpus: the saving of it, at the foot of the drawing: its button is the small one that every page
+   begins things with, and nothing is ruled round it */
 .graph__arrange {
   display: flex;
   flex-wrap: wrap;
@@ -6403,10 +6413,28 @@ input[type="radio"] {
   padding: 0 1rem 0.7rem 0;
 }
 
-/* a row is as tall as its words and little more */
+/* a row is as tall as its words and little more, and every row is as tall as every other: what is said in one stands on one line */
 .ledger td {
+  height: 2.3rem;
   padding: 0.12rem 1rem 0.16rem 0;
   vertical-align: middle;
+}
+
+/* the way to add to a table, at the end of the line of its headings: it stands within the line, which is no taller for it */
+.ledger th.members__actions {
+  padding-bottom: 0.45rem;
+  text-align: right;
+  vertical-align: bottom;
+}
+
+.ledger th .ledger__add {
+  margin: -0.3rem 0 0;
+  vertical-align: bottom;
+}
+
+/* (on a narrow page the headings of a table are put away, and the way to add to it stands over it instead) */
+.ledger__add--narrow {
+  display: none;
 }
 
 /* (every row is the same height, the first under the heading and the one that is pinned among them:
@@ -6415,7 +6443,7 @@ input[type="radio"] {
 /* (the column has room for the list a status is chosen from, the flag after it and, close beside that, the name of
    whoever is to review, and no more: what is ticked stands near what is said) */
 .ledger .ledger__status {
-  width: 12.3rem;
+  width: 11rem;
   padding-right: 0.4rem;
 }
 
@@ -6469,10 +6497,21 @@ input[type="radio"] {
   color: var(--ink-soft);
 }
 
+/* (what is done with a piece: wide enough for the longest of it, in every table alike, so that what is ticked stands in one line down the page) */
 .ledger th:last-child,
 .ledger .members__actions {
-  width: 5.8rem;
+  width: 12.2rem;
   padding-right: 0;
+}
+
+/* to the foundations, which is not undone: said in softer ink than the way to change the piece, until it is pointed at */
+.ledger__moves .link {
+  color: var(--ink-soft);
+}
+
+.ledger__moves .link:hover,
+.ledger__moves .link:focus-visible {
+  color: var(--ink);
 }
 
 .members th.ledger__move,
@@ -6496,16 +6535,53 @@ input[type="radio"] {
  * what kind of thing, small. It is kept in one piece: where the line has no room for all of it,
  * the whole of it goes under the title.
  */
-.ledger__title strong {
-  margin-right: 0.5rem;
+.ledger__line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* (a title too long for its line is cut short at the end of it, so that its row is no taller than the rest; the whole of it is said when it is pointed at) */
+.ledger__line > strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ledger__more {
-  display: inline-block;
+  flex: 0 2 auto;
+  min-width: 0;
+  overflow: hidden;
   font-size: 0.8rem;
   line-height: 1.35;
+  text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink-soft);
+}
+
+/* what one of the foundations has not had said of it yet: said softly, since it is on the corpus all the same */
+.ledger__warn {
+  flex: none;
+  padding: 0 0.45rem 0.05rem;
+  border: 1px dashed var(--rule-strong);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-style: italic;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  cursor: help;
+}
+
+/* (what a status is measured with, where the browser cannot size its list by what it says: see scribe.js) */
+.ledger__ruler {
+  position: absolute;
+  visibility: hidden;
+  font-size: 0.82rem;
+  white-space: nowrap;
 }
 
 /*
@@ -6560,6 +6636,15 @@ input[type="radio"] {
   -webkit-appearance: none;
   color: var(--ink);
   cursor: pointer;
+}
+
+/* (the list is as wide as the status it says, and the mark that says it opens stands right after the word, as a part of it) */
+.ledger__status select {
+  field-sizing: content;
+  padding-right: 0.95rem;
+  background-position:
+    right 0.48rem top 55%,
+    right 0.18rem top 55%;
 }
 
 /* how far along a piece is, is said smaller than its title, in the list it is chosen from and where it is only read */
@@ -6704,35 +6789,40 @@ input[type="radio"] {
   -webkit-box-decoration-break: clone;
 }
 
-/* (they take no room on the line, so that a title is never broken for their sake: they stand in the room the cell keeps after its title) */
+/*
+ * What a title is marked with, after it on its line: struck through, highlighted, and third and
+ * last the chatbox of what is said of the piece. The first two are seen when the row is pointed
+ * at; so is the chatbox, unless something has been said that is not yet dealt with, when it
+ * stands there with the number of it.
+ */
 .ledger__marks {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 0.1rem;
-  width: 0;
   white-space: nowrap;
-  vertical-align: middle;
+}
+
+.ledger__marks > form,
+.ledger__marks > .flag:not(.is-raised, [open]) {
   opacity: 0;
   transition: opacity 120ms ease;
 }
 
-.ledger td.ledger__title:has(.ledger__marks) {
-  padding-right: 2.4rem;
-}
-
-.ledger tr:hover .ledger__marks,
-.ledger__marks:focus-within {
+.ledger tr:hover .ledger__marks > *,
+.ledger__marks:focus-within > * {
   opacity: 1;
 }
 
 /* (where nothing points, as on a telephone, they are seen faintly, or they could not be found) */
 @media (hover: none) {
-  .ledger__marks {
+  .ledger__marks > form,
+  .ledger__marks > .flag:not(.is-raised, [open]) {
     opacity: 0.6;
   }
 }
 
-.ledger__marks form {
+.ledger__marks > form {
   flex: none;
   display: inline-flex;
   margin: 0;
@@ -6789,10 +6879,10 @@ input[type="radio"] {
 }
 
 /*
- * The flag of a piece: very small, between how far along the piece is and whom it waits for. It is
- * faint while nothing has been said of the piece, and raised in red, its cloth filled, where
- * something has that is not yet dealt with. Under it opens a small box: what was said, and where
- * more is.
+ * The chatbox of a piece: very small, the last of the three after its title. It is faint while
+ * nothing has been said of the piece; where something has that is not yet dealt with it is
+ * filled, in red, with the number of it beside it. Pressed, it opens a card: the thread of what
+ * was said, and where more is.
  */
 .flag {
   position: relative;
@@ -6800,13 +6890,14 @@ input[type="radio"] {
 }
 
 .flag__mark {
-  display: grid;
-  place-items: center;
-  width: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.14rem;
   height: 1.15rem;
+  padding: 0 0.16rem;
   border-radius: 2px;
   list-style: none;
-  color: var(--rule-strong);
+  color: var(--ink-soft);
   cursor: pointer;
 }
 
@@ -6815,13 +6906,14 @@ input[type="radio"] {
 }
 
 .flag__glyph {
-  width: 0.74rem;
-  height: 0.74rem;
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
 }
 
 .flag__mark:hover,
 .flag[open] .flag__mark {
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 
 .flag.is-raised .flag__mark {
@@ -6832,19 +6924,35 @@ input[type="radio"] {
   fill: currentColor;
 }
 
+.flag__count {
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+}
+
+.flag__count:empty {
+  display: none;
+}
+
+/* the card: about three hundred pixels wide, thinly ruled, with a soft shadow under it and the same room on every side */
 .flag__box {
   position: absolute;
   z-index: 6;
-  top: calc(100% + 0.3rem);
+  top: calc(100% + 0.35rem);
   left: -0.7rem;
-  width: min(18rem, calc(100vw - 2rem));
-  padding: 0.6rem 0.7rem 0.6rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: 4px;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
   background: var(--paper-light);
-  box-shadow: 0 12px 30px rgb(var(--shade) / 0.22);
+  box-shadow:
+    0 1px 3px rgb(var(--shade) / 0.08),
+    0 8px 24px rgb(var(--shade) / 0.12);
   font-size: 0.85rem;
-  line-height: 1.35;
+  font-weight: 400;
+  line-height: 1.4;
   text-align: left;
   white-space: normal;
   color: var(--ink);
@@ -6853,76 +6961,355 @@ input[type="radio"] {
   -webkit-user-select: text;
 }
 
-.flag__comments {
-  max-height: 14rem;
-  margin: 0 0 0.6rem;
+/* (one that would run off the side of the window opens the other way) */
+.flag--left .flag__box {
+  left: auto;
+  right: -0.7rem;
+}
+
+.flag .flag__box form {
+  display: block;
+  margin: 0;
+}
+
+/* the threads that were resolved: each one row at the top of the card, which opens to the whole of it */
+.flag__resolved {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0 0 0.7rem;
   padding: 0;
   list-style: none;
-  overflow: auto;
+}
+
+.flag__done > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--paper-deep) 60%, transparent);
+  font-size: 0.78rem;
+  list-style: none;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.flag__done > summary::-webkit-details-marker {
+  display: none;
+}
+
+.flag__done > summary:hover {
+  color: var(--ink);
+}
+
+.flag__done > summary strong {
+  flex: none;
+  font-weight: 600;
+}
+
+.flag__done > summary .flag__glyph--check {
+  color: var(--malachite-green);
+}
+
+.flag__preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flag__done[open] {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.flag__done[open] > summary {
+  margin-bottom: 0.6rem;
+}
+
+.flag .flag__box .flag__reopen {
+  margin-top: 0.4rem;
+  text-align: right;
+}
+
+/* the thread that is not dealt with: its comments one under another, and at its top right-hand corner the check that resolves it */
+.flag__thread {
+  position: relative;
+}
+
+.flag__resolve {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+}
+
+.flag__resolve button,
+.flag__dots {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.flag__resolve button:hover,
+.flag__resolve button:focus-visible {
+  background: color-mix(in srgb, var(--paper-deep) 70%, transparent);
+  color: var(--malachite-green);
+}
+
+.flag__glyph--check,
+.flag__glyph--dots {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.flag__glyph--dots circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* (the first comment's three dots stand clear of the check) */
+.flag__thread .flag__comment:first-child .flag__who {
+  padding-right: 1.75rem;
+}
+
+.flag__comments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .flag__comment + .flag__comment {
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--rule);
+  margin-top: 0.7rem;
 }
 
+/* who made it: the first letter of their name in a round mark, and the first of their names; no word of when */
 .flag__who {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.6rem;
+}
+
+.flag__who .remark__mark {
+  width: 1.6rem;
+  height: 1.6rem;
   font-size: 0.8rem;
 }
 
 .flag__who strong {
-  font-weight: 500;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.flag .flag__who form {
-  display: inline;
-  margin: 0;
+/* three dots, which come up when the comment is pointed at, and under them what can be done with it, as a plain list */
+.flag__menu {
+  position: relative;
+  flex: none;
 }
 
-.flag__who .link {
-  font-size: 0.74rem;
+.flag__dots {
+  list-style: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.flag__dots::-webkit-details-marker {
+  display: none;
+}
+
+.flag__comment:hover .flag__dots,
+.flag__menu[open] .flag__dots,
+.flag__dots:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .flag__dots {
+    opacity: 1;
+  }
+}
+
+.flag__dots:hover,
+.flag__menu[open] .flag__dots {
+  background: color-mix(in srgb, var(--paper-deep) 70%, transparent);
+  color: var(--ink);
+}
+
+.flag__menu-list {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 2px);
+  right: 0;
+  min-width: 6.5rem;
+  padding: 0.25rem 0;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--field);
+  box-shadow: 0 4px 14px rgb(var(--shade) / 0.14);
+}
+
+.flag__menu-list > form > button,
+.flag__rework > summary {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.32rem 0.8rem 0.36rem;
+  border: 0;
+  background: none;
+  font-size: 0.82rem;
+  line-height: 1.3;
+  list-style: none;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.flag__rework > summary::-webkit-details-marker {
+  display: none;
+}
+
+.flag__menu-list > form > button:hover,
+.flag__rework > summary:hover {
+  background: color-mix(in srgb, var(--paper-deep) 60%, transparent);
+}
+
+/* (without the script a comment is reworded under the word that says so, in the list itself) */
+.flag__menu-list:has(.flag__rework[open]) {
+  width: 15rem;
+}
+
+.flag__rework > .flag__edit {
+  padding: 0.3rem 0.6rem 0.4rem;
 }
 
 .flag__comment .note__quote {
-  margin: 0.25rem 0 0;
+  margin: 0.3rem 0 0;
   font-size: 0.8rem;
 }
 
+.flag__words {
+  margin-top: 0.25rem;
+}
+
 .flag__words p {
-  margin: 0.15rem 0 0;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
+.flag__words p + p {
+  margin-top: 0.35rem;
+}
+
+/* a comment that is being reworded has the box it is reworded in where its words were */
+.flag__comment.is-reworked .flag__words {
+  display: none;
+}
+
+.flag .flag__box .flag__comment.is-reworked > .flag__edit {
+  margin-top: 0.35rem;
+}
+
+/* where a comment is written: one line, which grows when it is come to and with what is written in it */
 .flag .flag__form {
   display: block;
   margin: 0;
 }
 
-.flag__form textarea {
-  min-height: 2.7rem;
-  padding: 0.3rem 0.5rem 0.35rem;
-  font-size: 0.85rem;
-  line-height: 1.35;
+.flag .flag__box .flag__list:has(*) + .flag__form {
+  margin-top: 0.75rem;
 }
 
+.flag__box textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  height: 2.05rem;
+  padding: 0.4rem 0.7rem 0.42rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 1.02rem;
+  background: var(--paper-light);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  overflow: hidden;
+  resize: none;
+  field-sizing: content;
+  transition: border-color 140ms ease, box-shadow 140ms ease, min-height 120ms ease, border-radius 120ms ease;
+}
+
+.flag__box textarea:focus,
+.flag__box textarea:not(:placeholder-shown),
+.flag__edit textarea {
+  height: auto;
+  min-height: 3.5rem;
+  border-radius: 8px;
+}
+
+/* what the box says while nothing is written in it: the warm taupe of what is said second, which stands clear of the card behind it */
+.flag__box textarea::placeholder,
+:root[data-theme="night"] .flag__box textarea::placeholder {
+  /* 5.5 to 1 on the card by day and 6.1 to 1 by night, where every other placeholder is let fall back further than that */
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+/* what sends it is said in words, and is there only while the box is being written in */
 .flag__send {
-  margin: 0.4rem 0 0;
+  display: none;
+  margin: 0.35rem 0 0;
   text-align: right;
 }
 
-.flag__send .remark-form__send {
-  padding: 0.18rem 0.75rem 0.22rem;
-  font-size: 0.8rem;
+.flag__form:focus-within .flag__send,
+.flag__form:has(textarea:not(:placeholder-shown)) .flag__send {
+  display: block;
 }
 
-/* (until something is written there is nothing to send, and the button says so by being faint) */
-.flag__form:has(textarea:placeholder-shown) .remark-form__send {
-  background: var(--paper-deep);
+.flag__edit .flag__send {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.9rem;
+}
+
+.flag__text {
+  padding: 0.15rem 0.1rem;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.flag__text:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.flag__text--quiet {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+/* (until something is written there is nothing to send, and the word says so by being faint) */
+.flag__form:has(textarea:placeholder-shown) .flag__text {
   color: var(--ink-soft);
 }
 
@@ -6949,10 +7336,34 @@ input[type="radio"] {
     padding-right: 0;
   }
 
-  .ledger td.ledger__title,
-  .ledger td.ledger__title:has(.ledger__marks) {
+  /* (a row is as tall as what it says, and a title too long for its line goes on to the next) */
+  .ledger:not(.ledger--read) td {
+    height: auto;
+  }
+
+  .ledger td.ledger__title {
+    position: relative;
     grid-area: 1 / 2 / auto / -1;
-    padding-right: 2.4rem;
+  }
+
+  .ledger__line {
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+  }
+
+  .ledger__line > strong {
+    white-space: normal;
+  }
+
+  .ledger__add--narrow {
+    display: flex;
+    margin-bottom: 0.6rem;
+  }
+
+  /* (with the way to the foundations in it, what is done with a piece has a line of its own) */
+  .ledger td.members__actions:has(.ledger__moves) {
+    grid-area: 4 / 2 / auto / -1;
+    text-align: left;
   }
 
   .ledger td.ledger__status {
@@ -6996,18 +7407,15 @@ input[type="radio"] {
     margin-top: 0;
   }
 
-  .ledger__said {
-    position: relative;
-  }
-
   .flag {
     position: static;
   }
 
-  .flag__box {
+  .flag__box,
+  .flag--left .flag__box {
     left: 0;
-    right: 0;
-    width: auto;
+    right: auto;
+    width: min(300px, 100%);
   }
 }
 

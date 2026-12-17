@@ -155,8 +155,11 @@ const SHADES = 5;
  * shaped its title to, if any. Who wrote a piece here, and who added a
  * work, the corpus does not say.
  */
-export function graphData({ people = false, apocrypha = true, foundations = true } = {}) {
-  const published = activity.posts();
+export function graphData({ people = false, apocrypha = true, foundations = true, drafts = false } = {}) {
+  // with `drafts`, the works that are not published are drawn among the rest, each marked as one (`draft`): that is
+  // for those who keep the corpus, where they keep it. Everything else here is of what is published, and only of that
+  const all = activity.posts(drafts);
+  const published = all.filter((post) => post.status === "published");
   const linked = activity.links();
   const byId = new Map(published.map((post) => [post.id, post]));
   const names = new Map(activity.people().map((user) => [user.id, user]));
@@ -170,14 +173,14 @@ export function graphData({ people = false, apocrypha = true, foundations = true
   for (const { to_post } of linked) bump(linksIn, to_post);
 
   // the works in the order their keeper lists them
-  const works = published.filter(isWork).sort((a, b) => a.position - b.position || b.id - a.id);
+  const works = all.filter(isWork).sort((a, b) => a.position - b.position || b.id - a.id);
 
   const said = activity.notes();
   const counts = {
     posts: published.filter((post) => !isWork(post) && !post.parent_id).length,
     commentaries: published.filter((post) => !isWork(post) && post.parent_id).length,
     canon: published.filter((post) => post.canon).length,
-    works: works.length,
+    works: works.filter((work) => work.status === "published").length,
     showTell: published.filter((post) => post.show_tell).length,
     notes: said.reduce((sum, row) => sum + row.n, 0),
     links: linked.length,
@@ -218,8 +221,8 @@ export function graphData({ people = false, apocrypha = true, foundations = true
       placeholder: main && /^\[.*\]$/.test(post.title || ""),
       hand: post.hand || "",
       showTell: Boolean(post.show_tell),
-      // only the essay at the centre has anything said of it here, which is its claims: an annotation is a work's
-      annotation: main ? post.annotation || "" : "",
+      // nothing opens under the title of a piece written here: notes are a work's, and the claims stand at the head of the corpus
+      annotation: "",
       order: post.position,
       place: placeOf(post),
       wrap: post.corpus_w,
@@ -249,6 +252,9 @@ export function graphData({ people = false, apocrypha = true, foundations = true
         label: work.title,
         name: work.title,
         by,
+        // what type of thing it is, as it is kept and as it is written under its title; and whether it is published
+        medium: work.medium || "",
+        draft: work.status !== "published",
         extent: typeOf(work.medium),
         caps: /^Book\b/.test(work.medium || ""),
         territory: work.medium === "Book (whole)",
@@ -262,7 +268,7 @@ export function graphData({ people = false, apocrypha = true, foundations = true
         detail: [work.title, by].filter(Boolean).join(" — "),
         weight: weight(work),
       });
-      if (centre) edges.push({ kind: "descent", from: `p${work.id}`, to: `p${centre.id}`, n: 1 });
+      if (centre && work.status === "published") edges.push({ kind: "descent", from: `p${work.id}`, to: `p${centre.id}`, n: 1 });
     }
   }
 

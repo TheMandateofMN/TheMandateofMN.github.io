@@ -901,6 +901,27 @@ const MIGRATIONS = [
   -- link a work has stays where it is, in posts.link, and is the first of them.
   ALTER TABLE posts ADD COLUMN more_links TEXT;
   `,
+
+  // 29: a piece of the apocrypha moved to the foundations, and a comment reworded
+  `
+  -- A piece written here that is moved to the foundations becomes a work there, which holds a
+  -- PDF or a link and no text of its own. When it was moved, and the text it had until then:
+  -- that text is shown nowhere any more, and is kept here all the same, as it was written.
+  ALTER TABLE posts ADD COLUMN moved_at TEXT;
+  ALTER TABLE posts ADD COLUMN text_before TEXT;
+
+  -- When whoever made an internal comment last reworded it; never, for one that says what it first said.
+  ALTER TABLE post_comments ADD COLUMN edited_at TEXT;
+  `,
+
+  // 30: what a comment said before it was reworded
+  `
+  -- Every wording an internal comment had before the one it has now, oldest first, as a JSON
+  -- list of {"body", "at"}: what it said, and when it was given that wording. Nothing, for a
+  -- comment that says what it first said. It is shown nowhere, and is kept so that rewording a
+  -- comment loses nothing.
+  ALTER TABLE post_comments ADD COLUMN said_before TEXT;
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -1330,6 +1351,22 @@ export const posts = {
     const set = db.prepare("UPDATE posts SET corpus_w = ? WHERE id = ?");
     transaction(() => shapes.forEach(({ id, w }) => set.run(w, id)));
   },
+  /**
+   * Moves a piece written here to the foundations, where it is a work as any added there is: it
+   * goes to the foot of their table, and what a work has said of it (whose it is, what type of
+   * thing, its notes, where it is found) begins with nothing said. A work holds a PDF or a link
+   * and no text, so the text the piece had is no longer its own: it is put by, whole, in
+   * `text_before`, and shown nowhere. Nothing else that is kept of the piece is touched, the
+   * letter after its title among the rest, which a work does not show. It is not moved back.
+   */
+  toFoundations(id) {
+    const at = now();
+    db.prepare(
+      `UPDATE posts SET kind = 'work', layer = 'foundations', text_before = body, body = '', moved_at = ?, updated_at = ?,
+         position = (SELECT COALESCE(MAX(position), 0) + 1 FROM posts)
+       WHERE id = ? AND kind = 'writing'`
+    ).run(at, at, id);
+  },
   /** lets every title go back to where the corpus would set it by itself, and to the shape it would have there */
   unplace: () => db.exec("UPDATE posts SET corpus_x = NULL, corpus_y = NULL, corpus_w = NULL"),
   remove: (id) => db.prepare("DELETE FROM posts WHERE id = ?").run(id),
@@ -1370,6 +1407,33 @@ export const remarks = {
     db
       .prepare("UPDATE post_comments SET resolved_at = ?, resolved_by = ? WHERE id = ?")
       .run(by ? now() : null, by || null, id),
+  /**
+   * Marks as dealt with everything said of a piece that is not yet: those comments are one
+   * thread, and are resolved together, at one moment, which is what afterwards says they belong
+   * together.
+   */
+  resolveThread: (postId, by) =>
+    db
+      .prepare("UPDATE post_comments SET resolved_at = ?, resolved_by = ? WHERE post_id = ? AND resolved_at IS NULL AND removed_at IS NULL")
+      .run(now(), by, postId),
+  /** opens again the thread a comment was resolved with: every comment of its piece that was dealt with at the moment it was */
+  reopenThread: (id) =>
+    db
+      .prepare(
+        `UPDATE post_comments SET resolved_at = NULL, resolved_by = NULL
+         WHERE post_id = (SELECT post_id FROM post_comments WHERE id = ?)
+           AND resolved_at = (SELECT resolved_at FROM post_comments WHERE id = ?)`
+      )
+      .run(id, id),
+  /** every one there is, of whatever piece, dealt with or not, in the order they were made: what the list of every piece shows of each */
+  all: () => db.prepare(`${REMARK} WHERE post_comments.removed_at IS NULL ORDER BY post_comments.id`).all(),
+  /** says a comment again in other words, which only whoever made it does; what it said until then is kept with it, and when it was said */
+  reword(id, body) {
+    const was = db.prepare("SELECT body, created_at, edited_at, said_before FROM post_comments WHERE id = ?").get(id);
+    if (!was) return;
+    const before = [...JSON.parse(was.said_before || "[]"), { body: was.body, at: was.edited_at || was.created_at }];
+    db.prepare("UPDATE post_comments SET body = ?, edited_at = ?, said_before = ? WHERE id = ?").run(body, now(), JSON.stringify(before), id);
+  },
   /** one taken away is kept, hidden, with who took it away and when */
   remove: (id, by) => db.prepare("UPDATE post_comments SET removed_at = ?, removed_by = ? WHERE id = ?").run(now(), by, id),
 };
@@ -1589,13 +1653,14 @@ export const drawings = {
 /* ----------------------------------------------- the graph's raw material */
 
 export const activity = {
-  posts: () =>
+  /** what is published; with `drafts`, the works that are not are among them as well, for those who keep the corpus */
+  posts: (drafts = false) =>
     db
       .prepare(
         `SELECT posts.id, posts.title, substr(posts.body, 1, 240) AS opening, posts.author_id,
                 posts.published_at,
                 (posts.kind = 'writing' AND posts.hand IS NULL AND posts.author_id = ${MAIN_ADMIN}) AS canon,
-                posts.kind, posts.layer, posts.creator, posts.medium, posts.position, posts.corpus_x, posts.corpus_y, posts.corpus_w,
+                posts.kind, posts.layer, posts.status, posts.creator, posts.medium, posts.position, posts.corpus_x, posts.corpus_y, posts.corpus_w,
                 -- what opens under a title on the corpus: of a work, its annotations, which are its text
                 CASE WHEN posts.kind = 'work' THEN posts.body ELSE posts.annotation END AS annotation,
                 posts.show_tell, posts.tone, posts.hand,
@@ -1603,9 +1668,9 @@ export const activity = {
                 (SELECT COUNT(*) FROM notes WHERE notes.post_id = posts.id AND notes.removed_at IS NULL)
                   AS said
          FROM posts LEFT JOIN posts AS parent ON parent.id = posts.parent_id
-         WHERE posts.status = 'published' ORDER BY posts.published_at, posts.id`
+         WHERE posts.status = 'published' OR (? = 1 AND posts.kind = 'work') ORDER BY posts.published_at, posts.id`
       )
-      .all(),
+      .all(drafts ? 1 : 0),
   links: () =>
     db
       .prepare(

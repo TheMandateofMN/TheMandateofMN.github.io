@@ -12,11 +12,14 @@
  * its way.
  *
  * A title is struck through or highlighted, and a note is kept, without the
- * page being loaded again. And the flag of a piece opens the box of what
- * has been said of it: by itself when it is pointed at, where something
- * has been said, and for anyone who presses it, when it stays open until
- * something else is pressed. What is said there is sent, and what is dealt
- * with taken out, where it stands.
+ * page being loaded again. And the chatbox of a piece, pressed, opens the
+ * box of what has been said of it, which stays open until something else
+ * is pressed. What is said there is sent, reworded, deleted, marked as
+ * resolved and opened again where it stands, and the number on the chatbox
+ * kept to what is not yet dealt with.
+ *
+ * A piece of the apocrypha is moved to the foundations by its row: where
+ * that leaves something behind, it is asked about first.
  */
 
 (() => {
@@ -50,6 +53,20 @@
     const reviewer = form.elements.reviewer ?? null;
     if (!select) continue;
     if (button) button.hidden = true;
+    // the list is as wide as the status it says, so that its caret stands right after the word: where the
+    // browser cannot be told so in the stylesheet, it is measured here, and again whenever another is chosen
+    const fit = () => {
+      if (window.CSS?.supports?.("field-sizing", "content")) return;
+      const ruler = document.createElement("span");
+      ruler.className = "ledger__ruler";
+      ruler.textContent = select.selectedOptions[0]?.textContent || "";
+      select.after(ruler);
+      const wide = ruler.getBoundingClientRect().width;
+      ruler.remove();
+      if (wide > 0) select.style.width = `${Math.ceil(wide) + 20}px`;
+    };
+    fit();
+    select.addEventListener("change", fit);
     let was = select.value;
     let whom = reviewer?.value ?? "";
     const waits = () => select.value === "needs-review";
@@ -68,6 +85,7 @@
       } catch {
         // put back to what it is known to be, and said
         select.value = was;
+        fit();
         if (reviewer) reviewer.value = whom;
         showReviewer();
         say("That could not be saved. Try again.");
@@ -179,60 +197,140 @@
     });
   }
 
+  /* --------------------------------------------------------------- move */
+
+  // to the foundations, which is not undone: asked about first where the piece has something the move leaves behind
+  for (const form of document.querySelectorAll("form[data-move]")) {
+    form.addEventListener("submit", (event) => {
+      const leaves = form.dataset.leaves;
+      if (!leaves || form.elements.sure) return;
+      const asked = `Move “${form.dataset.name}” to Foundations?\n\nThis discards ${leaves}: Foundations hold a PDF or a link, not text. It cannot be moved back to Apocrypha.`;
+      if (!window.confirm(asked)) return event.preventDefault();
+      const sure = document.createElement("input");
+      sure.type = "hidden";
+      sure.name = "sure";
+      sure.value = "1";
+      form.append(sure);
+    });
+  }
+
   /* -------------------------------------------------------------- flags */
 
   const flags = [...document.querySelectorAll("details[data-flag]")];
-  // the one that was pressed open, which stays open until something else is pressed
-  let pinned = null;
+  // the one that is open, which stays open until something else is pressed
+  let opened = null;
   const shut = (flag) => {
     flag.open = false;
-    if (pinned === flag) pinned = null;
+    if (opened === flag) opened = null;
   };
+  /* what each thing done in the box is called once it is done */
+  const DONE = { comment: "Comment added.", resolve: "Resolved.", reopen: "Reopened.", edit: "Comment changed.", remove: "Comment deleted." };
   for (const flag of flags) {
     const mark = flag.querySelector("summary");
     const list = flag.querySelector("[data-flag-list]");
     const form = flag.querySelector("form[data-flag-form]");
+    const count = flag.querySelector("[data-flag-count]");
     if (!mark || !list || !form) continue;
     const words = form.elements.body;
     const name = mark.getAttribute("aria-label").replace(/: \d+$/, "");
     const raised = () => flag.classList.contains("is-raised");
-    const pin = () => {
+    const open = () => {
       for (const other of flags) if (other !== flag) shut(other);
-      pinned = flag;
+      opened = flag;
       flag.open = true;
+      // a box that would run off the side of the window opens the other way
+      flag.classList.remove("flag--left");
+      const box = flag.querySelector(".flag__box")?.getBoundingClientRect();
+      if (box && box.right > document.documentElement.clientWidth - 8) flag.classList.add("flag--left");
     };
 
     // pressed, it opens and stays; pressed again, it closes
     mark.addEventListener("click", (event) => {
       event.preventDefault();
-      if (pinned === flag) return shut(flag);
-      pin();
+      if (flag.open) return shut(flag);
+      open();
       if (!raised()) words.focus();
     });
-    // pointed at, one that has something said under it shows it, for as long as it is pointed at
-    flag.addEventListener("mouseenter", () => {
-      if (pinned || !raised()) return;
-      flag.open = true;
-    });
-    flag.addEventListener("mouseleave", () => {
-      if (pinned !== flag) flag.open = false;
-    });
-    // (whoever begins to write in it means it to stay)
+    // (whatever in it is come to with the keyboard, it is the open one)
     flag.addEventListener("focusin", (event) => {
-      if (event.target !== mark && pinned !== flag) pin();
+      if (event.target !== mark && opened !== flag) open();
+    });
+
+    /* the three dots of a comment, and what is under them: one such list open at a time */
+    const menus = () => [...flag.querySelectorAll("details[data-flag-menu][open]")];
+    /** a comment that is being reworded has the box it is reworded in where its words were: this puts them back */
+    const restore = (edit) => {
+      const comment = edit.closest(".flag__comment");
+      const rework = comment?.querySelector("details[data-flag-rework]");
+      if (!comment || !rework) return;
+      edit.reset();
+      edit.querySelector("[data-flag-cancel]").hidden = true;
+      rework.append(edit);
+      rework.open = false;
+      comment.classList.remove("is-reworked");
+    };
+    // (a list that opens or closes does not say so to what holds it, and is listened for on its way down)
+    flag.addEventListener(
+      "toggle",
+      (event) => {
+        const what = event.target;
+        if (what.matches?.("details[data-flag-menu]") && what.open) {
+          for (const other of menus()) if (other !== what) other.open = false;
+        } else if (what.matches?.("details[data-flag-rework]") && what.open) {
+          // Edit: the comment's words give way to the box they are reworded in, and the list is put away
+          const comment = what.closest(".flag__comment");
+          const edit = what.querySelector("form[data-flag-act='edit']");
+          if (!comment || !edit) return;
+          for (const each of flag.querySelectorAll(".flag__comment.is-reworked form[data-flag-act='edit']")) restore(each);
+          comment.append(edit);
+          comment.classList.add("is-reworked");
+          edit.querySelector("[data-flag-cancel]").hidden = false;
+          for (const menu of menus()) menu.open = false;
+          const box = edit.elements.body;
+          grow(box);
+          box.focus();
+          box.setSelectionRange(box.value.length, box.value.length);
+        }
+      },
+      true
+    );
+    flag.addEventListener("click", (event) => {
+      const cancel = event.target.closest("[data-flag-cancel]");
+      if (cancel) return restore(cancel.closest("form"));
+    });
+    // pressing anywhere else in the box puts the open list away
+    flag.addEventListener("pointerdown", (event) => {
+      for (const menu of menus()) if (!menu.contains(event.target)) menu.open = false;
     });
     flag.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || !flag.open) return;
+      // first what is open within it: a comment being reworded, a list
+      const edit = event.target.closest?.(".flag__comment.is-reworked form[data-flag-act='edit']");
+      if (edit) return restore(edit);
+      const menu = menus()[0];
+      if (menu) return void (menu.open = false);
       shut(flag);
       mark.focus();
     });
 
-    /** what the box now holds, as the forum answers it: the comments that are not dealt with, and how many */
-    const shown = ({ html, count }) => {
+    /** a box that is written in is as tall as what is written in it */
+    function grow(box) {
+      box.style.height = "auto";
+      if (box.value) box.style.height = `${box.scrollHeight + 2}px`;
+      else box.style.removeProperty("height");
+    }
+    flag.addEventListener("input", (event) => {
+      if (event.target.matches?.("textarea")) grow(event.target);
+    });
+
+    /** what the box now holds, as the forum answers it: every comment of the piece, and how many are not dealt with */
+    const shown = ({ html, count: open }) => {
       list.innerHTML = html;
-      flag.classList.toggle("is-raised", count > 0);
-      mark.title = count > 0 ? `${count} ${count === 1 ? "comment" : "comments"}` : "Comment";
-      mark.setAttribute("aria-label", count > 0 ? `${name}: ${count}` : name);
+      flag.classList.toggle("is-raised", open > 0);
+      if (count) count.textContent = open > 0 ? String(open) : "";
+      mark.title = open > 0 ? `${open} ${open === 1 ? "comment" : "comments"}` : "Comment";
+      mark.setAttribute("aria-label", open > 0 ? `${name}: ${open}` : name);
+      words.placeholder = open > 0 ? "Reply" : "Comment";
     };
     const send = async (asked, extra = {}) => {
       const body = new URLSearchParams(new FormData(asked));
@@ -242,18 +340,25 @@
       if (!response.ok || typeof answer.html !== "string") throw new Error(answer.error || "That could not be saved. Try again.");
       shown(answer);
     };
-    // a comment, and one marked as dealt with: both from where they stand (the forms of the list are made anew each time)
+    // everything that is done in the box is done where it stands (the forms of the list are made anew each time)
     flag.addEventListener("submit", async (event) => {
       const asked = event.target;
-      const comment = asked === form;
-      if (!comment && !asked.matches("form[data-flag-resolve]")) return;
+      const act = asked === form ? "comment" : asked.dataset.flagAct;
+      if (!act) return;
       event.preventDefault();
+      // (what is asked about first is asked here, and not again by the page)
+      event.stopPropagation();
+      const by = event.submitter;
+      if (by?.dataset.confirm && !window.confirm(by.dataset.confirm)) return;
       if (flag.classList.contains("is-saving")) return;
       flag.classList.add("is-saving");
       try {
-        await send(asked, comment ? {} : { to: "resolved" });
-        if (comment) words.value = "";
-        say(comment ? "Comment added." : "Resolved.");
+        await send(asked, by?.name ? { [by.name]: by.value } : {});
+        if (act === "comment") {
+          words.value = "";
+          grow(words);
+        }
+        say(DONE[act] || "Saved.");
       } catch (error) {
         say(error.message);
         window.alert(error.message);
@@ -262,15 +367,16 @@
       }
     });
     // Enter sends what was written, and Shift with Enter begins a new line
-    words.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    flag.addEventListener("keydown", (event) => {
+      const box = event.target;
+      if (!box.matches?.("textarea") || event.key !== "Enter" || event.shiftKey || event.isComposing) return;
       event.preventDefault();
-      if (words.value.trim()) form.requestSubmit();
+      if (box.value.trim()) box.form.requestSubmit();
     });
   }
-  // pressing anywhere else closes the one that was pressed open
+  // pressing anywhere else closes the one that is open
   document.addEventListener("pointerdown", (event) => {
-    if (pinned && !pinned.contains(event.target)) shut(pinned);
+    if (opened && !opened.contains(event.target)) shut(opened);
   });
 
   /* -------------------------------------------------------------- boxes */

@@ -13,7 +13,7 @@ import { paperFor } from "./papers.mjs";
 import { can, held, isSubAdmin, PERMISSIONS, scribes } from "./permissions.mjs";
 import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, typeset } from "./render.mjs";
 import { isPublished, MOST_NOTE, MOST_REVIEWER, REVIEW, stageName, stageOf, STAGES } from "./status.mjs";
-import { byline, MOST_ANNOTATION, moreLinksOf, outwardLink } from "./works.mjs";
+import { byline, moreLinksOf, outwardLink, typeOf } from "./works.mjs";
 
 class Markup {
   constructor(value) {
@@ -304,9 +304,8 @@ export function signInPage({ error, next, username = "" }) {
 
 /* --------------------------------------------------------------- journal */
 
-/** a title, with after it the letter that says whose the piece is, where it has one */
-const titled = (post, length = 90) =>
-  html`${named(post.title, post.body, length)}${post.hand && html`<sup class="hand">${post.hand}</sup>`}`;
+/** a title, as it is read wherever pieces are listed: the letter set after one in Editorial is for those who keep the corpus, and is not shown */
+const titled = (post, length = 90) => named(post.title, post.body, length);
 
 /** for a commentary, the post it answers; the link is there while that post can be read */
 function answers(post) {
@@ -464,73 +463,160 @@ export const LAYERS = [
   },
 ];
 
+/* the two categories a piece can be said to be of, where it is written: named as one piece of each is */
+const CATEGORIES = [
+  ["foundations", "Foundation"],
+  ["apocrypha", "Apocrypha"],
+];
+
 /** the name of the layer a piece is of */
 export const layerName = (post) => LAYERS.find(({ layer }) => layer === post.layer)?.name ?? LAYERS[0].name;
 
 /* what a piece with no title is called in the list of every piece */
 const UNTITLED = "[Untitled]";
 
-/* the small pictures of the list of every piece: a flag, for what has been said of a piece, and the pen a title is highlighted with */
+/* the small pictures of the list of every piece: the pen a title is highlighted with, the box of what is said of a piece, and what is done there */
 const small = (paths, name) =>
   html`<svg class="${name}" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">${raw(paths)}</svg>`;
-const FLAG = small('<path d="M6.5 21V3.5" /><path class="flag__cloth" d="M6.5 4.5h11l-2.6 3.75 2.6 3.75h-11z" />', "flag__glyph");
 const PEN = small('<path d="m13.5 5 5.5 5.5-7 7-4.6.9-.9-.9.9-4.6z" /><path d="M4 21h16" />', "mark-tool__glyph");
+const CHAT = small('<path class="flag__cloth" d="M4 5h16v11h-8.4L7 20.2V16H4z" />', "flag__glyph");
+const CHECK = small('<path d="m5 12.6 4.6 4.6L19 7.4" />', "flag__glyph flag__glyph--check");
+const DOTS = small('<circle cx="12" cy="5.5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="18.5" r="1.5" />', "flag__glyph flag__glyph--dots");
+
+/* what a comment says, a paragraph to each run of its lines */
+const said = (body) => body.split(/\n{2,}/).map((paragraph) => html`<p>${raw(escapeHtml(paragraph).replace(/\n/g, "<br>"))}</p>`);
+
+/* where a comment made in the list of every piece is answered from: the box of its piece there */
+const fromList = (session) => html`${csrfField(session)}<input type="hidden" name="back" value="editorial" />`;
 
 /**
- * What those who edit have said of a piece and not yet dealt with, as the box that opens from its
- * flag in the list of every piece shows it: who said each, what they said, and the way to mark it as
- * dealt with, which takes it out of the box. The page asks for it again whenever one of them changes.
+ * One comment, in the box of its piece: who made it, by the first of their names and its first
+ * letter, with no word of when; and what it says. Pointed at, it shows three dots, under which
+ * is what can be done with it: whoever made it can say it again in other words, and they or an
+ * admin can delete it. A comment of a thread that is dealt with has nothing done to it (`acts`).
  */
-export const flagComments = ({ session, remarks }) =>
-  html`${remarks.length > 0 &&
-  html`<ol class="flag__comments">
-    ${remarks.map(
-      (each) =>
-        html`<li class="flag__comment">
-          <div class="flag__who">
-            <strong>${firstName(each.author_name) || "A former member"}</strong>
-            <form method="post" action="/comments/${each.id}/resolve" data-flag-resolve>
-              ${csrfField(session)}
-              <input type="hidden" name="back" value="editorial" />
-              <button class="link link--quiet" type="submit" name="to" value="resolved">Resolve</button>
+const flagComment = (session, each, acts = true) => {
+  const mine = session.user.id === each.user_id;
+  const removes = mine || session.user.role === "admin";
+  return html`<li class="flag__comment" id="flag-comment-${each.id}">
+    <div class="flag__who">
+      ${whoMark(each.author_name)} <strong>${firstName(each.author_name) || "A former member"}</strong>
+      ${acts &&
+      removes &&
+      html`<details class="flag__menu" data-flag-menu>
+        <summary class="flag__dots" title="Edit or delete" aria-label="Edit or delete this comment">${DOTS}</summary>
+        <div class="flag__menu-list">
+          ${mine &&
+          html`<details class="flag__rework" data-flag-rework>
+            <summary>Edit</summary>
+            <form class="flag__edit" method="post" action="/comments/${each.id}/edit" data-flag-act="edit">
+              ${fromList(session)}
+              <label class="visually-hidden" for="flag-edit-${each.id}">Edit this comment</label>
+              <textarea id="flag-edit-${each.id}" name="body" rows="2" maxlength="${MOST_REMARK}" required>${each.body}</textarea>
+              <p class="flag__send">
+                <button class="flag__text flag__text--quiet" type="button" data-flag-cancel hidden>Cancel</button>
+                <button class="flag__text" type="submit">Save</button>
+              </p>
             </form>
-          </div>
-          ${each.quote && html`<blockquote class="note__quote remark__quote">${each.quote}</blockquote>`}
-          <div class="flag__words">
-            ${each.body.split(/\n{2,}/).map((paragraph) => html`<p>${raw(escapeHtml(paragraph).replace(/\n/g, "<br>"))}</p>`)}
-          </div>
+          </details>`}
+          <form method="post" action="/comments/${each.id}/remove" data-flag-act="remove">
+            ${fromList(session)}
+            <button type="submit" data-confirm="Delete this comment?">Delete</button>
+          </form>
+        </div>
+      </details>`}
+    </div>
+    ${each.quote && html`<blockquote class="note__quote remark__quote">${each.quote}</blockquote>`}
+    <div class="flag__words">${said(each.body)}</div>
+  </li>`;
+};
+
+/**
+ * What those who edit have said of a piece, as the box that opens from its chatbox in the list
+ * of every piece shows it. What is not yet dealt with is one thread: its comments one under
+ * another in the order they were made, with a check at the top right-hand corner that marks the
+ * whole of it as resolved. Over it, a row for each thread that was resolved: the first of its
+ * comments, cut short, and who made that; pressed, the row opens to the whole thread, which can
+ * be opened again from there. `remarks` are the comments of the piece, dealt with or not. The
+ * page asks for this again whenever one of them changes.
+ */
+export const flagComments = ({ session, postId, remarks }) => {
+  const open = remarks.filter((each) => !each.resolved_at);
+  // what was resolved together is one thread: the comments dealt with at the same moment
+  const done = new Map();
+  for (const each of remarks) if (each.resolved_at) (done.get(each.resolved_at) || done.set(each.resolved_at, []).get(each.resolved_at)).push(each);
+  return html`${done.size > 0 &&
+  html`<ul class="flag__resolved" aria-label="Resolved">
+    ${[...done.values()].map(
+      (thread) =>
+        html`<li>
+          <details class="flag__done">
+            <summary title="Resolved. Open the thread">
+              ${CHECK}<strong>${firstName(thread[0].author_name) || "A former member"}</strong>
+              <span class="flag__preview">${clip(thread[0].body.replace(/\s+/g, " "), 90)}</span>
+            </summary>
+            <ol class="flag__comments">
+              ${thread.map((each) => flagComment(session, each, false))}
+            </ol>
+            <form class="flag__reopen" method="post" action="/comments/${thread[0].id}/resolve" data-flag-act="reopen">
+              ${fromList(session)}
+              <input type="hidden" name="thread" value="1" />
+              <button class="flag__text flag__text--quiet" type="submit" name="to" value="open">Reopen</button>
+            </form>
+          </details>
         </li>`
     )}
-  </ol>`}`;
+  </ul>`}
+  ${open.length > 0 &&
+  html`<div class="flag__thread">
+    <form class="flag__resolve" method="post" action="/p/${postId}/comments/resolve" data-flag-act="resolve">
+      ${fromList(session)}
+      <button type="submit" title="Mark as resolved" aria-label="Mark as resolved">${CHECK}</button>
+    </form>
+    <ol class="flag__comments">
+      ${open.map((each) => flagComment(session, each))}
+    </ol>
+  </div>`}`;
+};
+
+/* how many comments of a piece are not yet dealt with, which is what its chatbox counts */
+const openCount = (remarks) => remarks.filter((each) => !each.resolved_at).length;
 
 /**
- * Editorial: where the corpus is kept from. Every piece there is, in two
- * tables: the apocrypha, which is what is written here, and the
+ * Editorial: where the corpus is kept from. Every piece there is, in three
+ * tables. First the Claims, which is one piece and one row: the piece
+ * that is pinned (`pinned` is its id), with a pin where the others have a
+ * handle, since it is not moved, and everything else a piece of the
+ * apocrypha has. While none is pinned there is no such table, and `centre`,
+ * the piece the corpus is drawn around for want of one, has the way to be
+ * pinned. Then the apocrypha, which is what is written here, and the
  * foundations. Each piece of the apocrypha has its status, which its keeper
- * says; each of the foundations a note in that place, which its keeper
- * types; every piece has a box that says whether it is published, which is
+ * says; every piece has a box that says whether it is published, which is
  * what puts it on the corpus; a box that says whether it is for the wider
- * public; and the way to change it. Each table is in the order its keeper
- * has put it in, which those who edit change by dragging a row. One piece
- * written here is pinned: it stands first in its table, apart from the
- * order of the rest, and is the piece the corpus is drawn around. `pinned`
- * is its id; only that piece has the way to unpin it, and while none is
- * pinned only `centre`, the piece the corpus is drawn around for want of
- * one, has the way to be. A piece with no title is listed as untitled.
+ * public; and the way to change it. Each of the two is in the order its
+ * keeper has put it in, which those who edit change by dragging a row, and
+ * has in the line of its headings the way to add to it. A piece with no
+ * title is listed as untitled.
+ *
+ * A piece of the apocrypha can be moved to the foundations, which is not
+ * undone: it is then a work as any added there is, at the foot of their
+ * table. One of the foundations that has no author or no type said of it
+ * says so, softly, after its title; it is on the corpus all the same.
  *
  * Those who edit can mark a title here, for themselves and one another: it
  * can be struck through, as something that may be cut or is put off for
- * now, and it can be highlighted. And each piece has a small flag: it is
- * raised where something has been said of the piece that is not yet dealt
- * with (`remarks`, the comments those who edit make to one another), and it
- * opens a box that shows what was said and takes another comment.
+ * now, and it can be highlighted. And third after those two, each piece has
+ * a small chatbox: it carries a number where something has been said of the
+ * piece that is not yet dealt with (`remarks`, the comments those who edit
+ * make to one another, dealt with or not), and it opens a box that shows
+ * what was said and takes another comment.
  */
 export function scribePage({ session, pieces, pinned = null, centre = null, projects = null, remarks = [] }) {
   const edits = may(session, "edit");
   const writes = may(session, "write");
-  // what has been said of each piece and is not yet dealt with
-  const said = new Map();
-  for (const each of remarks) (said.get(each.post_id) || said.set(each.post_id, []).get(each.post_id)).push(each);
+  // what has been said of each piece
+  const about = new Map();
+  for (const each of remarks) (about.get(each.post_id) || about.set(each.post_id, []).get(each.post_id)).push(each);
   /* a box that is saved as it is ticked: the form sends "0" with it, so that the box left empty is an answer too */
   const box = ({ post, name, on, label, action }) =>
     html`<form method="post" action="${action}" data-tick>
@@ -541,7 +627,27 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
       <button class="link" type="submit">Set</button>
     </form>`;
   const tick = (on, label) => (on ? html`<span class="ledger__yes" title="${label}">✓<span class="visually-hidden">${label}</span></span>` : "");
-  /* one of the two ways a title is marked: a small button after it, pressed while the title is so marked */
+  /* the chatbox of a piece, and the box that opens from it: what has been said of the piece, and where more is said */
+  const flag = (post, name) => {
+    const all = about.get(post.id) ?? [];
+    const open = openCount(all);
+    return html`<details class="flag${open > 0 && " is-raised"}" data-flag>
+      <summary class="flag__mark" title="${open > 0 ? plural(open, "comment") : "Comment"}" aria-label="Comments on ${name}${open > 0 && `: ${open}`}">
+        ${CHAT}<span class="flag__count" data-flag-count aria-hidden="true">${open > 0 && open}</span>
+      </summary>
+      <div class="flag__box">
+        <div class="flag__list" data-flag-list>${raw(String(flagComments({ session, postId: post.id, remarks: all })).trim())}</div>
+        ${/* one line, which grows when it is come to; what sends it is said in words, and only while it is being written in */ ""}
+        <form class="flag__form" method="post" action="/p/${post.id}/comments" data-flag-form>
+          ${fromList(session)}
+          <label class="visually-hidden" for="flag-${post.id}">Comment on ${name}</label>
+          <textarea id="flag-${post.id}" name="body" rows="1" maxlength="${MOST_REMARK}" placeholder="${open > 0 ? "Reply" : "Comment"}" required></textarea>
+          <p class="flag__send"><button class="flag__text" type="submit">Comment</button></p>
+        </form>
+      </div>
+    </details>`;
+  };
+  /* what a title is marked with, after it: struck through, highlighted, and third and last the chatbox of what is said of the piece */
   const marks = (post, name) => {
     const one = (key, on, label, face) =>
       html`<form method="post" action="/p/${post.id}/mark" data-mark="${key}">
@@ -551,29 +657,25 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
       </form>`;
     return html`<span class="ledger__marks">
       ${one("struck", Boolean(post.struck), "Strike through", html`<span aria-hidden="true">S</span>`)}
-      ${one("highlit", Boolean(post.highlit), "Highlight", PEN)}
+      ${one("highlit", Boolean(post.highlit), "Highlight", PEN)} ${flag(post, name)}
     </span>`;
   };
-  /* the flag of a piece, and the box that opens from it: what has been said of the piece, and where more is said */
-  const flag = (post, name) => {
-    const open = said.get(post.id) ?? [];
-    return html`<details class="flag${open.length > 0 && " is-raised"}" data-flag>
-      <summary class="flag__mark" title="${open.length > 0 ? plural(open.length, "comment") : "Comment"}" aria-label="Comments on ${name}${open.length > 0 && `: ${open.length}`}">
-        ${FLAG}
-      </summary>
-      <div class="flag__box">
-        <div class="flag__list" data-flag-list>${flagComments({ session, remarks: open })}</div>
-        <form class="flag__form" method="post" action="/p/${post.id}/comments" data-flag-form>
-          ${csrfField(session)}
-          <input type="hidden" name="back" value="editorial" />
-          <label class="visually-hidden" for="flag-${post.id}">Comment on ${name}</label>
-          <textarea id="flag-${post.id}" name="body" rows="2" maxlength="${MOST_REMARK}" placeholder="Comment" required></textarea>
-          <p class="flag__send"><button class="remark-form__send" type="submit">Comment</button></p>
-        </form>
-      </div>
-    </details>`;
+  /* what one of the foundations has not had said of it yet, which is said softly after its title: it is on the corpus all the same */
+  const wanting = (post) => {
+    if (post.kind !== "work") return "";
+    const missing = [!post.creator && "author", !typeOf(post.medium) && "type"].filter(Boolean);
+    return (
+      missing.length > 0 &&
+      html`<span class="ledger__warn" title="It is on the corpus all the same. Say ${missing.length > 1 ? "them" : "it"} from Edit.">No ${missing.join(" or ")}</span>`
+    );
   };
-  const row = (post, status) => {
+  /* what moving a piece to the foundations would leave behind, if anything: it is asked about first only where there is something */
+  const leaves = (post) => [post.body?.trim() && "its text", post.hand && "its superscript"].filter(Boolean).join(" and ");
+  /**
+   * A row. `status` says the piece is of a table that says how far along each is; `moves`, that it is one of the
+   * apocrypha and can be moved to the foundations.
+   */
+  const row = (post, { status, moves = false }) => {
     const work = post.kind === "work";
     // those who edit change any piece; those who publish, what is theirs
     const mine = edits || (writes && post.author_id === session.user.id);
@@ -587,13 +689,17 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
     return html`<tr data-id="${post.id}"${classes && raw(` class="${classes}"`)}>
       ${edits &&
       html`<td class="ledger__move">
-        ${isPinned ? pinMark("Pinned: it stands first, and the corpus is drawn around it") : grip(name)}
+        ${isPinned ? pinMark("Pinned: the Claims, which stand at the head of the corpus") : grip(name)}
       </td>`}
       <td class="ledger__title">
-        <strong
-          ><a href="/p/${post.id}">${post.title ? html`${post.title}${post.hand && html`<sup class="hand">${post.hand}</sup>`}` : html`<span class="ledger__untitled">${UNTITLED}</span>`}</a></strong
-        >
-        ${by && html`<span class="ledger__more">${by}</span>`} ${edits && marks(post, name)}
+        <div class="ledger__line">
+          <strong
+            ><a href="/p/${post.id}" title="${name}"
+              >${post.title ? html`${post.title}${!work && post.hand && html`<sup class="hand">${post.hand}</sup>`}` : html`<span class="ledger__untitled">${UNTITLED}</span>`}</a
+            ></strong
+          >
+          ${by && html`<span class="ledger__more">${by}</span>`} ${wanting(post)} ${edits && marks(post, name)}
+        </div>
       </td>
       ${status
         ? html`<td class="ledger__status">
@@ -607,10 +713,8 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
                     </select>
                     <button class="link" type="submit">Set</button>
                   </form>
-                  ${/* its flag, between how far along it is and whom it waits for */ ""}
-                  ${edits && flag(post, name)}
                   ${/* a piece that needs review says whom it waits for: a box that is there while it waits, with nothing written in it and
-                       nothing round it until the row is pointed at. It stands after the flag, and belongs to the form the status is said with */ ""}
+                       nothing round it until the row is pointed at. It stands after the status, and belongs to the form the status is said with */ ""}
                   <input
                     class="ledger__reviewer"
                     form="status-${post.id}-form"
@@ -625,7 +729,9 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
                 </div>`
               : html`${stageName(post)}${stageOf(post) === REVIEW && post.reviewer && html` <span class="ledger__reviewer-name">${post.reviewer}</span>`}`}
           </td>`
-        : html`<td class="ledger__status ledger__status--note">
+        : /* the few words that were noted of each of the foundations are put away (see config.mjs): what is said of one is said in its comments */
+          config.ledgerNotes &&
+          html`<td class="ledger__status ledger__status--note">
             ${edits
               ? html`<div class="ledger__said">
                   <form method="post" action="/p/${post.id}/note" data-note>
@@ -633,7 +739,6 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
                     <input class="ledger__reviewer ledger__note" name="note" value="${post.note || ""}" maxlength="${MOST_NOTE}" aria-label="Note on ${name}" autocomplete="off" />
                     <button class="link" type="submit">Set</button>
                   </form>
-                  ${flag(post, name)}
                 </div>`
               : post.note}
           </td>`}
@@ -648,42 +753,57 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
           : tick(Boolean(post.missionaria), "Missionaria")}
       </td>
       <td class="members__actions">
-        ${(pins || isPinned) &&
+        ${pins &&
         html`<form method="post" action="/p/${post.id}/pin">
-          ${csrfField(session)} ${isPinned && html`<input type="hidden" name="off" value="1" />`}
-          <button class="link" type="submit">${isPinned ? "Unpin" : "Pin"}</button>
+          ${csrfField(session)}
+          <button class="link" type="submit">Pin</button>
+        </form>`}
+        ${/* one way only: what it would leave behind is asked about first, by the script or failing that by a page */ ""}
+        ${moves &&
+        edits &&
+        !post.parent_id &&
+        html`<form class="ledger__moves" method="post" action="/p/${post.id}/move" data-move data-name="${name}" data-leaves="${leaves(post)}">
+          ${csrfField(session)}
+          <button class="link" type="submit" title="Make it one of the foundations. It cannot be moved back.">Move to Foundations</button>
         </form>`}
         ${mine && html`<a class="link" href="/p/${post.id}/edit">Edit</a>`}
       </td>
     </tr>`;
   };
-  const table = ({ layer, name, none, status, add }) => {
-    const all = pieces.filter((post) => post.layer === layer);
-    // the piece that is pinned stands first in a body of its own, outside the order the rest are dragged into
-    const first = all.filter((post) => post.id === pinned);
-    const rows = all.filter((post) => post.id !== pinned);
-    const each = (post) => row(post, status);
-    // over each table, at its right-hand end, the way to add to it: a piece to the apocrypha, a work to the foundations
-    return html`${(writes || edits) &&
-      html`<p class="page-head__acts page-head__acts--end"><a class="button button--small" href="${add.href}">${add.label}</a></p>`}
-      <table class="members ledger ledger--${layer}">
+  /**
+   * A table: `rows` are its pieces; `fixed`, that they are not put in any order (the Claims); `status`, that each
+   * says how far along it is; `moves`, that each can be moved to the foundations; `add`, how it is added to.
+   */
+  const table = ({ key, name, rows, none = "", status, moves = false, fixed = false, add = null }) => {
+    const each = (post) => row(post, { status, moves });
+    const adds = add && (writes || edits);
+    return html`${/* (on a narrow page the headings of a table are put away, and the way to add to it stands over it instead) */ ""}
+      ${adds && html`<p class="page-head__acts page-head__acts--end ledger__add ledger__add--narrow"><a class="button button--small" href="${add.href}">${add.label}</a></p>`}
+      <table class="members ledger ledger--${key}">
         <thead>
           <tr>
             ${edits && html`<th class="ledger__move"><span class="visually-hidden">Order</span></th>`}
             <th scope="col">${name}</th>
-            <th scope="col" class="ledger__status">${status ? "Status" : "Note"}</th>
+            ${status ? html`<th scope="col" class="ledger__status">Status</th>` : config.ledgerNotes && html`<th scope="col" class="ledger__status">Note</th>`}
             <th scope="col" class="ledger__tick">Published</th>
             <th scope="col" class="ledger__tick">Missionaria</th>
-            <th scope="col" class="members__actions"><span class="visually-hidden">Actions</span></th>
+            ${/* at the end of the line of headings, the way to add to the table: a piece to the apocrypha, a work to the foundations */ ""}
+            <th scope="col" class="members__actions">
+              ${adds ? html`<a class="button button--small ledger__add" href="${add.href}">${add.label}</a>` : html`<span class="visually-hidden">Actions</span>`}
+            </th>
           </tr>
         </thead>
-        ${first.length > 0 && html`<tbody class="ledger__pinned">${first.map(each)}</tbody>`}
-        <tbody ${edits && raw("data-order")}>
-          ${rows.map(each)}
-        </tbody>
+        ${fixed
+          ? html`<tbody class="ledger__pinned">${rows.map(each)}</tbody>`
+          : html`<tbody ${edits && raw("data-order")}>
+              ${rows.map(each)}
+            </tbody>`}
       </table>
-      ${all.length === 0 && html`<p class="empty empty--notes ledger__none">${none}</p>`}`;
+      ${rows.length === 0 && html`<p class="empty empty--notes ledger__none">${none}</p>`}`;
   };
+  // the Claims are the piece that is pinned, and stand in a table of their own over the rest, whichever layer that piece is of
+  const claims = pieces.filter((post) => post.id === pinned);
+  const rest = pieces.filter((post) => post.id !== pinned);
   return page({
     title: "Editorial",
     session,
@@ -697,12 +817,46 @@ export function scribePage({ session, pieces, pinned = null, centre = null, proj
         ${searchBox()}
       </div>
       ${projects && shelf(projects)}
-      ${LAYERS.map(table)}
+      ${claims.length > 0 && table({ key: "claims", name: "Claims", rows: claims, status: true, fixed: true })}
+      ${LAYERS.map(({ layer, name, none, status, add }) =>
+        table({ key: layer, name, none, status, add, moves: layer === "apocrypha", rows: rest.filter((post) => post.layer === layer) })
+      )}
       ${edits &&
       html`<form method="post" action="/order" data-order-form hidden>
         ${csrfField(session)}
         <input type="hidden" name="ids" value="" />
       </form>`}
+    `,
+  });
+}
+
+/**
+ * What is asked before a piece of the apocrypha is moved to the foundations, where the page's
+ * script has not asked already: it is asked only of a piece that has something the move leaves
+ * behind (`leaves`, in words), and says what. `to` is where the move goes once it is done:
+ * "edit", for one asked for from the form the piece is changed with.
+ */
+export function movePage({ session, post, leaves, to = "" }) {
+  const name = post.title || UNTITLED;
+  return page({
+    title: "Move to Foundations",
+    session,
+    current: "editorial",
+    main: html`
+      <h1 class="page-title page-title--form">Move to Foundations</h1>
+      <form class="form" method="post" action="/p/${post.id}/move">
+        ${csrfField(session)}
+        <input type="hidden" name="sure" value="1" />
+        ${to && html`<input type="hidden" name="to" value="${to}" />`}
+        <p>
+          Moving <strong>${name}</strong> to the Foundations discards ${leaves}: Foundations hold a PDF or a link, not text. Its author, type, notes, links and
+          PDF start blank. It cannot be moved back to Apocrypha.
+        </p>
+        <div class="compose__actions">
+          <button class="button button--small" type="submit">Move to Foundations</button>
+          <a class="compose__cancel" href="${to === "edit" ? `/p/${post.id}/edit` : "/"}">Cancel</a>
+        </div>
+      </form>
     `,
   });
 }
@@ -917,18 +1071,6 @@ function thread(note, n, context) {
  */
 export const annotationOf = (text) => raw(renderPost(text));
 
-/**
- * `text` is what is said, which is there to be folded only where something has been. Only a
- * work made elsewhere has an annotation; of what is written here, the piece at the centre has its claims,
- * `centre`, and no other has anything said of it.
- */
-const annotated = (text, centre = false) =>
-  text?.trim() &&
-  html`<details class="fold annotation">
-    <summary>${centre ? "Claims" : "Annotation"}</summary>
-    <div class="prose annotation__text">${annotationOf(text)}</div>
-  </details>`;
-
 /** what is said of a work, on the work's own page: straight in the body, where it is read without being asked for */
 const annotation = (text) => text?.trim() && html`<div class="prose annotation__text annotation__text--open">${annotationOf(text)}</div>`;
 
@@ -963,6 +1105,15 @@ export const opensWithTitle = (post) => {
     .trimStart()
     .split(/\n/, 1)[0];
   return plainWords(first) === title;
+};
+
+/**
+ * How a piece opens, as plain words: the beginning of its text, which where the text opens with
+ * the piece's own title begins after that. It is what is read under the title in a list.
+ */
+export const openingOf = (post, length = 240) => {
+  const body = String(post.body || "");
+  return excerpt(opensWithTitle(post) ? body.trimStart().split("\n").slice(1).join("\n") : body, length);
 };
 
 /**
@@ -1045,7 +1196,6 @@ export function postPage({
   threads,
   commentaries = [],
   linkedFrom = [],
-  centre = false,
   numbers = false,
   error,
   draftNote,
@@ -1070,7 +1220,7 @@ export function postPage({
   const writes = margins && may(session, "write");
   const context = { session, post, draftReply, draftEdit, error };
   // what stands under the title: how far along it is, until it is published, and what marks it.
-  // When it was written is not said, of this or of any piece; nor that it stands at the centre of the corpus.
+  // When it was written is not said, of this or of any piece; nor that it is the Claims, whose page is as any piece's is.
   const meta = [
     draft && html`<span>${stageName(post)}</span>`,
     config.versions &&
@@ -1079,13 +1229,15 @@ export function postPage({
         ><a href="/p/${post.id}/history">Version ${post.version}</a>, revised
         ${raw(timeTag(post.revised_at))}</span
       >`,
-    config.canon && Boolean(post.canon) && !centre && html`<a class="tag tag--canon" href="/canon">Canon</a>`,
+    config.canon && Boolean(post.canon) && html`<a class="tag tag--canon" href="/canon">Canon</a>`,
     Boolean(post.missionaria) && may(session, "edit") && html`<span class="tag tag--quiet">Missionaria</span>`,
   ].filter(Boolean);
   const acts = pieceActs({ post, mayEdit, numbers });
   // a piece's title is set as its text is, in bold at the head of the column, as a title typed at the top of
   // the text itself would be; and where one was typed there, that is the one that is read
   const said = opensWithTitle(post);
+  // the letter after a title is for those who edit, and nobody else is shown it
+  const hand = post.hand && may(session, "edit") && html`<sup class="hand">${post.hand}</sup>`;
   return page({
     title: named(post.title, post.body),
     session,
@@ -1098,12 +1250,10 @@ export function postPage({
           ${answers(post)}
           <div class="work__top">
             ${post.title &&
-            html`<h1 class="post__title post__title--text${said && " visually-hidden"}">${post.title}${post.hand && html`<sup class="hand">${post.hand}</sup>`}</h1>`}
+            html`<h1 class="post__title post__title--text${said && " visually-hidden"}">${post.title}${hand}</h1>`}
             ${acts.length > 0 && html`<p class="work__acts">${acts}</p>`}
           </div>
           ${meta.length > 0 && html`<p class="post__meta">${meta}</p>`}
-          ${/* which piece the corpus is drawn around is not chosen here: it is the one pinned in Editorial */ ""}
-          ${centre && annotated(post.annotation, true)}
         </header>
         <div class="prose" data-article data-post="${post.id}" data-version="${post.version ?? ""}">
           ${raw(renderPost(post.body, { initial: config.dropcaps && Boolean(post.title) }))}
@@ -1352,22 +1502,8 @@ export const curationChecks = (v) =>
     <label class="check"><input type="checkbox" name="missionaria" value="1" ${v.missionaria && raw("checked")} /> <span>Missionaria</span></label>
   </div>`;
 
-/**
- * The claims of the piece the corpus is drawn around, as the part of the
- * form it is changed with: they open under its title on the corpus and on
- * its own page. No other piece written here has anything said of it there,
- * so no other is asked for anything; the annotation of a work is its text.
- */
-export function curationFields({ v }) {
-  return html`<div class="curation">
-    <label for="annotation">Claims</label>
-    <textarea id="annotation" name="annotation" rows="10" maxlength="${MOST_ANNOTATION}">${v.annotation}</textarea>
-  </div>`;
-}
-
 /** what a piece has had said of it on the corpus, as a form begins with it */
 export const curationOf = (post) => ({
-  annotation: post?.annotation || "",
   hand: post?.hand || "",
   layer: post?.layer || "apocrypha",
   showTell: Boolean(post?.show_tell),
@@ -1452,10 +1588,17 @@ export const MOST_REMARK = 4000;
 /**
  * Writing something new, or with `post` changing what was written. With `on`,
  * the new post is a commentary on that one. It is written on a page of the
- * size and proportions of a sheet of paper. `centre` says the piece is the
- * essay the corpus is drawn around.
+ * size and proportions of a sheet of paper. The Claims piece is written as
+ * every piece is: its claims are the bullets of its text, and there is
+ * nothing more to say of it here.
+ *
+ * Those who edit say which category a piece is of. One written here is of
+ * the apocrypha. Saying it is a Foundation moves it to the foundations,
+ * where it is a work and holds no text: of a new piece, the form for a work
+ * is gone to; of one that is there, saving asks first, if the move would
+ * leave anything behind. A piece is not moved back.
  */
-export function writePage({ session, post, on, values, error, centre = false, remarks = null }) {
+export function writePage({ session, post, on, values, error, remarks = null }) {
   const editing = Boolean(post);
   const v = { title: post?.title || "", body: post?.body || "", summary: "", ...curationOf(post), ...values };
   const published = post?.status === "published";
@@ -1496,22 +1639,20 @@ export function writePage({ session, post, on, values, error, centre = false, re
             <label for="hand">Superscript</label>
             <input id="hand" name="hand" value="${v.hand}" maxlength="2" autocomplete="off" autocapitalize="characters" spellcheck="false" />
           </div>`}
-          ${/* which of the two layers it is of: what is written here is of the apocrypha, until its keeper has it join the foundations */ ""}
+          ${/* which category it is of: what is written here is of the apocrypha, until its keeper moves it to the foundations */ ""}
           ${edits &&
           !commentary &&
           html`<div class="compose__layer">
-            <label for="layer">Layer</label>
-            ${/* a new piece said to be of the foundations is a work to be added to them: the script goes to the form for that */ ""}
+            <label for="layer">Category</label>
+            ${/* a new piece said to be a Foundation is a work to be added to them: the script goes to the form for that */ ""}
             <select id="layer" name="layer" ${!editing && raw('data-leads="/submit"')}>
-              ${LAYERS.map(({ layer, name }) => html`<option value="${layer}" ${layer === v.layer && raw("selected")}>${name}</option>`)}
+              ${CATEGORIES.map(([layer, name]) => html`<option value="${layer}" ${layer === v.layer && raw("selected")}>${name}</option>`)}
             </select>
           </div>`}
         </div>
 
         <label for="body">Text</label>
         ${editorField({ body: v.body, needed: false, remarks: remarks ? remarks.filter((each) => !each.resolved_at).length : null })}
-
-        ${edits && centre && curationFields({ v })}
 
         ${config.versions &&
         published &&
@@ -1778,7 +1919,7 @@ export function memberPage({ session, person, posts, notes }) {
         <code>@${person.username}</code>
         ${self && html` · <a href="/account">Preferences</a>`}
         ${/* the corpus as it is, with what this member wrote lit up in it */ ""}
-        ${posts.length > 0 && html` · <a href="/corpus?by=${person.username}&amp;layer=apocrypha">In the corpus</a>`}
+        ${posts.length > 0 && html` · <a href="/corpus?by=${person.username}#apocrypha">In the corpus</a>`}
       </p>
       ${config.messages &&
       !self &&

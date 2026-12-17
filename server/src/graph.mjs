@@ -40,17 +40,13 @@ const MOST_STRETCH = 1.5;
 const WIDTH = 1000;
 const LABEL_SIZE = 15;
 const CHARACTER = 6.9; // the mean width of a letter of Garamond set fifteen units tall
-/* the room, in letters, of the mark before a title that shows and tells, and of the sign after one that opens */
+/* the room, in letters, of the mark before a title that shows and tells, and under the title of a work that has notes, of the word that says so and the sign that they open */
 const STAR = 1.1;
-const FOLD = 1.5;
+const NOTES = 6.6;
 const MARGIN = { top: 24, side: 28, bottom: 14 };
 
 /* the essay at the centre is set this tall: larger than any title about it */
 const MAIN_SIZE = 31;
-/* under it, small and in italics, whom all of it is for: a line of this part of the title's size, taking this part of a line's room */
-export const MOTTO = "For future humans";
-const MOTTO_SIZE = 0.47;
-const MOTTO_ROW = 0.62;
 /* a title is broken into lines about this many letters long, and into no more lines than this */
 const LINE = 18;
 const MAIN_LINE = 24;
@@ -133,28 +129,17 @@ export function measured(node) {
   const lead = round1(size * 1.14);
   // spaced capitals, set smaller, still come out wider than the letters they are
   const wide = node.caps ? CAPS_SIZE * CAPS_WIDE : 1;
-  // what is set about the title, in letters of the title's own size: the mark before its first line and the
-  // letter after its last, and under that the type of a work, which is a line of its own. The sign that
-  // something opens comes last, on whichever line that is.
-  const fold = node.annotation ? FOLD : 0;
-  const last = lines.length - 1;
-  const widths = lines.map(
-    (line, i) =>
-      line.length * wide +
-      (i === 0 && node.showTell ? STAR : 0) +
-      (i === last && node.hand ? 0.3 + 0.62 * node.hand.length : 0) +
-      (i === last && !node.extent ? fold : 0)
-  );
-  if (node.extent) widths.push(0.86 * node.extent.length + fold);
-  // and under the essay at the centre, the small line that says whom it is for
-  const motto = node.main ? MOTTO : null;
-  if (motto) widths.push(MOTTO_SIZE * 0.92 * motto.length);
-  const rows = widths.length - (motto ? 1 - MOTTO_ROW : 0);
+  // what is set about the title, in letters of the title's own size: the mark before its first line, and
+  // under the title, on a line of its own, the type of a work and, where it has notes, the word that says so
+  // with the sign that they open. (The letter set after a title in Editorial is not drawn.)
+  const widths = lines.map((line, i) => line.length * wide + (i === 0 && node.showTell ? STAR : 0));
+  const under = (node.extent ? 0.86 * node.extent.length : 0) + (node.annotation ? NOTES : 0);
+  if (under > 0) widths.push(under);
+  const rows = widths.length;
   const high = (rows * lead) / 2 + 3;
   return {
     ...node,
     lines,
-    ...(motto && { motto, mottoSize: round1(size * MOTTO_SIZE), mottoLead: round1(lead * 0.72) }),
     r,
     size,
     lead,
