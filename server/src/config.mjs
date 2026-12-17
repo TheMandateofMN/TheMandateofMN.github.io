@@ -52,6 +52,10 @@
  *                main admin has published, and the mark under
  *                such a piece that leads to it. What is written
  *                is where it was, and is read as before        (default off)
+ *   LEDGER_NOTES "on" to bring back the column of notes beside the
+ *                foundations in Editorial, where a few words
+ *                were typed of each. What was typed is kept;
+ *                what is said of a piece is said in comments  (default off)
  *   TEXTS        "on" to bring back the texts the forum
  *                sends from a number of its own: the page
  *                they are written and sent from, and the
@@ -167,6 +171,9 @@ export const config = {
   // The page of the canon, which lists what the main admin has published, is put away, with the mark under
   // such a piece that led to it: the corpus is where a piece is found. CANON=on brings both back.
   canon: (process.env.CANON || "").toLowerCase() === "on",
+  // The few words that were noted of each of the foundations in Editorial, in a column of their own, are put away:
+  // what those who edit say of a piece they say in its comments. Every note is still kept (posts.note).
+  ledgerNotes: (process.env.LEDGER_NOTES || "").toLowerCase() === "on",
   // whether a piece opens with a drop capital: put away, and set again with DROPCAPS=on
   dropcaps: (process.env.DROPCAPS || "").toLowerCase() === "on",
   // The house: the calendar of what happens there, the board beside it and the map of its rooms, which the

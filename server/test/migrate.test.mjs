@@ -98,6 +98,7 @@ function beforeTheTwentySixth(db) {
  * found. (Here only, as above.)
  */
 function beforeTheTwentyEighth(db) {
+  beforeTheTwentyNinth(db);
   const columns = db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
   for (const column of MARKS) if (columns.includes(column)) db.exec(`ALTER TABLE posts DROP COLUMN ${column}`);
 }
@@ -105,11 +106,39 @@ function beforeTheTwentyEighth(db) {
 /* what the twenty-eighth step added to a piece */
 const MARKS = ["struck", "highlit", "note", "more_links"];
 
+/**
+ * And back to how one stood before the twenty-ninth and the thirtieth, which added to a piece when
+ * it was moved to the foundations and the text it had until then, and to a comment of those who
+ * edit when it was last reworded and what it said before. (Here only, as above.)
+ */
+function beforeTheTwentyNinth(db) {
+  for (const [table, added] of Object.entries(MOVES)) {
+    const columns = db.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
+    for (const column of added) if (columns.includes(column)) db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+  }
+}
+
+/* what the twenty-ninth and the thirtieth steps added, by table */
+const MOVES = { posts: ["moved_at", "text_before"], post_comments: ["edited_at", "said_before"] };
+
+/** what everything() gives, with every piece and every comment as it was before the twenty-ninth and the thirtieth steps */
+const beforeMoves = (kept) => {
+  const rest = { ...kept };
+  for (const [table, added] of Object.entries(MOVES)) {
+    if (!(table in rest)) continue;
+    rest[table] = rest[table].map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !added.includes(column)))));
+  }
+  return rest;
+};
+
 /** what everything() gives, with every piece as it was before the twenty-eighth step */
-const beforeMarks = (kept) => ({
-  ...kept,
-  posts: kept.posts.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !MARKS.includes(column))))),
-});
+const beforeMarks = (all) => {
+  const kept = beforeMoves(all);
+  return {
+    ...kept,
+    posts: kept.posts.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !MARKS.includes(column))))),
+  };
+};
 
 /* the tables the twenty-first and twenty-second steps added, those the twenty-fourth and twenty-fifth did, and the one the twenty-sixth did */
 const LATER = ["thought_replies", "member_notes", "roles"];
@@ -727,4 +756,91 @@ test("the twenty-eighth step lets a title be marked and noted in the list of eve
   assert.deepEqual([unmarked.struck, unmarked.highlit], [0, 1]);
   assert.equal(rowsOf(later.posts).find((post) => post.id === work.id).more_links, "https://example.org/one\nhttps://example.org/two");
   assert.deepEqual({ ...later, posts: [] }, { ...after, posts: [] }, "and nothing but the pieces was touched by it");
+});
+
+test("the twenty-ninth and thirtieth steps let a piece be moved to the foundations with its text put by, and a comment be reworded with what it said before kept, and change nothing else", () => {
+  // everything the forum holds by now, as it stood before the step: no piece has been moved, and no comment reworded
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 30);
+  db.exec("PRAGMA user_version = 28");
+  // (here only, to a scratch database: the forum itself never takes a column away)
+  beforeTheTwentyNinth(db);
+  const columns = (table) => db.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
+  for (const [table, added] of Object.entries(MOVES)) for (const column of added) assert.ok(!columns(table).includes(column), column);
+  const before = everything(db);
+  for (const table of ["posts", "users", "roles", "settings", "post_comments", "documents", "house_events", "house_rooms"]) assert.ok(before[table].length > 0, table);
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
+  assert.deepEqual(Object.keys(after), Object.keys(before));
+  for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
+  assert.deepEqual(beforeMoves(after), before);
+  // and what it added says nothing yet: no piece was moved, none has a text put by, and no comment was reworded
+  for (const post of rowsOf(after.posts)) assert.deepEqual([post.moved_at, post.text_before], [null, null], post.title);
+  for (const comment of rowsOf(after.post_comments)) assert.deepEqual([comment.edited_at, comment.said_before], [null, null]);
+
+  // started again, the forum changes nothing
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+
+  // a piece that is moved to the foundations afterwards loses nothing: it is a work, last of them all, and the text it had is put by, whole
+  const piece = rowsOf(after.posts).find((post) => post.kind !== "work" && post.body);
+  const comment = rowsOf(after.post_comments)[0];
+  forum(`
+    const { posts, remarks } = await import("./src/db.mjs");
+    posts.toFoundations(${piece.id});
+    remarks.reword(${comment.id}, "Said again, in other words.");
+  `);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept, "and it is kept through another start");
+  const moved = rowsOf(kept.posts).find((post) => post.id === piece.id);
+  assert.deepEqual([moved.kind, moved.layer, moved.body, moved.text_before], ["work", "foundations", "", piece.body]);
+  assert.ok(moved.moved_at, "when it was moved is kept");
+  assert.equal(moved.position, Math.max(...rowsOf(after.posts).map((post) => post.position)) + 1, "it stands after every other piece");
+  const changed = ["kind", "layer", "body", "text_before", "moved_at", "updated_at", "position"];
+  const rest = (post) => Object.fromEntries(Object.entries(post).filter(([column]) => !changed.includes(column)));
+  assert.deepEqual(rest(moved), rest(piece), "and nothing else of the piece is touched: its title, its author, the letter after its title, what is said of it, its dates");
+  // every other piece is as it was
+  assert.deepEqual(
+    rowsOf(kept.posts).filter((post) => post.id !== piece.id),
+    rowsOf(after.posts).filter((post) => post.id !== piece.id)
+  );
+  // a work is not moved again, and loses nothing by its being asked for
+  forum(`const { posts } = await import("./src/db.mjs"); posts.toFoundations(${piece.id});`);
+  assert.deepEqual(read(), kept);
+
+  // the comment says what it now says, and when it was reworded; what it said before is kept with it, and when that was
+  // said; nothing else of it has changed, and no other comment has
+  const reworded = rowsOf(kept.post_comments).find((each) => each.id === comment.id);
+  assert.equal(reworded.body, "Said again, in other words.");
+  assert.ok(reworded.edited_at);
+  assert.deepEqual(JSON.parse(reworded.said_before), [{ body: comment.body, at: comment.created_at }]);
+  assert.deepEqual({ ...reworded, body: comment.body, edited_at: null, said_before: null }, comment);
+  // reworded again, both of its earlier wordings are kept, the first first
+  forum(`const { remarks } = await import("./src/db.mjs"); remarks.reword(${comment.id}, "And a third time.");`);
+  const again = rowsOf(read().post_comments).find((each) => each.id === comment.id);
+  assert.deepEqual(JSON.parse(again.said_before), [
+    { body: comment.body, at: comment.created_at },
+    { body: "Said again, in other words.", at: reworded.edited_at },
+  ]);
+  forum(`const { remarks } = await import("./src/db.mjs"); remarks.reword(${comment.id}, "Said again, in other words.");`);
+  assert.deepEqual(
+    rowsOf(kept.post_comments).filter((each) => each.id !== comment.id),
+    rowsOf(after.post_comments).filter((each) => each.id !== comment.id)
+  );
+  assert.deepEqual({ ...kept, posts: [], post_comments: [] }, { ...after, posts: [], post_comments: [] }, "and nothing but the piece and the comment was touched");
 });

@@ -118,6 +118,7 @@ import {
   historyPage,
   memberPage,
   MOST_REMARK,
+  movePage,
   permissionsPage,
   picturePage,
   postPage,
@@ -160,7 +161,6 @@ const aroundPost = (post) => ({
   threads: config.margins ? notes.threads(post.id) : [],
   commentaries: config.margins ? posts.commentaries(post.id) : [],
   linkedFrom: posts.linkedFrom(post.id),
-  centre: posts.centre()?.id === post.id,
 });
 
 /** a gate: the margins of what is written here are out. Put away, what is done in them is not there to anyone */
@@ -238,8 +238,8 @@ router.get("/", member, (ctx) => {
       pinned: posts.pinned()?.id ?? null,
       centre: posts.centre()?.id ?? null,
       projects: config.projects ? { mine: projects.of(user.id), open: projects.openTo(user.id).length } : null,
-      // what those who edit have said of each piece and not yet dealt with, which is theirs alone to see
-      remarks: may(ctx, "edit") ? remarks.open() : [],
+      // what those who edit have said of each piece, dealt with or not, which is theirs alone to see
+      remarks: may(ctx, "edit") ? remarks.all() : [],
     })
   );
 });
@@ -323,12 +323,13 @@ router.post("/p/:id/missionaria", allowed("edit"), form, (ctx) => {
 });
 
 /**
- * Pins a piece to the head of its table, in place of whichever was pinned;
- * or with `off`, pins none. The piece that is pinned is the one the corpus
- * is drawn around once it is published: the two are the same thing. Only a
- * piece written here that has a title can be, and no commentary. The list
- * of every piece offers it of one piece alone: the one that is pinned, to
- * be unpinned, or while none is, the one the corpus is drawn around.
+ * Pins a piece, in place of whichever was pinned; or with `off`, pins none.
+ * The piece that is pinned is the Claims: it has a table of its own at the
+ * head of the list of every piece, and the bullets of its text are the
+ * claims the corpus opens with once it is published. Only a piece written
+ * here that has a title can be, and no commentary. The list of every piece
+ * offers it of one piece alone, while none is pinned: the one the corpus is
+ * drawn around for want of one. It does not offer to unpin.
  */
 router.post("/p/:id/pin", allowed("edit"), form, (ctx) => {
   const post = posts.byId(numericId(ctx.params.id));
@@ -341,6 +342,43 @@ router.post("/p/:id/pin", allowed("edit"), form, (ctx) => {
     posts.pin(post.id);
   }
   backToList(ctx);
+});
+
+/** what moving a piece to the foundations would leave behind, in words: its text, the letter after its title, both or (as "") neither */
+const leftBehind = (post) => [post.body?.trim() && "its text", post.hand && "its superscript"].filter(Boolean).join(" and ");
+
+/** a piece that can be moved to the foundations: one written here, of the apocrypha, that answers no other and is not the Claims */
+function movable(ctx) {
+  const post = listedPost(ctx);
+  if (post.kind !== "writing" || post.layer !== "apocrypha" || post.parent_id)
+    throw new HttpError(422, "Only a piece of the Apocrypha can be moved to the Foundations.");
+  if (posts.pinned()?.id === post.id) throw new HttpError(422, "The Claims piece stays where it is: it is not moved to the Foundations.");
+  return post;
+}
+
+/**
+ * Moves a piece of the apocrypha to the foundations, which is not undone: it becomes a work at
+ * the foot of their table, with nothing yet said of whose it is, what type of thing, its notes
+ * or where it is found. A work holds a PDF or a link and no text, so the text the piece had is
+ * shown nowhere afterwards, nor the letter after its title (both are still kept: see
+ * posts.toFoundations). Where the move would leave either behind it is asked about first: the
+ * page's script asks and says so (`sure`), and failing that a page of its own does. `to` says
+ * where to go once it is done: "edit", the form the work is now changed with, to say the rest.
+ */
+router.get("/p/:id/move", allowed("edit"), (ctx) => {
+  const post = movable(ctx);
+  send(ctx.res, 200, movePage({ session: ctx.session, post, leaves: leftBehind(post) || "nothing", to: ctx.url.searchParams.get("to") === "edit" ? "edit" : "" }));
+});
+
+router.post("/p/:id/move", allowed("edit"), form, (ctx) => {
+  const post = movable(ctx);
+  const leaves = leftBehind(post);
+  const to = field(ctx, "to") === "edit" ? "edit" : "";
+  if (leaves && !field(ctx, "sure")) return send(ctx.res, 200, movePage({ session: ctx.session, post, leaves, to }));
+  posts.toFoundations(post.id);
+  // it links to nothing any more and tags no one, having no text; and where it is published, that it now says nothing is its latest wording
+  postSaved(post.id, { by: ctx.session.user.id });
+  redirect(ctx.res, to === "edit" ? `/p/${post.id}/edit` : "/");
 });
 
 /** puts the pieces of one of the two tables in the order given: `ids`, the first first */
@@ -458,7 +496,7 @@ router.post("/notes/:id/remove", member, margins, form, (ctx) => {
  * only a title is one that has not been started.
  */
 function readPost(ctx, post = null) {
-  const curation = may(ctx, "edit") ? readCuration((name) => ctx.form.get(name), { work: false, centre: atCentre(post) }) : null;
+  const curation = may(ctx, "edit") ? readCuration((name) => ctx.form.get(name), { work: false }) : null;
   const values = {
     title: field(ctx, "title").replace(/\s+/g, " "),
     // browsers send a form's line breaks as CR LF; kept plain, so one wording compares with the next
@@ -498,9 +536,19 @@ function answered(ctx, value) {
   return post;
 }
 
-/** whether a piece stands at the centre of the corpus, where what is said of it is its claims */
-function atCentre(post) {
-  return Boolean(post) && posts.centre()?.id === post.id;
+/**
+ * What a form says of which category a piece is of, taken out of what is saved with the rest: a
+ * piece written here is of the apocrypha, and saying it is a Foundation is asking for it to be
+ * moved there, which is done by itself and asked about first (see /p/:id/move). `moving` says
+ * that was asked. A piece that had joined the foundations as it was, before there was any moving,
+ * may still be said to be of the apocrypha again.
+ */
+function categoryOf(curation, post = null) {
+  if (!curation || curation.layer === undefined) return { curation, moving: false };
+  const moving = curation.layer === "foundations" && post?.layer !== "foundations";
+  if (!moving) return { curation, moving };
+  const { layer, ...rest } = curation;
+  return { curation: rest, moving };
 }
 
 router.get("/write", publisher, (ctx) => {
@@ -510,7 +558,12 @@ router.get("/write", publisher, (ctx) => {
 
 router.post("/write", publisher, form, (ctx) => {
   const on = answered(ctx, field(ctx, "on"));
-  const { values, status, stage, curation, error } = readPost(ctx);
+  const read = readPost(ctx);
+  const { values, status, stage, error } = read;
+  const { curation, moving } = categoryOf(read.curation);
+  // a new piece said to be a Foundation is a work to be added to them, which holds no text: the form for that
+  // is gone to, with the title that was typed (the page's script goes there as soon as it is chosen)
+  if (moving && !on) return redirect(ctx.res, values.title ? `/submit?title=${encodeURIComponent(values.title)}` : "/submit");
   if (error) return send(ctx.res, 422, writePage({ session: ctx.session, on, values, error }));
   const id = posts.create({
     authorId: ctx.session.user.id,
@@ -529,16 +582,20 @@ router.get("/p/:id/edit", member, (ctx) => {
   const post = ownPost(ctx);
   // a work is changed with the form it was added with
   if (post.kind === "work") return editWork(ctx, post);
-  send(ctx.res, 200, writePage({ session: ctx.session, post, centre: atCentre(post), remarks: remarksOf(ctx, post) }));
+  send(ctx.res, 200, writePage({ session: ctx.session, post, remarks: remarksOf(ctx, post) }));
 });
 
 router.post("/p/:id/edit", member, form, (ctx) => {
   const post = ownPost(ctx);
   if (post.kind === "work") return saveWork(ctx, post);
-  const { values, status, stage, curation, error } = readPost(ctx, post);
+  const read = readPost(ctx, post);
+  const { values, status, stage, error } = read;
+  const { curation, moving } = categoryOf(read.curation, post);
   const again = (code, message) =>
-    send(ctx.res, code, writePage({ session: ctx.session, post, centre: atCentre(post), values, error: message, remarks: remarksOf(ctx, post) }));
+    send(ctx.res, code, writePage({ session: ctx.session, post, values, error: message, remarks: remarksOf(ctx, post) }));
   if (error) return again(422, error);
+  if (moving && (post.parent_id || posts.pinned()?.id === post.id))
+    return again(422, post.parent_id ? "A commentary goes with the piece it answers, and is not moved." : "The Claims piece stays where it is: it is not moved to the Foundations.");
   // the form says which saving of the post it began from; if someone has saved since, say so
   // rather than write over what they did. Sent again from this page, it goes through.
   const base = field(ctx, "base");
@@ -550,7 +607,8 @@ router.post("/p/:id/edit", member, form, (ctx) => {
   posts.update(post.id, { title: values.title || null, body: values.body, status, stage });
   if (curation) posts.curate(post.id, curation);
   postSaved(post.id, { by: ctx.session.user.id, summary: values.summary });
-  redirect(ctx.res, `/p/${post.id}`);
+  // what was written is saved as it stands; then, if the piece was said to be a Foundation, the move is asked about
+  redirect(ctx.res, moving ? `/p/${post.id}/move?to=edit` : `/p/${post.id}`);
 });
 
 /* ------------------------------------------------------ internal comments */
@@ -566,14 +624,18 @@ const remarksOf = (ctx, post) => (may(ctx, "edit") ? remarks.byPost(post.id) : n
 
 /**
  * After one of them changed: the list as it now is, for the page that asked from its script, or the page
- * again. One made or dealt with from the flag of a piece in the list of every piece (`back` says so) is
- * answered with what that flag's box now holds, or with the list of every piece.
+ * again. One made or dealt with from the chatbox of a piece in the list of every piece (`back` says so) is
+ * answered with what that box now holds, and how many of its comments are not yet dealt with, or with
+ * the list of every piece.
  */
 function remarksNow(ctx, postId) {
   if (field(ctx, "back") === "editorial") {
     if (!wantsJson(ctx.req)) return redirect(ctx.res, "/");
-    const open = remarks.openOf(postId);
-    return sendJson(ctx.res, 200, { html: String(flagComments({ session: ctx.session, remarks: open })), count: open.length });
+    const all = remarks.byPost(postId);
+    return sendJson(ctx.res, 200, {
+      html: String(flagComments({ session: ctx.session, postId, remarks: all })).trim(),
+      count: all.filter((each) => !each.resolved_at).length,
+    });
   }
   return wantsJson(ctx.req)
     ? sendJson(ctx.res, 200, { html: String(remarkList({ session: ctx.session, remarks: remarks.byPost(postId) })) })
@@ -591,17 +653,42 @@ router.post("/p/:id/comments", allowed("edit"), form, (ctx) => {
   const post = visiblePost(ctx);
   // a work made elsewhere has no page its comments are read on: they are made and read from its flag in the list of every piece
   if (post.kind === "work" && field(ctx, "back") !== "editorial") throw new HttpError(404, NOT_FOUND);
-  const body = text(ctx, "body").trim();
+  const body = remarkSaid(ctx);
   const quote = field(ctx, "quote").replace(/\s+/g, " ").slice(0, 600);
-  if (!body) throw new HttpError(422, "Write the comment first.");
-  if (body.length > MOST_REMARK) throw new HttpError(422, `Keep a comment under ${MOST_REMARK} characters.`);
   remarks.add({ postId: post.id, userId: ctx.session.user.id, quote, body });
   remarksNow(ctx, post.id);
 });
 
+/** what a form says a comment says: something, and no more than a comment may be */
+function remarkSaid(ctx) {
+  const body = text(ctx, "body").trim();
+  if (!body) throw new HttpError(422, "Write the comment first.");
+  if (body.length > MOST_REMARK) throw new HttpError(422, `Keep a comment under ${MOST_REMARK} characters.`);
+  return body;
+}
+
+/** marks as resolved everything said of a piece that is not yet: its thread, as the list of every piece shows it */
+router.post("/p/:id/comments/resolve", allowed("edit"), form, (ctx) => {
+  const post = listedPost(ctx);
+  remarks.resolveThread(post.id, ctx.session.user.id);
+  remarksNow(ctx, post.id);
+});
+
+/** marks one comment as dealt with, or as open again; with `thread`, opens again the whole thread it was resolved with */
 router.post("/comments/:id/resolve", allowed("edit"), form, (ctx) => {
   const found = remarkAsked(ctx);
-  remarks.resolve(found.id, field(ctx, "to") === "open" ? null : ctx.session.user.id);
+  const opening = field(ctx, "to") === "open";
+  if (opening && field(ctx, "thread")) remarks.reopenThread(found.id);
+  else remarks.resolve(found.id, opening ? null : ctx.session.user.id);
+  remarksNow(ctx, found.post_id);
+});
+
+/** says a comment again in other words: whoever made it, and nobody else */
+router.post("/comments/:id/edit", allowed("edit"), form, (ctx) => {
+  const found = remarkAsked(ctx);
+  if (found.user_id !== ctx.session.user.id) throw new HttpError(403, "Only whoever made a comment can edit it.");
+  const body = remarkSaid(ctx);
+  if (body !== found.body) remarks.reword(found.id, body);
   remarksNow(ctx, found.post_id);
 });
 

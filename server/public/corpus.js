@@ -1,83 +1,53 @@
 /*
- * The corpus. Without this it is the essay it is all for, by itself at the
- * head of the page, with its claims folded under its title; a drawing, in
- * which every title is a link, under the page's title and over the few
- * things that are done to it; and of the whole corpus, under the drawing of
- * the foundations, the list of the apocrypha. A part of the corpus is one
- * drawing. With this, a drawing is given the whole width of the page and
- * the height of the window, with the title lying over its top and the rest
- * over its bottom corner; it can be zoomed and moved about; and selecting a
- * title says what it is: its name, who made it and what kind of thing it
- * is, and folded under that what is said of it on the corpus (a work's
- * annotation), with the way to its own page, which is where it is changed
- * from. Where a drawing has lines, pointing at a title picks out what it
- * touches. The essay's claims open when its title is pressed, and close
- * again when anything else is.
+ * The corpus. Without this it is its claims, a list; the foundations, a
+ * drawing in which every title is a link; and under that the list of the
+ * apocrypha. With this, the drawing is given the height of the window; it is
+ * zoomed by pinching it, or by scrolling with Ctrl or ⌘ held, and moved by
+ * dragging, with no buttons for either; and selecting a title says what it
+ * is in a panel: its name, who made it and what kind of thing it is, and
+ * folded under that its notes, with the way to read it. Where a drawing has
+ * lines, pointing at a title picks out what it touches.
  *
- * Behind the whole corpus is the figure the essay is kept by. She is no
- * part of the drawing: she is told here where the middle of it comes when it
- * fills the window, and stands there, the same size, while the page is
- * scrolled past her and whatever is done to it.
+ * Behind the foundations is the figure the corpus is kept by. She is no
+ * part of the drawing: she stands at the middle of it, the same size
+ * however it is zoomed.
  *
- * Those who keep the corpus can also arrange it: the page then comes marked
- * data-arrange, and every title can be dragged to where it belongs (or moved
- * with the arrow keys). Several are moved at once by selecting them first:
- * a title is selected by clicking it, and so is every title in an area swept
- * out with Shift held. A selected title has a handle at its edge, and
- * dragging that (or pressing [ and ]) gives it its shape: how many letters
- * go to a line of it. Saving sends where each title stands and the shapes
- * that were given.
+ * In Editor Mode, which the admins have, the page comes marked data-arrange,
+ * and every title can be dragged to where it belongs (or moved with the
+ * arrow keys). Several are moved at once by selecting them first: a title is
+ * selected by clicking it, and so is every title in an area swept out with
+ * Shift held. A selected title has a handle at its edge, and dragging that
+ * (or pressing [ and ]) gives it its shape: how many letters go to a line of
+ * it. Saving sends where each title stands and the shapes that were given:
+ * until then the corpus everyone reads is as it was. And a title that is
+ * clicked opens its panel as a form (its title, its type, whether it is
+ * published, its notes), which is saved where it stands.
  */
 
 (() => {
   "use strict";
 
-  /*
-   * The essay at the head of the whole corpus: its claims fold out from under its title. A page that links to
-   * its place on the corpus (/corpus#p12) arrives with them open; and they close when anything else is pressed,
-   * or with Escape, as a list that was dropped down does.
-   */
-  const keystone = document.querySelector("[data-keystone]");
-  const claims = keystone?.querySelector("details");
-  if (claims) {
-    const asked = () => {
-      if (decodeURIComponent(window.location.hash.slice(1)) === keystone.id) claims.open = true;
-    };
-    asked();
-    window.addEventListener("hashchange", asked);
-    document.addEventListener("pointerdown", (event) => {
-      if (claims.open && !keystone.contains(event.target)) claims.open = false;
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !claims.open) return;
-      claims.open = false;
-      claims.querySelector("summary").focus();
-    });
-  }
-
   const graphs = [...document.querySelectorAll("[data-graph]")];
   if (graphs.length === 0) return;
   const page = graphs[0].closest("[data-corpus]");
   const footer = document.querySelector(".footer");
-  const figure = page?.querySelector("[data-corpus-figure]");
+  // the whole corpus is one page that is scrolled, of which the drawing is a part; a part of the corpus is one drawing, and the page
+  const whole = Boolean(page?.classList.contains("corpus--whole"));
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
-  /* how far below the middle of its frame the middle of a drawing of the whole corpus is set, as a part of the frame's
-     height: the page's title and a section's name lie over the top of it, and the figure's head stands clear of them */
-  const DROP = figure ? 0.055 : 0;
-
   /*
-   * How tall every drawing is: what is left of the window under the menu and over the foot of the
-   * page, measured where the first of them begins, so that one drawing fills the window and its
-   * middle is the middle of the page. The figure behind them is told where that middle is.
+   * How tall a drawing is. In the whole corpus it is a part of a page that is scrolled: it is given
+   * nearly the height of the window, so that with its name over it, it fills the window when it is
+   * come to. A part of the corpus is the page: it takes what is left of the window under the menu
+   * and the page's title and over the foot of the page. The figure behind the foundations is the
+   * size she is by this.
    */
   function room() {
     const top = graphs[0].parentElement.getBoundingClientRect().top + window.scrollY;
-    const height = Math.max(380, window.innerHeight - top - (footer?.offsetHeight ?? 0) - 6);
-    if (figure) {
-      page.style.setProperty("--figure-y", `${Math.round(top + height * (0.5 + DROP))}px`);
-      page.style.setProperty("--sheet-height", `${Math.round(height)}px`);
-    }
+    const height = whole
+      ? Math.max(380, Math.min(window.innerHeight - 84, 1100))
+      : Math.max(380, window.innerHeight - top - (footer?.offsetHeight ?? 0) - 6);
+    page?.style.setProperty("--sheet-height", `${Math.round(height)}px`);
     return height;
   }
 
@@ -89,25 +59,22 @@
 
   /*
    * A page that links to a piece's place on the corpus (/corpus#p12) arrives with it chosen, in the
-   * drawing it is in. The drawing is brought up the window, and the box that says what the piece is is
+   * drawing it is in. The drawing is brought into the window, and the panel that says what the piece is is
    * ringed with light for a moment, so that it is seen. A piece that is not drawn is found by the browser
-   * itself: one of the apocrypha is a row of their list, and the essay stands at the head of the page.
+   * itself: one of the apocrypha is a row of their list.
    */
   function arrive() {
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!/^p\d+$/.test(id)) return;
-    const having = sheets.filter((each) => each.nodes.has(id));
-    const found = having.find((each) => !each.nodes.get(id).hasAttribute("data-main")) ?? having.at(-1);
+    const found = sheets.find((each) => each.nodes.has(id));
     if (!found || !found.choose) return;
     for (const each of sheets) if (each !== found) each.choose?.(null);
     found.choose(id, { lit: true });
     found.bringIntoView(found.nodes.get(id));
-    // a drawing that is not the first is brought to where the first stands when the page is at its top, which
-    // is where the figure behind it is
-    if (found !== sheets[0]) {
-      const first = graphs[0].parentElement.getBoundingClientRect().top;
-      const its = found.graph.parentElement.getBoundingClientRect().top;
-      window.scrollTo({ top: window.scrollY + its - Math.max(0, first + window.scrollY) });
+    // the drawing is a part of the page: it is brought to the middle of the window
+    if (whole) {
+      const frame = found.graph.parentElement.getBoundingClientRect();
+      window.scrollTo({ top: Math.max(0, window.scrollY + frame.top - Math.max(0, (window.innerHeight - frame.height) / 2)) });
     }
   }
   arrive();
@@ -123,10 +90,9 @@
   function live(graph) {
   const sheet = graph.querySelector("svg");
   const frame = graph.parentElement;
-  const tools = frame.querySelector("[data-graph-tools]");
   const card = frame.querySelector("[data-graph-card]");
 
-  // the corpus is being arranged: its titles are there to be moved, not chosen
+  // Editor Mode: its titles are there to be moved, and each opens the form it is changed with
   const arranging = graph.hasAttribute("data-arrange");
 
   /* ------------------------------------------- what a node touches */
@@ -177,25 +143,23 @@
 
   graph.classList.add("is-live");
   page?.classList.add("is-live");
-  tools.hidden = false;
 
-  /* how much of the frame, top and bottom, what lies over the drawing takes: the whole of it is fitted between,
-     clear of the page's title and of what is shown under it */
-  const OVERLAID = 104;
+  /* how much of the frame, top and bottom, is kept clear about the drawing when the whole of it is shown */
+  const CLEAR = 26;
 
-  /** the window that shows the whole drawing, in the frame's own proportions: centred, or where it is the whole corpus set a little below that */
-  function whole() {
+  /** the window that shows the whole drawing, in the frame's own proportions, with its middle in the middle */
+  function all() {
     const { width, height } = sheet.getBoundingClientRect();
-    const units = Math.max(fullWidth / width, fullHeight / Math.max(height - 2 * OVERLAID, height / 2));
+    const units = Math.max(fullWidth / width, fullHeight / Math.max(height - 2 * CLEAR, height / 2));
     const w = width * units;
     const h = height * units;
-    return { x: (fullWidth - w) / 2, y: (fullHeight - h) / 2 - h * DROP, w, h };
+    return { x: (fullWidth - w) / 2, y: (fullHeight - h) / 2, w, h };
   }
 
   function show(next) {
-    const all = whole();
-    const w = clamp(next.w, all.w / CLOSEST, all.w / FURTHEST);
-    const h = (w * all.h) / all.w;
+    const full = all();
+    const w = clamp(next.w, full.w / CLOSEST, full.w / FURTHEST);
+    const h = (w * full.h) / full.w;
     // the middle of the window stays on the drawing, so it cannot be lost off the edge
     view = {
       x: clamp(next.x + (next.w - w) / 2, -w / 2, fullWidth - w / 2),
@@ -204,9 +168,6 @@
       h,
     };
     sheet.setAttribute("viewBox", [view.x, view.y, view.w, view.h].map((n) => n.toFixed(2)).join(" "));
-    const zoom = all.w / view.w;
-    tools.querySelector('[data-zoom="in"]').disabled = zoom >= CLOSEST - 0.01;
-    tools.querySelector('[data-zoom="out"]').disabled = zoom <= FURTHEST + 0.01;
   }
 
   /** zooms by `factor`, keeping still the point of the drawing under (clientX, clientY) */
@@ -214,8 +175,8 @@
     const box = sheet.getBoundingClientRect();
     const px = clientX === undefined ? 0.5 : (clientX - box.left) / box.width;
     const py = clientY === undefined ? 0.5 : (clientY - box.top) / box.height;
-    const all = whole();
-    const w = clamp(view.w / factor, all.w / CLOSEST, all.w / FURTHEST);
+    const full = all();
+    const w = clamp(view.w / factor, full.w / CLOSEST, full.w / FURTHEST);
     const h = (w * view.h) / view.w;
     show({ x: view.x + px * (view.w - w), y: view.y + py * (view.h - h), w, h });
   }
@@ -241,25 +202,24 @@
 
   /** gives the frame its size, and the window onto the drawing its first or its adjusted place */
   function settle() {
-    const before = view && { cx: view.x + view.w / 2, cy: view.y + view.h / 2, zoom: whole().w / view.w };
+    const before = view && { cx: view.x + view.w / 2, cy: view.y + view.h / 2, zoom: all().w / view.w };
     const width = graph.clientWidth;
     // nothing can be worked out for a frame with no width; it is settled when it is given one
     if (!width) return;
-    // the drawing takes what is left of the window under the menu and over the foot of the page,
-    // so that its middle is the middle of the page
+    // the drawing is given its height: see room()
     sheet.style.height = `${Math.round(room())}px`;
-    const all = whole();
+    const full = all();
     if (before) {
-      const w = all.w / before.zoom;
-      const h = all.h / before.zoom;
+      const w = full.w / before.zoom;
+      const h = full.h / before.zoom;
       return show({ x: before.cx - w / 2, y: before.cy - h / 2, w, h });
     }
     // on a small screen the whole drawing would be too small to read: begin close enough,
     // on the node the page is about if there is one
-    const pixelsPerUnit = sheet.getBoundingClientRect().width / all.w;
-    if (pixelsPerUnit >= LEGIBLE) return show(all);
-    const w = all.w * (pixelsPerUnit / LEGIBLE);
-    const h = all.h * (pixelsPerUnit / LEGIBLE);
+    const pixelsPerUnit = sheet.getBoundingClientRect().width / full.w;
+    if (pixelsPerUnit >= LEGIBLE) return show(full);
+    const w = full.w * (pixelsPerUnit / LEGIBLE);
+    const h = full.h * (pixelsPerUnit / LEGIBLE);
     const centre = graph.querySelector(".node.is-centre, .node[data-main]");
     const { x, y } = centre ? placeOf(centre) : { x: fullWidth / 2, y: fullHeight / 2 };
     show({ x: x - w / 2, y: y - h / 2, w, h });
@@ -279,13 +239,6 @@
     tall = window.innerHeight;
     settle();
   });
-
-  for (const button of tools.querySelectorAll("[data-zoom]")) {
-    button.addEventListener("click", () => {
-      if (button.dataset.zoom === "fit") show(whole());
-      else zoomAt(button.dataset.zoom === "in" ? 1.5 : 1 / 1.5);
-    });
-  }
 
   // scrolling with Ctrl or ⌘ held zooms, and so does a pinch on a trackpad, which
   // browsers report the same way; plain scrolling is left to move the page
@@ -370,11 +323,13 @@
 
   frame.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // what is typed in the panel of a title is typed there, and moves nothing
+    if (event.target.closest?.("input, textarea, select")) return;
     if (arranging && nudge(event)) return;
     const step = 60;
     if (event.key === "+" || event.key === "=") zoomAt(1.5);
     else if (event.key === "-" || event.key === "_") zoomAt(1 / 1.5);
-    else if (event.key === "0") show(whole());
+    else if (event.key === "0") show(all());
     else if (event.key === "ArrowLeft") moveBy(step, 0);
     else if (event.key === "ArrowRight") moveBy(-step, 0);
     else if (event.key === "ArrowUp") moveBy(0, step);
@@ -386,7 +341,7 @@
 
   /** shows all of the drawing again, with nothing chosen: as the page first came */
   function reset() {
-    show(whole());
+    show(all());
     choose?.(null);
   }
 
@@ -455,6 +410,82 @@
     node.classList.toggle("is-selected", on);
     if (on) handle(node);
     else node.querySelector(".node__handle")?.remove();
+    // a title let go of puts its panel away
+    if (!on && panelOf === node) panel(null);
+  }
+
+  /*
+   * The panel of a title in Editor Mode: the form the work is changed with where it stands (its
+   * title, its type, whether it is published, its notes), which the page keeps until the title
+   * is clicked. Each is made once and kept, so that what was typed in one is still there when
+   * it is come back to. It is saved without the page being loaded again, and the title is then
+   * drawn as it now is.
+   */
+  const panels = new Map(); // by id, the form of each title that has been opened
+  let panelOf = null; // the title whose panel is showing
+  function panel(node) {
+    panelOf = null;
+    card.replaceChildren();
+    card.hidden = true;
+    if (!node) return;
+    const id = node.dataset.id;
+    if (!panels.has(id)) {
+      const kept = [...frame.querySelectorAll("template[data-graph-edit]")].find((each) => each.dataset.graphEdit === id);
+      const made = kept?.content.querySelector("form[data-node-form]")?.cloneNode(true);
+      if (!made) return;
+      panels.set(id, dressed(made, node));
+    }
+    panelOf = node;
+    card.append(panels.get(id));
+    card.hidden = false;
+  }
+  /** a panel's form, made to save where it stands and to close */
+  function dressed(made, node) {
+    const said = made.querySelector("[data-node-said]");
+    const close = made.querySelector("[data-node-close]");
+    if (close) {
+      close.hidden = false;
+      close.addEventListener("click", () => {
+        panel(null);
+        node.focus({ preventScroll: true });
+      });
+    }
+    made.addEventListener("input", () => said && (said.textContent = ""));
+    made.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (made.classList.contains("is-saving")) return;
+      made.classList.add("is-saving");
+      if (said) said.textContent = "Saving…";
+      try {
+        const response = await fetch(made.action, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams(new FormData(made)) });
+        const answer = await response.json().catch(() => ({}));
+        if (!response.ok || typeof answer.form !== "string") throw new Error(answer.error || "That could not be saved. Try again.");
+        // the title says what it now is, and is drawn so, in the shape it has here
+        node.dataset.name = answer.name;
+        node.dataset.by = answer.by || "";
+        node.setAttribute("aria-label", answer.detail);
+        const tip = node.querySelector("title");
+        if (tip) tip.textContent = answer.detail;
+        node.classList.toggle("is-draft", Boolean(answer.draft));
+        const drawn = await fetch(`/corpus/shape?${new URLSearchParams({ id: node.dataset.id, w: node.dataset.wrap || "0" })}`, { headers: { Accept: "application/json" } });
+        if (drawn.ok) redraw(node, await drawn.json(), false);
+        // and its panel is what the forum now holds of it
+        const held = document.createElement("div");
+        held.innerHTML = answer.form;
+        const next = held.querySelector("form[data-node-form]");
+        if (next) {
+          panels.set(node.dataset.id, dressed(next, node));
+          if (panelOf === node) card.replaceChildren(next);
+          const told = next.querySelector("[data-node-said]");
+          if (told) told.textContent = "Saved.";
+        } else if (said) said.textContent = "Saved.";
+      } catch (error) {
+        if (said) said.textContent = error.message;
+      } finally {
+        made.classList.remove("is-saving");
+      }
+    });
+    return made;
   }
 
   const selectNone = () => [...selected].forEach((node) => select(node, false));
@@ -522,17 +553,19 @@
     if (next && (next.step || next.w !== Number(node.dataset.wrap || 0))) shapeTo(node, next.w, next.step);
   }
 
-  /** draws a title as it was answered: its plate and its lines, with the handle left where it is */
-  function redraw(node, shape) {
+  /** draws a title as it was answered: its plate and its lines, with the handle left where it is; `kept` false, where it is no new shape but the same title saying something else */
+  function redraw(node, shape, kept = true) {
     const held = document.createElementNS(SVG, "g");
     held.innerHTML = shape.drawn;
     for (const old of [...node.children]) if (!old.matches("title, .node__handle")) old.remove();
     const grip = node.querySelector(".node__handle");
     if (grip) grip.before(...held.childNodes);
     else node.append(...held.childNodes);
-    node.dataset.wrap = shape.w || "";
-    shaped.set(node.dataset.id, shape.w);
-    moved = true;
+    if (kept) {
+      node.dataset.wrap = shape.w || "";
+      shaped.set(node.dataset.id, shape.w);
+      moved = true;
+    }
     // the handle goes to the new edge, unless it is in the hand
     if (grip && shaping?.node !== node) handle(node);
   }
@@ -593,8 +626,11 @@
     window.addEventListener(type, (event) => {
       if (carried && event.pointerId === carried.id) {
         for (const node of nodes.values()) node.classList.remove("is-carried");
-        // pressed and let go where it was, a title is selected, or let go of if it was
-        if (!carried.lifted && type === "pointerup") select(carried.node);
+        // pressed and let go where it was, a title is selected and its panel opened, or let go of if it was
+        if (!carried.lifted && type === "pointerup") {
+          select(carried.node);
+          if (selected.has(carried.node)) panel(carried.node);
+        }
         carried = null;
       } else if (shaping && event.pointerId === shaping.id) {
         const { node } = shaping;
@@ -674,7 +710,7 @@
           const [x, y] = node.dataset.home.split(" ").map(Number);
           put(node, originX + x, originY + y);
         }
-        show(whole());
+        show(all());
       });
     }
     // leaving with titles moved and not saved is asked about first
@@ -837,8 +873,8 @@
       made.href = to;
       links.append(made);
     };
-    // the one way on is to its own page, which is where those who keep it change it from
-    link(id[0] === "u" ? "Open their page" : "Profile", href);
+    // the one way on is to its own page, where it is read
+    link(id[0] === "u" ? "Open their page" : "Read piece", href);
     const close = element("button", "link link--quiet", "Close");
     close.type = "button";
     close.addEventListener("click", () => {

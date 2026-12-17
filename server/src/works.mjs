@@ -105,7 +105,7 @@ export function readWork(get, { kept = () => true, all = (name) => [get(name)].f
   const error = !values.title
     ? "A work needs its title."
     : long
-      ? `Keep ${{ body: "the annotation", creator: "each author" }[long] ?? `the ${long}`} under ${MOST[long]} characters.`
+      ? `Keep ${{ body: "the notes", creator: "each author" }[long] ?? `the ${long}`} under ${MOST[long]} characters.`
       : authors.length > MOST_AUTHORS
         ? `A work can have up to ${MOST_AUTHORS} authors.`
         : paper && !kept(values.link)
@@ -127,25 +127,21 @@ export function readWork(get, { kept = () => true, all = (name) => [get(name)].f
  * rest of what is kept of the piece stays as it is. `work` says the piece is one made elsewhere,
  * whose annotation is its text and is read with it, and of which the form asks whether it shows
  * and tells and whether it is for the wider public. One written here has a letter after its
- * title; which of the two layers it is of, where the form asks; and where it is the piece the
- * corpus is drawn around, `centre`, its claims. No other piece written here has anything said of
- * it on the corpus, and whether one is for the wider public is said in the list of every piece.
+ * title, and which of the two layers it is of, where the form asks. Nothing else is said of a
+ * piece written here: the claims are the bullets of the Claims piece's own text (what was once
+ * typed of them in a box of their own is kept as it was, and no form asks for it), and whether
+ * a piece is for the wider public is said in the list of every piece.
  */
-export function readCuration(get, { work, centre = false }) {
+export function readCuration(get, { work }) {
   const values = work
     ? { showTell: get("show_tell") === "1", missionaria: get("missionaria") === "1" }
     : {
         hand: oneLine(get("hand")),
         // a form that does not ask which layer leaves the piece in the one it is of
         ...(LAYERS.includes(get("layer")) && { layer: get("layer") }),
-        ...(centre && { annotation: String(get("annotation") ?? "").replace(/\r\n?/g, "\n").trim() }),
       };
   const error =
-    (values.annotation ?? "").length > MOST_ANNOTATION
-      ? `Keep the claims under ${MOST_ANNOTATION} characters.`
-      : !/^[\p{L}\p{N}]*$/u.test(values.hand ?? "") || [...(values.hand ?? "")].length > MOST_HAND
-        ? "The superscript is one letter, or two: B, C."
-        : null;
+    !/^[\p{L}\p{N}]*$/u.test(values.hand ?? "") || [...(values.hand ?? "")].length > MOST_HAND ? "The superscript is one letter, or two: B, C." : null;
   return { values, error };
 }
 
