@@ -400,6 +400,8 @@ router.get("/search", member, (ctx) => {
 /** a post's page, once its diagrams are drawn */
 async function showPost(ctx, post, extra = {}, status = 200) {
   await prepare(post.body);
+  // a work that is kept here whole is read on its page as a piece is, and what its text draws is drawn as a piece's is
+  if (post.kind === "work" && post.work_text) await prepare(post.work_text);
   send(ctx.res, status, postPage({ session: ctx.session, post, ...aroundPost(post), numbers: isMainAdmin(ctx), ...extra }));
 }
 
