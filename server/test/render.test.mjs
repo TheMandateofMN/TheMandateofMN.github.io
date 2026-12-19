@@ -100,6 +100,23 @@ test("a heading that ends in {.dropcap} has its section open on a drop capital",
   );
 });
 
+test("a heading that ends in {.unseen} is kept for the contents and not shown", () => {
+  assert.equal(renderPost("One.\n\n# The Sharer {.unseen}\n\nTwo."), '<p>One.</p>\n<h2 class="unseen">The Sharer</h2>\n<p>Two.</p>\n');
+  // with a drop capital as well, said in either order
+  for (const asked of ["{.unseen .dropcap}", "{.dropcap .unseen}", "{ .unseen  .dropcap }"])
+    assert.equal(
+      renderPost(`## Of Gardens ${asked}\n\nFirstly, they are made.`),
+      '<h3 class="unseen">Of Gardens</h3>\n<p class="opens opens--section"><span class="dropcap">F</span>irstly, they are made.</p>\n',
+      asked
+    );
+  // its words are no part of what the text says, where only the words are wanted; and it is as it was typed where it is edited
+  assert.equal(excerpt("One.\n\n# The Sharer {.unseen}\n\nTwo."), "One. Two.");
+  assert.equal(editable("# The Sharer {.unseen}\n\nTwo.").blocks[0].html, "<h2>The Sharer {.unseen}</h2>\n");
+  // anything else in braces is only what was typed
+  assert.equal(renderPost("# Sets {.hidden}"), "<h2>Sets {.hidden}</h2>\n");
+  assert.equal(renderPost("# {.unseen} first"), "<h2>{.unseen} first</h2>\n");
+});
+
 test("the asking for a drop capital is left out of an excerpt and kept as typed where a piece is edited", () => {
   assert.equal(excerpt("## Of Gardens {.dropcap}\n\nFirstly, they are made."), "Of Gardens Firstly, they are made.");
   const { blocks } = editable("## Of Gardens {.dropcap}\n\nFirstly, they are made.");

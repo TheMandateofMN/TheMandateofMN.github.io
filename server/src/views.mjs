@@ -1212,6 +1212,8 @@ export function postPage({
       session,
       width: "piece",
       current: "work",
+      // a work that is kept here whole has its contents as a piece has, where its text has sections
+      scripts: config.contents && post.work_text?.trim() ? ["contents"] : [],
       main: html`${workArticle({ post, mayEdit, numbers })} ${pieceFoot(session)}`,
     });
 
