@@ -5,7 +5,10 @@
  * Piece (adds the pictures, puts each where the text names it, saves), and
  * nothing else. It only adds: no piece, picture or comment that is here is
  * changed or taken away, and a piece whose title is here already is left
- * alone, so that running it twice keeps it once.
+ * alone, so that running it twice keeps it once. Only when told --reword
+ * does it do what an editor does on Edit instead: it gives a published piece
+ * of that title the file's wording, and the wording it had stays among its
+ * versions, as it does when the piece is saved in the forum.
  *
  *   node bin/piece-import.mjs <piece.md>                    says what would be kept, and keeps nothing
  *   node bin/piece-import.mjs <piece.md> --write            keeps it, not published: it is in Editorial,
@@ -14,6 +17,9 @@
  *   node bin/piece-import.mjs <piece.md> --by <screen name> whose piece it is: the main admin's unless said
  *   node bin/piece-import.mjs <piece.md> --comment "<words>"
  *                                                           a comment kept with it, for those who edit
+ *   node bin/piece-import.mjs <piece.md> --reword [--summary "<words>"] [--write]
+ *                                                           a published piece of that title is given this
+ *                                                           wording; what it said before is kept as a version
  *
  * The file is the text as the forum keeps it (see src/render.mjs): a blank
  * line between paragraphs, "## " before a heading, and so on. Its first line
@@ -24,6 +30,8 @@
  *     ![What it shows](sketch.png#w=40)        set 40 hundredths of the column wide
  *
  * Each is kept among the forum's pictures and its address is put in the text.
+ * One that is here already, the same file under the same name, is not kept
+ * again: the text is given the address it has.
  * A picture from elsewhere on the web, or one the forum keeps already
  * (/media/…), is left as it is written.
  *
@@ -37,13 +45,13 @@
  * can read: keep them outside this folder.
  */
 
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { notAsRoot } from "../src/own-user.mjs";
 
 notAsRoot("as-forum node /app/server/bin/piece-import.mjs");
 
-const VALUED = new Set(["--by", "--comment"]);
+const VALUED = new Set(["--by", "--comment", "--summary"]);
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const valueOf = (name) => {
@@ -53,6 +61,7 @@ const valueOf = (name) => {
 const file = args.find((arg, i) => !arg.startsWith("--") && !VALUED.has(args[i - 1]));
 if (!file || flag("--help")) {
   console.error('Usage: node bin/piece-import.mjs <piece.md> [--by <screen name>] [--comment "<words>"] [--write [--publish]]');
+  console.error('       node bin/piece-import.mjs <piece.md> --reword [--summary "<words>"] [--by <screen name>] [--write]');
   process.exit(file ? 0 : 1);
 }
 const stop = (message) => {
@@ -105,11 +114,11 @@ for (const [, , where] of written.matchAll(PICTURE)) {
   pictures.set(found.name, { path: found.path, size });
 }
 
-/* ------------------------------------------------------------- keeping */
+/* ------------------------------------------------------ what is here */
 
 // the database is opened when these are loaded, so not before the checks above
 const { config } = await import("../src/config.mjs");
-const { db, posts, remarks, users } = await import("../src/db.mjs");
+const { db, posts, remarks, revisions, users } = await import("../src/db.mjs");
 const { keep, kindOf } = await import("../src/media.mjs");
 const { diagrams } = await import("../src/render.mjs");
 const { postSaved } = await import("../src/weave.mjs");
@@ -119,6 +128,14 @@ for (const [name, picture] of pictures) {
   if (picture.size > config.maxUploadBytes) stop(`${name} is larger than a picture can be here, which is ${megabytes} MB.`);
   picture.bytes = readFileSync(picture.path);
   if (!kindOf(picture.bytes)) stop(`${name} is not a picture that can be shown here. Use a PNG, JPEG, GIF, WebP, AVIF or SVG.`);
+  // a picture that is here already, byte for byte and under the same name, is used where it is and not kept twice
+  for (const { name: kept } of db.prepare("SELECT name FROM media WHERE original = ? AND bytes = ? ORDER BY id").all(basename(name), picture.size)) {
+    const path = join(config.dataDir, "media", kept);
+    if (existsSync(path) && readFileSync(path).equals(picture.bytes)) {
+      picture.here = `/media/${kept}`;
+      break;
+    }
+  }
 }
 if (Buffer.byteLength(written) > config.maxBodyBytes) stop("The text is longer than a piece can be here.");
 
@@ -132,16 +149,61 @@ const by = valueOf("--by");
 const keeper = by ? users.byUsername(by) : users.main();
 if (!keeper) stop(by ? `Nobody here signs in as ${by}.` : "There is no main admin for the piece to be the piece of. Say whose it is with --by <screen name>.");
 const comment = (valueOf("--comment") || "").trim();
+const summary = (valueOf("--summary") || "").trim().slice(0, 200);
 const publish = flag("--publish");
+const reword = flag("--reword");
 
 const FENCED = /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[`~]*[ \t]*$/gm;
 const words = written.replace(FENCED, " ").replace(PICTURE, " ").split(/\s+/).filter(Boolean).length;
 const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 console.log(`${file}: “${title}”, about ${words} words, ${count(pictures.size, "picture")}${drawn.length ? `, ${count(drawn.length, "diagram")}` : ""}.`);
-for (const [name, picture] of pictures) console.log(`  ${name}  ${Math.max(1, Math.round(picture.size / 1024))} KB`);
-console.log(`It would be a piece of ${keeper.name}'s, ${publish ? "published" : "not published"}${comment ? ", with a comment for those who edit" : ""}.`);
+for (const [name, picture] of pictures) console.log(`  ${name}  ${Math.max(1, Math.round(picture.size / 1024))} KB${picture.here ? "  (here already)" : ""}`);
+
+/** the text with the address of each picture where its name was: `addressOf` gives it, or null for one not kept yet */
+const withPictures = (addressOf) =>
+  written.replace(PICTURE, (whole, shows, where, caption) => {
+    const found = beside(where);
+    const address = found && addressOf(found.name);
+    return address ? `![${shows}](${address}${found.set}${caption})` : whole;
+  });
+/** keeps the pictures that are not here yet, as they are added first by hand, and gives the text with them all in place */
+async function keepPictures() {
+  const kept = new Map();
+  for (const [name, picture] of pictures) kept.set(name, picture.here ?? (await keep(picture.bytes, { userId: keeper.id, original: basename(name) })));
+  return withPictures((name) => kept.get(name));
+}
 
 const here = db.prepare("SELECT id, status FROM posts WHERE kind = 'writing' AND title = ? COLLATE NOCASE ORDER BY id LIMIT 1").get(title);
+
+/* ----------------------------------------------------------- rewording */
+
+if (reword) {
+  if (!here) stop("No piece of that title is here to be reworded. Without --reword it would be kept as a new one.");
+  const post = posts.byId(here.id);
+  // only a published piece has versions, and only versions keep what a piece said before
+  if (post.status !== "published") stop(`The piece of that title (/p/${post.id}) is not published, so nothing would keep the wording it has. Change it in the forum.`);
+  if (revisions.latest(post.id)?.body !== post.body) stop(`The wording /p/${post.id} has now is not among its versions, so it would not be kept. Change it in the forum.`);
+  if ([...pictures.values()].every((picture) => picture.here) && withPictures((name) => pictures.get(name).here) === post.body) {
+    console.log(`The piece of that title (/p/${post.id}) has this wording already. Nothing was kept.`);
+    process.exit(0);
+  }
+  console.log(`The piece of that title (/p/${post.id}) would be given this wording by ${keeper.name}${comment ? ", with a comment for those who edit" : ""}. The wording it has stays among its versions.`);
+  if (!flag("--write")) {
+    console.log("Nothing was kept. Run it again with --write to keep it.");
+    process.exit(0);
+  }
+  const body = await keepPictures();
+  // as the form does on Edit: the title, whose it is, whether it is published and how far along all stay as they are
+  posts.update(post.id, { title: post.title, body, status: post.status });
+  const version = postSaved(post.id, { by: keeper.id, summary });
+  if (comment) remarks.add({ postId: post.id, userId: keeper.id, body: comment });
+  console.log(`/p/${post.id} has this wording now${version ? `, as version ${version}` : ""}. What it said before is version ${revisions.list(post.id).find((each) => each.body === post.body).n}.`);
+  process.exit(0);
+}
+
+/* ------------------------------------------------------------- keeping */
+
+console.log(`It would be a piece of ${keeper.name}'s, ${publish ? "published" : "not published"}${comment ? ", with a comment for those who edit" : ""}.`);
 if (here) {
   console.log(`A piece of that title is here already (/p/${here.id}, ${here.status === "published" ? "published" : "not published"}). Nothing was kept.`);
   process.exit(0);
@@ -151,13 +213,7 @@ if (!flag("--write")) {
   process.exit(0);
 }
 
-// the pictures first, as they are added first by hand; then the text, with the address of each where its name was
-const kept = new Map();
-for (const [name, picture] of pictures) kept.set(name, await keep(picture.bytes, { userId: keeper.id, original: basename(name) }));
-const body = written.replace(PICTURE, (whole, shows, where, caption) => {
-  const found = beside(where);
-  return found ? `![${shows}](${kept.get(found.name)}${found.set}${caption})` : whole;
-});
+const body = await keepPictures();
 const id = posts.create({
   authorId: keeper.id,
   title,
