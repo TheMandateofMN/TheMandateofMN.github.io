@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { diagrams, excerpt, references, renderNote, renderPost, taggedIn, typeset, useLookup } from "../src/render.mjs";
+import { diagrams, editable, excerpt, references, renderNote, renderPost, taggedIn, typeset, useLookup } from "../src/render.mjs";
 
 test("plain text keeps its paragraphs and line breaks", () => {
   assert.equal(renderPost("one\ntwo\n\nthree"), "<p>one<br>two</p>\n<p>three</p>\n");
@@ -57,6 +57,55 @@ test("only an article that opens on a capital gets an illuminated initial", () =
   assert.doesNotMatch(renderPost("gardens", { initial: true }), /initial|versal/);
   assert.doesNotMatch(renderPost("## Heading first\n\nThen text", { initial: true }), /initial/);
   assert.doesNotMatch(renderPost("Gardens are made."), /initial/);
+});
+
+test("a heading that ends in {.dropcap} has its section open on a drop capital", () => {
+  assert.equal(
+    renderPost("## Of Gardens {.dropcap}\n\nFirstly, they are made.\n\nThen kept."),
+    '<h3>Of Gardens</h3>\n<p class="opens opens--section"><span class="dropcap">F</span>irstly, they are made.</p>\n<p>Then kept.</p>\n'
+  );
+  // a picture or a diagram may stand between the heading and the paragraph
+  const pictured = renderPost(
+    "## Of *Gardens* {.dropcap}\n\n![a tree](/media/tree.png#w=40)\n\n```tikz A circle.\n\\draw (0,0) circle (1);\n```\n\nSecondly, kept."
+  );
+  assert.match(pictured, /^<h3>Of <em>Gardens<\/em><\/h3>\n<figure class="figure">/);
+  assert.match(pictured, /<\/figure>\n<p class="opens opens--section"><span class="dropcap">S<\/span>econdly, kept\.<\/p>\n$/);
+  assert.equal(pictured.match(/<figure/g).length, 2);
+  // only the section that asked, and only its first paragraph
+  const two = renderPost("## One {.dropcap}\n\nAlpha.\n\nBeta.\n\n## Two\n\nGamma.\n\n### Three {.dropcap}\n\nDelta.");
+  assert.equal(two.match(/class="dropcap"/g).length, 2);
+  assert.match(two, /<span class="dropcap">A<\/span>lpha\./);
+  assert.match(two, /<p>Beta\.<\/p>/);
+  assert.match(two, /<h3>Two<\/h3>\n<p>Gamma\.<\/p>/);
+  assert.match(two, /<h4>Three<\/h4>\n<p class="opens opens--section"><span class="dropcap">D<\/span>elta\./);
+  // where there is no capital letter to enlarge, the section opens as any other, and nothing of the asking is left
+  for (const plainly of [
+    "## One {.dropcap}\n\nsmall letters first.",
+    "## One {.dropcap}\n\n*Slanted* first.",
+    "## One {.dropcap}\n\n- a list\n\nThen text.",
+    "## One {.dropcap}\n\n## Two\n\nText.",
+    "## One {.dropcap}",
+  ]) {
+    const html = renderPost(plainly);
+    assert.doesNotMatch(html, /dropcap|data-opens|opens/, plainly);
+    assert.match(html, /^<h3>One<\/h3>\n/, plainly);
+  }
+  // it is asked at the end of a heading and nowhere else
+  assert.match(renderPost("## {.dropcap} One\n\nText."), /^<h3>\{\.dropcap\} One<\/h3>\n<p>Text\.<\/p>/);
+  assert.match(renderPost("A line {.dropcap}\n\nText."), /^<p>A line \{\.dropcap\}<\/p>\n<p>Text\.<\/p>/);
+  // the capital a piece opens on is another matter, and the two do not meet
+  assert.match(
+    renderPost("Gardens.\n\n## One {.dropcap}\n\nAlpha.", { initial: true }),
+    /^<p class="opens"><span class="initial" data-letter="G">G<\/span>ardens\.<\/p>\n<h3>One<\/h3>\n<p class="opens opens--section"><span class="dropcap">A<\/span>lpha\./
+  );
+});
+
+test("the asking for a drop capital is left out of an excerpt and kept as typed where a piece is edited", () => {
+  assert.equal(excerpt("## Of Gardens {.dropcap}\n\nFirstly, they are made."), "Of Gardens Firstly, they are made.");
+  const { blocks } = editable("## Of Gardens {.dropcap}\n\nFirstly, they are made.");
+  assert.equal(blocks[0].src, "## Of Gardens {.dropcap}");
+  assert.equal(blocks[0].html, "<h3>Of Gardens {.dropcap}</h3>\n");
+  assert.equal(blocks[1].html, "<p>Firstly, they are made.</p>\n");
 });
 
 test("margin notes are plain text with bare links made clickable", () => {

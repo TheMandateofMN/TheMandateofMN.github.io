@@ -1,0 +1,8 @@
+Yinit.woff2
+
+Yinit, old German decorative initials: the capitals A to Z, each in its own flourishes.
+Designed in METAFONT by Yannis Haralambous, 1994, and given to the public domain.
+This is the OpenType conversion published on CTAN as "yinit-otf" (https://ctan.org/pkg/yinit-otf),
+unaltered but for being packed as WOFF2. Its README says:
+
+    The copyright is (C) Yannis Haralambous, 1994, Public Domain.

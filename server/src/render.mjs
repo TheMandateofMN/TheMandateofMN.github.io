@@ -9,7 +9,9 @@
  * Posts also take mathematics and drawings. `$x^2$` is a formula in the line
  * and `$$ … $$` one set out by itself, both typeset by KaTeX. A fenced block
  * marked `tikz` holds LaTeX that is drawn as a diagram; a picture standing
- * alone in a paragraph becomes a figure, with its title as the caption.
+ * alone in a paragraph becomes a figure, with its title as the caption. A
+ * heading that ends in `{.dropcap}` has the paragraph its section begins
+ * with open on a drop capital.
  *
  * Margin notes are plain text: paragraphs, line breaks and bare links.
  *
@@ -121,6 +123,12 @@ function fence(lang = "") {
 }
 
 const caption = (text) => (text ? `<figcaption>${escapeHtml(text)}</figcaption>` : "");
+
+/*
+ * What a heading may end in, to say that its section opens on a drop capital: "## Of Gardens {.dropcap}". It is
+ * not shown, other than on the editor's page, where everything is as it was typed.
+ */
+const DROPCAP = /\s*\{\.dropcap\}\s*$/;
 
 /** a LaTeX diagram: the drawing if there is one, and otherwise its source with what is the matter */
 function diagram(source, words) {
@@ -239,7 +247,10 @@ marked.use({
     // the page's h1 is the post's title, so headings in the text start at h2
     heading({ tokens, depth }) {
       const level = Math.min(depth + 1, 4);
-      return `<h${level}>${this.parser.parseInline(tokens)}</h${level}>\n`;
+      const text = this.parser.parseInline(tokens);
+      if (editing || !DROPCAP.test(text)) return `<h${level}>${text}</h${level}>\n`;
+      // (marked here, and acted on once the whole text is set and what follows the heading is known)
+      return `<h${level}${plain ? "" : " data-opens"}>${text.replace(DROPCAP, "")}</h${level}>\n`;
     },
     link({ href, title, tokens }) {
       const text = this.parser.parseInline(tokens);
@@ -308,6 +319,21 @@ export function diagrams(body) {
   return [...sources];
 }
 
+/* a heading that asked for a drop capital, the figures that may stand under it, and the paragraph after them */
+const OPENING = /(<h[2-4]) data-opens(>[^\n]*<\/h[2-4]>\n)((?:<figure\b[\s\S]*?<\/figure>\n)*)(?:<p>([A-Z]))?/g;
+
+/**
+ * Where a heading asked for it, the paragraph its section begins with opens on a drop capital. A picture or a
+ * diagram may stand between the two. A section that begins with anything else, or with a paragraph that does not
+ * begin with a capital letter, opens as any other does.
+ */
+function sections(html) {
+  if (!html.includes(" data-opens>")) return html;
+  return html.replace(OPENING, (_, open, rest, figures, letter) =>
+    open + rest + figures + (letter ? `<p class="opens opens--section"><span class="dropcap">${letter}</span>` : "")
+  );
+}
+
 /* the letters the EB Garamond Initials fonts carry; the face was never finished */
 const ILLUMINATED = "AFGLNOQTX";
 
@@ -317,7 +343,7 @@ const ILLUMINATED = "AFGLNOQTX";
  * plain versal, to be drawn in red, where they do not.
  */
 export function renderPost(body, { initial = false } = {}) {
-  const html = marked.parse(normalise(body));
+  const html = sections(marked.parse(normalise(body)));
   if (!initial) return html;
   return html.replace(/^<p>([A-Z])/, (_, letter) =>
     ILLUMINATED.includes(letter)
