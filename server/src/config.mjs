@@ -174,6 +174,9 @@ export const config = {
   // The few words that were noted of each of the foundations in Editorial, in a column of their own, are put away:
   // what those who edit say of a piece they say in its comments. Every note is still kept (posts.note).
   ledgerNotes: (process.env.LEDGER_NOTES || "").toLowerCase() === "on",
+  // The contents of a piece that has sections, down the right-hand edge of its page, which follow the reading and
+  // lead to each section. They are there unless they are switched off (CONTENTS=off).
+  contents: (process.env.CONTENTS || "").toLowerCase() !== "off",
   // whether a piece opens with a drop capital: put away, and set again with DROPCAPS=on
   dropcaps: (process.env.DROPCAPS || "").toLowerCase() === "on",
   // The house: the calendar of what happens there, the board beside it and the map of its rooms, which the
