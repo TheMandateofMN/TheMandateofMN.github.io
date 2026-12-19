@@ -125,10 +125,12 @@ function fence(lang = "") {
 const caption = (text) => (text ? `<figcaption>${escapeHtml(text)}</figcaption>` : "");
 
 /*
- * What a heading may end in, to say that its section opens on a drop capital: "## Of Gardens {.dropcap}". It is
- * not shown, other than on the editor's page, where everything is as it was typed.
+ * What a heading may end in, to say something of its section: "## Of Gardens {.dropcap}", that it opens on a drop
+ * capital; "## Of Gardens {.unseen}", that the heading itself is not shown, and is there for the contents of the
+ * piece and for whoever has the page read aloud; or both, "{.unseen .dropcap}". It is not shown, other than on the
+ * editor's page, where everything is as it was typed.
  */
-const DROPCAP = /\s*\{\.dropcap\}\s*$/;
+const ASKED = /\s*\{((?:\s*\.(?:dropcap|unseen))+)\s*\}\s*$/;
 
 /** a LaTeX diagram: the drawing if there is one, and otherwise its source with what is the matter */
 function diagram(source, words) {
@@ -248,9 +250,14 @@ marked.use({
     heading({ tokens, depth }) {
       const level = Math.min(depth + 1, 4);
       const text = this.parser.parseInline(tokens);
-      if (editing || !DROPCAP.test(text)) return `<h${level}>${text}</h${level}>\n`;
-      // (marked here, and acted on once the whole text is set and what follows the heading is known)
-      return `<h${level}${plain ? "" : " data-opens"}>${text.replace(DROPCAP, "")}</h${level}>\n`;
+      const asked = !editing && ASKED.exec(text);
+      if (!asked) return `<h${level}>${text}</h${level}>\n`;
+      const unseen = asked[1].includes(".unseen");
+      // a heading that is not shown is no part of what the text says, where only its words are wanted
+      if (unseen && plain) return "";
+      // (a drop capital is marked here, and acted on once the whole text is set and what follows the heading is known)
+      const opens = asked[1].includes(".dropcap") && !plain;
+      return `<h${level}${unseen ? ' class="unseen"' : ""}${opens ? " data-opens" : ""}>${text.replace(ASKED, "")}</h${level}>\n`;
     },
     link({ href, title, tokens }) {
       const text = this.parser.parseInline(tokens);
@@ -320,7 +327,7 @@ export function diagrams(body) {
 }
 
 /* a heading that asked for a drop capital, the figures that may stand under it, and the paragraph after them */
-const OPENING = /(<h[2-4]) data-opens(>[^\n]*<\/h[2-4]>\n)((?:<figure\b[\s\S]*?<\/figure>\n)*)(?:<p>([A-Z]))?/g;
+const OPENING = /(<h[2-4](?: class="unseen")?) data-opens(>[^\n]*<\/h[2-4]>\n)((?:<figure\b[\s\S]*?<\/figure>\n)*)(?:<p>([A-Z]))?/g;
 
 /**
  * Where a heading asked for it, the paragraph its section begins with opens on a drop capital. A picture or a

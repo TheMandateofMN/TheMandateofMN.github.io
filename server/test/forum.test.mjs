@@ -4790,9 +4790,19 @@ test("a piece's page brings what makes its contents, unless that is switched off
   assert.match(script, /headings\.length < 2/, "a piece without sections has no contents");
   // it leaves the reading to the reader: nothing is fetched or kept, and the wheel and the keys are not taken
   assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|"wheel"|"keydown"/);
-  // nowhere but on a piece
+  // nowhere but on a piece, and on a work of the foundations that keeps its text here
   assert.doesNotMatch(await read("/corpus", "mira"), /contents\.js/);
   assert.doesNotMatch(await read(`/p/${id}/edit`, "zan"), /contents\.js/);
+  const kept = await addWork({ title: "A work kept whole, in parts", text: "It begins.\n\n# The first\n\nOne.\n\n# Not shown {.unseen}\n\nTwo." });
+  const whole = await read(`/p/${kept}`, "mira");
+  assert.match(whole, /<script src="\/static\/contents\.js\?v=[^"]+" defer><\/script>/);
+  assert.match(whole, /<div class="prose work__text" data-article>[\s\S]*<h2>The first<\/h2>[\s\S]*<h2 class="unseen">Not shown<\/h2>\s*<p>Two\.<\/p>/);
+  const pointed = await addWork({ title: "A work that is only pointed to", link: "https://example.org/elsewhere" });
+  assert.doesNotMatch(await read(`/p/${pointed}`, "mira"), /contents\.js/);
+  // what a section begins with is let in as it is come to, and never where stillness is asked for
+  assert.match(script, /prefers-reduced-motion: reduce/);
+  assert.match(await (await get("/static/forum.css", "mira")).text(), /@media \(prefers-reduced-motion: reduce\), print \{\s*\.prose \.enters \{\s*opacity: 1;/);
+  for (const each of [kept, pointed]) sentTo(await post(`/p/${each}/delete`, "zan"));
   await plainForum(async ({ get }) => {
     const plain = await (await get(`/p/${id}`, "mira")).text();
     assert.doesNotMatch(plain, /contents\.js/);
