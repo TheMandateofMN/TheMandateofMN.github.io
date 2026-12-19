@@ -1286,6 +1286,14 @@ test("a post shows its pictures as figures, its formulas typeset, and its diagra
   // this server was started without LaTeX, so the diagram is shown as its source, with the reason
   assert.match(page, /<figure class="figure figure--undrawn"><pre><code>\\begin\{tikzcd\}/);
   assert.match(page, /This diagram could not be drawn\. LaTeX is not installed on this server\./);
+  // a work that keeps its text here shows what that text draws as a piece does, and says why where it cannot be drawn
+  // (that it is drawn when its page is asked for can only be seen where LaTeX is installed)
+  const work = await addWork({ title: "A work with a diagram in it", text: `Before it.\n\n\`\`\`tikz\n\\draw (0,0) -- (2,1);\n\`\`\`` });
+  const kept = await read(`/p/${work}`, "mira");
+  assert.match(kept, /<figure class="figure figure--undrawn"><pre><code>\\draw \(0,0\)/);
+  assert.match(kept, /This diagram could not be drawn\. LaTeX is not installed on this server\./);
+  assert.doesNotMatch(kept, /has not been drawn yet/);
+  sentTo(await post(`/p/${work}/delete`, "zan"));
 
   // a page with no formula does without the stylesheet
   const plain = await publish({ title: "Told, not shown", body: "Only words." });
