@@ -185,10 +185,106 @@ test("nothing that was here before is changed by it", () => {
   const old = posts.create({ authorId: keeper, title: "Kept before", body: "As it was.", status: "published", stage: "finished" });
   const was = { post: posts.byId(old), sower: byTitle("The Sower"), media: db.prepare("SELECT * FROM media ORDER BY id").all() };
   mkdirSync(join(scratch, "media"), { recursive: true });
-  const said = run(folderOf("# Kept after\n\n![A sketch](sketch.png)\n\nWords.\n", { "sketch.png": PNG }), "--write");
+  const said = run(folderOf("# Kept after\n\n![Another sketch](other.png)\n\nWords.\n", { "other.png": Buffer.concat([PNG, Buffer.from("!")]) }), "--write");
   assert.equal(said.code, 0, said.err);
   assert.deepEqual(posts.byId(old), was.post);
   assert.deepEqual(byTitle("The Sower"), was.sower);
   assert.deepEqual(db.prepare("SELECT * FROM media ORDER BY id").all().slice(0, was.media.length), was.media);
   assert.equal(count("media"), was.media.length + 1);
+});
+
+test("a picture that is here already, the same file under the same name, is not kept twice", () => {
+  const before = kept();
+  const files = pictureFiles().length;
+  const address = /\/media\/[a-z0-9]+\.png/.exec(byTitle("The Sower").body)[0];
+  // the same name with other bytes is another picture, and so is the same bytes under another name
+  const text = "# Seen before\n\n![The sketch again](sketch.png#w=30)\n\n![Not it](plate.svg)\n\n![Nor this](copy.png)\n";
+  const said = run(folderOf(text, { "sketch.png": PNG, "plate.svg": SVG.replace("r=\"1\"", "r=\"2\""), "copy.png": PNG }), "--write");
+  assert.equal(said.code, 0, said.err);
+  assert.match(said.out, /sketch\.png {2}1 KB {2}\(here already\)/);
+  assert.doesNotMatch(said.out, /(plate\.svg|copy\.png).*here already/);
+  assert.ok(byTitle("Seen before").body.startsWith(`![The sketch again](${address}#w=30)`));
+  assert.equal(count("media"), before.media + 2);
+  assert.equal(pictureFiles().length, files + 2);
+});
+
+/* ------------------------------------------------------------ rewording */
+
+const PUBLISHED = "# Reworded\n\n![A sketch](sketch.png#w=40)\n\nAs it was first said.\n";
+const AGAIN = "# Reworded\n\n![A sketch](sketch.png#w=40)\n\n![A newer one](newer.png)\n\nAs it is said now.\n";
+const NEWER = Buffer.concat([PNG, Buffer.from(" and newer")]);
+
+test("told --reword, it says what it would do to a published piece of that title, and does nothing until told to", () => {
+  assert.equal(run(folderOf(PUBLISHED, { "sketch.png": PNG }), "--write", "--publish", "--by", "ada").code, 0);
+  const post = byTitle("Reworded");
+  const before = kept();
+  const versions = count("revisions");
+  const said = run(folderOf(AGAIN, { "sketch.png": PNG, "newer.png": NEWER }), "--reword");
+  assert.equal(said.code, 0, said.err);
+  assert.match(said.out, new RegExp(`The piece of that title \\(/p/${post.id}\\) would be given this wording by Lillian Tern\\. The wording it has stays among its versions\\.`));
+  assert.match(said.out, /Nothing was kept/);
+  assert.deepEqual(kept(), before);
+  assert.equal(count("revisions"), versions);
+  assert.deepEqual(byTitle("Reworded"), post);
+});
+
+test("told to, it gives the piece the new wording as saving it in the forum would, and what it said before is kept as a version", () => {
+  const was = byTitle("Reworded");
+  const before = kept();
+  const said = run(folderOf(AGAIN, { "sketch.png": PNG, "newer.png": NEWER }), "--reword", "--write", "--summary", "A newer sketch, and the last line.");
+  assert.equal(said.code, 0, said.err);
+  assert.match(said.out, new RegExp(`/p/${was.id} has this wording now, as version 2\\. What it said before is version 1\\.`));
+  const post = byTitle("Reworded");
+
+  // only the wording changed: it is the same piece, of the same member, published when it was
+  assert.match(post.body, /^!\[A sketch\]\(\/media\/[a-z0-9]+\.png#w=40\)\n\n!\[A newer one\]\(\/media\/[a-z0-9]+\.png\)\n\nAs it is said now\.$/);
+  assert.notEqual(post.updated_at, undefined);
+  for (const column of ["id", "author_id", "title", "status", "stage", "kind", "layer", "published_at", "created_at"]) assert.equal(post[column], was[column], column);
+  assert.equal(post.author_id, other);
+
+  // the picture that was here is used where it is; only the new one is kept
+  assert.equal(/\/media\/[a-z0-9]+\.png/.exec(post.body)[0], /\/media\/[a-z0-9]+\.png/.exec(was.body)[0]);
+  assert.deepEqual(kept(), { ...before, media: before.media + 1 });
+
+  // both wordings are among its versions: the one it had, untouched, and the one it has, with who and why
+  const [now, then] = revisions.list(post.id);
+  assert.equal(revisions.list(post.id).length, 2);
+  assert.equal(then.body, was.body);
+  assert.equal(now.body, post.body);
+  assert.equal(now.summary, "A newer sketch, and the last line.");
+  assert.equal(now.user_id, keeper);
+});
+
+test("run again with the same wording, it changes nothing and keeps no version", () => {
+  const was = byTitle("Reworded");
+  const before = kept();
+  const versions = count("revisions");
+  const said = run(folderOf(AGAIN, { "sketch.png": PNG, "newer.png": NEWER }), "--reword", "--write");
+  assert.equal(said.code, 0, said.err);
+  assert.match(said.out, /has this wording already\. Nothing was kept\./);
+  assert.deepEqual(byTitle("Reworded"), was);
+  assert.deepEqual(kept(), before);
+  assert.equal(count("revisions"), versions);
+});
+
+test("it rewords nothing whose present wording would not be kept", () => {
+  const before = kept();
+  const versions = count("revisions");
+  const refused = (text, pattern) => {
+    const said = run(folderOf(text), "--reword", "--write");
+    assert.equal(said.code, 1, said.out);
+    assert.match(said.err, pattern);
+  };
+  // no such piece: it is not made one by --reword
+  refused("# Never kept\n\nWords.\n", /No piece of that title is here to be reworded/);
+  // a piece that is not published has no versions
+  const sower = byTitle("The Sower");
+  refused("# The Sower\n\nOther words.\n", /is not published, so nothing would keep the wording it has/);
+  assert.deepEqual(byTitle("The Sower"), sower);
+  // a published piece whose wording was put there without a version being kept of it
+  const bare = posts.create({ authorId: keeper, title: "Bare", body: "Put here by other means.", status: "published", stage: "finished" });
+  refused("# Bare\n\nOther words.\n", /is not among its versions, so it would not be kept/);
+  assert.equal(posts.byId(bare).body, "Put here by other means.");
+  assert.deepEqual(kept(), { ...before, posts: before.posts + 1 });
+  assert.equal(count("revisions"), versions);
 });

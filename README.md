@@ -40,7 +40,7 @@ After that, members are added with the same command without `--admin`, from the 
 | `npm run add-user -- --main <screen name>` | Names the main admin, whose writing is the canon. |
 | `npm run outer` | Shows what would be sent to the landing page, and sends nothing. See [From the forum to the landing page](#from-the-forum-to-the-landing-page). |
 | `node bin/stream-import.mjs <file>` | Says what of a chat kept elsewhere would be brought into Stream, and keeps nothing; with `--write` it keeps it. See [Stream](#stream-one-box-for-both-chats). |
-| `node bin/piece-import.mjs <piece.md>` | Says what piece a Markdown file and the pictures beside it would make, and keeps nothing; with `--write` it keeps it. See [A piece from a file](#a-piece-from-a-file). |
+| `node bin/piece-import.mjs <piece.md>` | Says what piece a Markdown file and the pictures beside it would make, and keeps nothing; with `--write` it keeps it, and with `--reword` it gives a published piece a new wording and keeps the old as a version. See [A piece from a file](#a-piece-from-a-file). |
 
 To look at the landing page, open `index.html` in a browser, or serve the folder:
 
@@ -134,7 +134,16 @@ node bin/piece-import.mjs /path/to/piece.md --write --publish   # keeps it and p
 
 The file is the text as the forum keeps it: a blank line between paragraphs, `## ` before a heading, `*…*` about what is italic. Its first line is its title, as `# The Title`. A picture that lies in the same folder is named where it is to stand, alone on a line, as `![What it shows](plate-1.svg "Its caption")`; `sketch.png#w=40` after the name sets it 40 hundredths of the column wide. Each picture is kept among the forum's own, as one added by hand is, and its address is put in the text. A diagram is written in the text as it is in the forum, a block marked `tikz` with its caption after that word, and is kept as written: the forum draws it with its own LaTeX when the piece is first opened.
 
-Kept without `--publish`, the piece is in Editorial as Drafted, for whoever edits to read over and tick **Published**. It is the main admin's unless `--by <screen name>` says whose, and `--comment "<words>"` leaves a comment with it for those who edit. It only adds: a piece whose title is here already is left as it is and nothing is kept, so running it twice keeps the piece once; to bring in a changed wording, edit the piece in the forum.
+Kept without `--publish`, the piece is in Editorial as Drafted, for whoever edits to read over and tick **Published**. It is the main admin's unless `--by <screen name>` says whose, and `--comment "<words>"` leaves a comment with it for those who edit. It only adds: a piece whose title is here already is left as it is and nothing is kept, so running it twice keeps the piece once. A picture that is here already, the same file under the same name, is not kept again either.
+
+A changed wording is brought in with `--reword`, which does what saving the piece on **Edit** does and nothing more:
+
+```sh
+node bin/piece-import.mjs /path/to/piece.md --reword                                # says what would change, and changes nothing
+node bin/piece-import.mjs /path/to/piece.md --reword --write --summary "What changed"
+```
+
+The piece of that title is given the file's wording, and the wording it had stays among its versions, as it does when a piece is saved in the forum; its title, whose it is and when it was published stay as they are. It does this only for a published piece whose present wording is among its versions, since those are what keep it. One that is not published has none, and is changed in the forum.
 
 It reads `DATA_DIR` as the forum does: try it on a copy first, and back the data up before keeping anything in the forum's own (on Fly.io, after a snapshot of the volume, put each file on the machine with `fly ssh sftp put <file> /tmp/piece/<file>` and run `fly ssh console -C "as-forum node /app/server/bin/piece-import.mjs /tmp/piece/piece.md --write"`). The files themselves are what members write, and are not for git: keep them outside this folder.
 
