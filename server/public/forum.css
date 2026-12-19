@@ -10,6 +10,7 @@
  * page loads before this. What they are used for is chosen below.
  *
  * EB Garamond Initials (Georg Duffner, SIL OFL 1.1 — see assets/fonts/OFL.txt).
+ * Yinit (Yannis Haralambous, public domain — see assets/fonts/Yinit.txt).
  */
 
 @font-face {
@@ -21,6 +22,13 @@
 @font-face {
   font-family: "EB Garamond Initials Letter";
   src: url("/assets/fonts/EBGaramond-InitialsF2.otf") format("opentype");
+  font-display: swap;
+}
+
+/* the capital a section opens on where its heading asks for one; it has the whole alphabet, and capitals only */
+@font-face {
+  font-family: "Yinit";
+  src: url("/assets/fonts/Yinit.woff2") format("woff2");
   font-display: swap;
 }
 
@@ -1470,6 +1478,18 @@ code {
 .post .prose p,
 .post .prose li {
   text-wrap: wrap;
+}
+
+/* a section whose heading asks for it ("{.dropcap}") opens on a capital of its own: an old German initial in its
+   flourishes, four lines deep, which is as small as its penwork can be read */
+.prose .opens .dropcap {
+  float: left;
+  margin: 0 0.07em 0 -0.02em;
+  font-family: "Yinit", var(--serif);
+  font-size: 6em;
+  font-weight: 400;
+  line-height: 0.97; /* a hair under four lines of the text, so that the fifth line runs under it */
+  color: var(--ink);
 }
 
 /* the capital a piece opens on is two lines deep and no more */
