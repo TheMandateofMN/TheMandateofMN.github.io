@@ -4778,6 +4778,29 @@ test("a piece opens on a larger capital only where that is asked for", async () 
   sentTo(await post(`/p/${id}/delete`, "zan"));
 });
 
+test("a piece's page brings what makes its contents, unless that is switched off", async () => {
+  const id = await publish({ title: "In three parts", body: "It begins.\n\n# The first\n\nOne.\n\n# The second\n\nTwo.\n\n## A part of it\n\nAnd more." });
+  const page = await read(`/p/${id}`, "mira");
+  assert.match(page, /<script src="\/static\/contents\.js\?v=[^"]+" defer><\/script>/);
+  // they are made on the page, from the headings the text has there: the page itself is sent as it always was
+  assert.match(page, /<h2>The first<\/h2>[\s\S]*<h2>The second<\/h2>[\s\S]*<h3>A part of it<\/h3>/);
+  assert.doesNotMatch(page, /class="toc/);
+  const script = await (await get("/static/contents.js", "mira")).text();
+  assert.match(script, /article\.post \.prose\[data-article\]/);
+  assert.match(script, /headings\.length < 2/, "a piece without sections has no contents");
+  // it leaves the reading to the reader: nothing is fetched or kept, and the wheel and the keys are not taken
+  assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|"wheel"|"keydown"/);
+  // nowhere but on a piece
+  assert.doesNotMatch(await read("/corpus", "mira"), /contents\.js/);
+  assert.doesNotMatch(await read(`/p/${id}/edit`, "zan"), /contents\.js/);
+  await plainForum(async ({ get }) => {
+    const plain = await (await get(`/p/${id}`, "mira")).text();
+    assert.doesNotMatch(plain, /contents\.js/);
+    assert.match(plain, /<h2>The first<\/h2>/);
+  }, { CONTENTS: "off" });
+  sentTo(await post(`/p/${id}/delete`, "zan"));
+});
+
 test("a piece's title stands at the head of its text, and is not said twice where the text opens with it", async () => {
   const plain = await publish({ title: "A title over its text", body: "The text begins at once." });
   const page = await read(`/p/${plain}`, "mira");

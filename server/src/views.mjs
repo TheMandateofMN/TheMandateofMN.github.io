@@ -1244,6 +1244,8 @@ export function postPage({
     // a piece is read to the measure it was written at, which is wider than other pages are
     width: "piece",
     current: "post",
+    // its contents, where it has sections, are made on the page from the headings in it
+    scripts: config.contents ? ["contents"] : [],
     main: html`
       <article class="post post--text">
         <header class="post__head">

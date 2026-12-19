@@ -1492,6 +1492,233 @@ code {
   color: var(--ink);
 }
 
+/* the contents of a piece ------------------------------------------------- */
+
+/* Down the right-hand edge of a piece that has sections, as the landing page has them for the manifesto: a line
+   with a numeral where each section begins, a tick for each paragraph, and as much of it lit as has been read.
+   Any of them can be pressed to go there. contents.js makes it from the headings, and without it there is none. */
+.toc {
+  /* what has not been read, what has, where the reader is, and the page it is drawn on */
+  --toc-faint: var(--rule);
+  --toc-soft: var(--ink-soft);
+  --toc-lit: var(--line);
+  --toc-ground: var(--paper);
+  --tick: clamp(0.5rem, 2.1vh, 0.85rem);
+  position: fixed;
+  z-index: 3;
+  top: 50%;
+  right: clamp(0.35rem, 1.3vw, 1.4rem);
+  translate: 0 -50%;
+  font-family: var(--serif);
+  font-size: 0.86rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.toc__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc__item {
+  display: flex;
+  justify-content: flex-end;
+  border-right: 1px solid var(--toc-faint);
+  transition: border-color 500ms ease;
+}
+
+.toc__item.is-past {
+  border-right-color: var(--toc-soft);
+}
+
+.toc__link {
+  position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 1.7rem;
+  height: var(--tick);
+  padding: 0 0.85rem 0 0.4rem;
+  color: var(--toc-faint);
+  text-decoration: none;
+  pointer-events: auto;
+  transition: color 400ms ease;
+}
+
+/* the tick itself, drawn out from the line */
+.toc__link::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 0.34rem;
+  height: 1px;
+  background: currentColor;
+  transition: width 300ms ease;
+}
+
+.toc__item.is-past .toc__link {
+  color: var(--toc-soft);
+}
+
+.toc__link:hover,
+.toc__link:focus-visible,
+.toc__item.is-here .toc__link {
+  color: var(--toc-lit);
+}
+
+.toc__link:hover::before,
+.toc__link:focus-visible::before,
+.toc__item.is-here .toc__link::before {
+  width: 0.7rem;
+}
+
+.toc__link:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.toc__item--chapter .toc__link,
+.toc__item--home .toc__link {
+  height: calc(var(--tick) * 2.3);
+  color: var(--toc-soft);
+}
+
+/* a part of a section: a longer tick than a paragraph's, and never the faintest thing on the line */
+.toc__item--part .toc__link {
+  height: calc(var(--tick) * 1.45);
+  color: color-mix(in srgb, var(--toc-soft) 62%, var(--toc-ground));
+}
+
+.toc__item--part .toc__link::before {
+  width: 0.55rem;
+}
+
+/* where a section begins the line carries a lozenge, filled once it is reached */
+.toc__item--chapter .toc__link::before {
+  right: calc(-0.2rem - 0.5px);
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-top: -0.2rem;
+  border: 1px solid currentColor;
+  background: var(--toc-ground);
+  rotate: 45deg;
+  transition: background-color 400ms ease;
+}
+
+.toc__item--chapter .toc__link:hover::before,
+.toc__item--chapter .toc__link:focus-visible::before,
+.toc__item--chapter.is-here .toc__link::before {
+  width: 0.4rem;
+}
+
+.toc__item--chapter.is-past .toc__link::before {
+  background: currentColor;
+}
+
+.toc__item--chapter.is-current .toc__link {
+  color: var(--toc-lit);
+}
+
+.toc__number {
+  font-size: 1.12em;
+  font-variant-numeric: lining-nums;
+}
+
+.toc__item--home .toc__number {
+  font-size: 1.2em;
+}
+
+/* a section's name is shown beside its numeral when the contents are pointed at, on the page's own colour so that
+   it reads over whatever it lies on */
+.toc__name {
+  display: none;
+  max-width: min(24rem, 46vw);
+  overflow: hidden;
+  padding: 0.28em 0.5em 0.24em 0.66em;
+  border-radius: 2px;
+  background: var(--toc-ground);
+  font-size: 0.8em;
+  letter-spacing: 0.16em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: toc-surface 260ms ease both;
+}
+
+.toc__item--part .toc__name {
+  font-size: 0.72em;
+  letter-spacing: 0.12em;
+}
+
+.toc:hover .toc__name,
+.toc:has(.toc__link:focus-visible) .toc__name {
+  display: block;
+}
+
+@keyframes toc-surface {
+  from {
+    opacity: 0;
+  }
+}
+
+/* a section that is gone to, by the contents or by an address that names it, comes to rest a little under the top
+   of the window (contents.js goes to the same place) */
+.has-contents .prose :is(h2, h3, h4)[id] {
+  scroll-margin-top: min(12vh, 6rem);
+}
+
+/* a window too short for all of it: first the paragraphs' ticks are left out, then the parts, and then the
+   sections stand closer */
+.toc--sections .toc__item--step,
+.toc--chapters .toc__item--part {
+  display: none;
+}
+
+.toc--close {
+  --tick: clamp(0.3rem, 1.2vh, 0.5rem);
+}
+
+/* on a narrow page there is only the margin to draw it in: the line and its marks, without numerals or names */
+@media (max-width: 720px) {
+  .toc {
+    right: 0.2rem;
+    font-size: 0.78rem;
+  }
+
+  .toc__link {
+    min-width: 1rem;
+    padding: 0 0.5rem 0 0.2rem;
+  }
+
+  .toc .toc__number,
+  .toc .toc__name,
+  .toc:hover .toc__name,
+  .toc:has(.toc__link:focus-visible) .toc__name {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toc__item,
+  .toc__link,
+  .toc__link::before {
+    transition: none;
+  }
+
+  .toc__name {
+    animation: none;
+  }
+}
+
+@media print {
+  .toc {
+    display: none;
+  }
+}
+
 /* the capital a piece opens on is two lines deep and no more */
 .post .prose .opens .initial {
   margin: 0.06em 0.12em 0 -0.03em;
