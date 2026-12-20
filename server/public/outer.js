@@ -29,7 +29,7 @@
   const csrf = root.querySelector('input[name="_csrf"]')?.value;
   if (!csrf) return;
 
-  /* the first page holds a quotation or a line, and nothing else */
+  /* the opening holds a quotation or a line, and nothing else */
   const fits = (block, shelf) => shelf.dataset.shelf !== "opening" || ["quote", "lines"].includes(block.dataset.kind);
 
   let busy = false;

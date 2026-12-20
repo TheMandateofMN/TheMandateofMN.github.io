@@ -3,11 +3,16 @@
  * own markup, and the landing page read back as a draft.
  *
  * The landing page is index.html at the top of the repository. Two parts of
- * it are the draft's: what stands under the word on the first page (inside
- * .opening, after the wordmark), and the sections of the manifesto (inside
- * main.manifesto, after the first page's own stop). `written` makes those
- * two parts from a draft, `applied` puts them into a page and touches
- * nothing else of it, and `read` takes a page and gives the draft it says.
+ * it are the draft's: the opening, which stands under the first page (all
+ * that is inside .opening), and the sections of the manifesto (all that is
+ * inside main.manifesto). `written` makes those two parts from a draft,
+ * `applied` puts them into a page and touches nothing else of it, and
+ * `read` takes a page and gives the draft it says.
+ *
+ * (The page once had the opening on its first page, under the word, and the
+ * first page's stop at the head of the manifesto. Such a page is still read
+ * and written: the draft's part of .opening is then what comes after the
+ * wordmark, and of the manifesto what comes after that stop.)
  *
  * The two are each other's inverse: a page that was written from a draft
  * reads back as that draft, and a draft read from a page is written back as
@@ -26,7 +31,7 @@
  * that was known.
  */
 
-import { DraftError, inline, parts, sound } from "./outer-draft.mjs";
+import { BREAK, DraftError, inline, parts, sound } from "./outer-draft.mjs";
 
 const WIDTH = 120;
 const MARK = { opening: "draft:opening", sections: "draft:sections" };
@@ -69,6 +74,8 @@ const raw = (pad, text) => text.split("\n").map((row) => (row ? pad + row : row)
 function step(block, pad, tenet) {
   const taken = parts(block.kind, block.text);
   if (block.kind === "raw") return raw(pad, taken);
+  // a separation: where one scroll of the section ends and the next begins
+  if (block.kind === BREAK) return [`${pad}<hr class="step step--break" />`];
   if (block.kind === "passage") {
     if (taken.length === 1 && !taken[0].turn) return element(pad, '<p class="step">', inlineHtml(taken[0].text), "</p>");
     return [`${pad}<div class="step">`, ...taken.flatMap((each) => element(`${pad}  `, each.turn ? '<p class="turn">' : "<p>", inlineHtml(each.text), "</p>")), `${pad}</div>`];
@@ -107,7 +114,7 @@ function step(block, pad, tenet) {
   throw new DraftError(`There is no kind of block called "${block.kind}".`);
 }
 
-/** a block of the first page: a quotation is the epigraph under the word, and lines are the answer to it */
+/** a block of the opening: a quotation is the epigraph, and lines are the answer to it */
 function opener(block, pad) {
   const taken = parts(block.kind, block.text);
   if (block.kind === "raw") return raw(pad, taken);
@@ -119,7 +126,7 @@ function opener(block, pad) {
       `${pad}</blockquote>`,
     ];
   if (block.kind === "lines") return taken.flatMap((rows) => group(pad, '<p class="retort">', rows, "</p>"));
-  throw new DraftError("The first page holds a quotation or a line, and nothing else.");
+  throw new DraftError("The opening holds a quotation or a line, and nothing else.");
 }
 
 const noted = (thing, pad) => (thing.note ? [`${pad}<!-- ${thing.note} -->`] : []);
@@ -292,6 +299,7 @@ function block(node) {
     if (node.tag !== "div") unfit();
     return { kind: "lines", text: kids(node).map((each) => rowsOf(plainly(each.tag === "p" ? each : unfit())).join("\n")).join("\n\n") };
   }
+  if (kind === "step--break" && node.tag === "hr") return { kind: BREAK, text: "" };
   if (kind === "step--refrain" && node.tag === "p") return { kind: "refrain", text: kids(node).map((each) => words(plainly(each.tag === "span" ? each : unfit()))).join("\n") };
   if (kind === "step--quote" && node.tag === "blockquote") return { kind: "quote", text: QUOTED(node) };
   if (kind === "step--tenet" && node.tag === "section") {
@@ -322,7 +330,7 @@ function block(node) {
   return unfit();
 }
 
-/** a thing of the first page as a block of the draft */
+/** a thing of the opening as a block of the draft */
 function opened(node) {
   if (is(node, "blockquote", "epigraph")) return { kind: "quote", text: QUOTED(plainly(node, ["epigraph"])) };
   if (is(node, "p", "retort")) return { kind: "lines", text: rowsOf(plainly(node, ["retort"])).join("\n") };
@@ -365,8 +373,8 @@ function blocks(source, nodes, reader) {
     let made;
     try {
       made = reader(node);
-      // what would not be written back as it was read is kept as it stands instead
-      if (made.kind !== "raw" && !made.text.trim()) unfit();
+      // what would not be written back as it was read is kept as it stands instead (a separation says nothing, and is written back as one)
+      if (made.kind !== "raw" && made.kind !== BREAK && !made.text.trim()) unfit();
     } catch (error) {
       if (!(error instanceof Unfit) && !(error instanceof DraftError)) throw error;
       made = asItStands(node);
@@ -379,19 +387,19 @@ function blocks(source, nodes, reader) {
   return out;
 }
 
-/** the two places of a page that are the draft's: the element the first page's words are in, and the manifesto */
+/** the two places of a page that are the draft's: the element the opening's words are in, and the manifesto */
 function places(source) {
   const root = tree(source);
   const opening = first(root, (node) => classes(node).includes("opening"));
   const manifesto = first(root, (node) => node.tag === "main" && classes(node).includes("manifesto"));
-  if (!opening || !manifesto) throw new DraftError("That is not the landing page: it has no first page (.opening) or no manifesto (main.manifesto).");
+  if (!opening || !manifesto) throw new DraftError("That is not the landing page: it has no opening (.opening) or no manifesto (main.manifesto).");
   return { opening, manifesto };
 }
 
-/** what of the first page is the draft's: everything after the wordmark */
+/** what of .opening is the draft's: all of it, or, on a page that has the wordmark in it, everything after that */
 const afterWord = (opening) => opening.children.slice(opening.children.findIndex((node) => node.tag && classes(node).includes("wordmark")) + 1);
 
-/** what of the manifesto is the draft's: everything after the first page's own stop, and the comment that stands over that */
+/** what of the manifesto is the draft's: all of it, or, on a page that has the first page's own stop in it, everything after that */
 const afterCover = (manifesto) => manifesto.children.slice(manifesto.children.findIndex((node) => node.tag && classes(node).includes("step--cover")) + 1);
 
 /**
@@ -446,7 +454,7 @@ const padOf = (source, at) => /^[ \t]*/.exec(source.slice(source.lastIndexOf("\n
 export function applied(source, doc, { version = null } = {}) {
   const checked = sound(doc);
   const { opening, manifesto } = places(source);
-  // the draft's part of each runs from the end of what stands before it (the wordmark, the first page's stop) to where its parent closes
+  // the draft's part of each runs from where its parent opens, or from the end of what stands before it there (the wordmark, the first page's stop), to where its parent closes
   const part = (parent, mine, name, stamp) => {
     const before = parent.children[parent.children.length - mine.length - 1];
     return { from: before?.tag ? before.end : parent.innerStart, to: parent.innerEnd, closing: padOf(source, parent.start), name, stamp, led: Boolean(before?.tag) };

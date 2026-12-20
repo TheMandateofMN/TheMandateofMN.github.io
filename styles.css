@@ -1,13 +1,13 @@
 /*
  * The landing page: the wordmark, with the figure standing behind it drawn in faint line, and
- * under it the manifesto. (The vines that stand either side of it are put away for now.)
+ * under it what the manifesto opens on and the manifesto. (The vines that stand either side of it are put away for now.)
  * All of it is set in Cormorant Garamond (Christian Thalmann, SIL OFL 1.1 — see
  * assets/fonts/OFL-Cormorant.txt), which the page loads from
  * assets/fonts/cormorant-garamond.css. The forum keeps EB Garamond.
  *
  * The page is written to be read by scrolling. Where assets/manifesto.js runs it
  * sets the class "js" on <html>, and the second half of this file then lays the
- * same page out as a cover with the manifesto shown over it a section at a time.
+ * same page out as a cover with the manifesto shown over it a scroll at a time.
  */
 
 :root {
@@ -61,8 +61,9 @@
   /* the one typeface, for the wordmark and for everything read under it */
   --serif: "Cormorant Garamond", "EB Garamond", Garamond, "Times New Roman", serif;
   /* Cormorant is small on its body and fine in its hairlines, so what is read runs large and is set a weight up
-     (a section is read a page at a time, so not as large as a single line of it could be) */
-  --text: clamp(1.14rem, 1rem + 0.45vw, 1.4rem);
+     (a section is read a page at a time, so not as large as a single line of it could be, and a little smaller
+     in a low window, so that a page still has room about it there) */
+  --text: clamp(1.14rem, min(1rem + 0.45vw, 0.5rem + 1.9vh), 1.4rem);
   --text-weight: 500;
   /* the contents down the right-hand edge: how far in it stands, the room it takes, and the height of one of its ticks */
   --rail-edge: clamp(0.35rem, 1.3vw, 1.4rem);
@@ -237,63 +238,20 @@ body {
 }
 
 /*
- * What the first page says, before anything is scrolled: the word, and under it what the manifesto
- * answers (a quotation, in italic, with whose it is) and its answer, set larger. They stand
- * together a little above the middle of the page, over the figure, and are kept to a narrow measure
- * so that they lie within her. On a low window they are set smaller, so that all of it is seen at once.
+ * What the first page says, before anything is scrolled: the word, and nothing under it. It
+ * stands over the figure, a little above the middle of the page, so that her face is clear of it.
  */
-.opening {
-  position: relative;
-  bottom: 1cm;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: min(31rem, 100%);
-  text-align: center;
-  /* the figure's lines run behind the words: a little of the paper is kept about each letter */
-  text-shadow: 0 0 0.35em var(--paper), 0 0 0.7em var(--paper);
-}
-
-.epigraph {
-  margin: clamp(1.1rem, 5.2vh, 3.2rem) 0 0;
-  font-size: clamp(0.98rem, min(0.88rem + 0.5vw, 2.75vh), 1.34rem);
-  font-style: italic;
-  line-height: 1.42;
-}
-
-.epigraph p {
-  margin: 0;
-  text-wrap: pretty;
-}
-
-.epigraph footer {
-  margin-top: 0.85em;
-  font-size: 0.7em;
-  font-style: normal;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.retort {
-  margin: clamp(0.9rem, 3.6vh, 2.2rem) 0 0;
-  font-size: clamp(1.5rem, min(1.25rem + 1.1vw, 4.6vh), 2.25rem);
-  line-height: 1.15;
-  color: var(--solid);
-}
-
-/* where more than one line is said there, each is a line of its own (and not each word, which the script makes a span too) */
-.retort > span:not(.w) {
-  display: block;
-}
-
 .wordmark {
+  position: relative;
+  bottom: clamp(1cm, 9vh, 6rem);
   display: flex;
   align-items: baseline;
   justify-content: center;
   margin: 0;
   line-height: 1;
   font-weight: 400;
+  /* the figure's lines run behind the word: a little of the paper is kept about each letter */
+  text-shadow: 0 0 0.35em var(--paper), 0 0 0.7em var(--paper);
 }
 
 /* the word's first letter: a plain capital of the same face, a little larger than the rest, standing on the same line
@@ -414,6 +372,71 @@ body {
   }
 }
 
+/* what the manifesto opens on ------------------------------------------------ */
+
+/*
+ * Under the first page, on a scroll of its own: what the manifesto answers (a quotation, in
+ * italic, with whose it is) and its answer, set larger. They stand in the middle, with room about
+ * them. On the plain page they are the head of what is read under the cover; where the script
+ * runs they are lettered on the stage (.layer--opening, below), alone in the window.
+ */
+.opening {
+  max-width: calc(36rem + 2.8rem);
+  margin: 0 auto;
+  padding: clamp(3.5rem, 11vw, 7rem) 1.4rem clamp(1rem, 4vw, 2.5rem);
+  font-size: var(--text);
+  text-align: center;
+}
+
+/* one that says nothing takes no room (nor is it a scroll, where the script runs) */
+.opening:not(:has(> *)) {
+  display: none;
+}
+
+.epigraph {
+  margin: 0;
+  font-size: 1.1em;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.epigraph p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.epigraph p + p {
+  margin-top: 0.75em;
+}
+
+.epigraph footer {
+  margin-top: 1.1em;
+  font-size: 0.66em;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.opening .retort,
+.layer .retort {
+  margin: 1.5em 0 0;
+  font-size: 1.75em;
+  line-height: 1.15;
+  text-wrap: balance;
+  color: var(--solid);
+}
+
+.opening > .retort:first-child,
+.layer__flow > .retort:first-child {
+  margin-top: 0;
+}
+
+/* where more than one line is said there, each is a line of its own (and not each word, which the script makes a span too) */
+.retort > span:not(.w) {
+  display: block;
+}
+
 /* the manifesto, as a page to scroll through --------------------------------- */
 
 .manifesto {
@@ -499,8 +522,21 @@ body {
 }
 
 /* the first page's own stop is only for the script: without it the first page is the page above this text */
-.manifesto .step--cover {
+.step--cover {
   display: none;
+}
+
+/*
+ * A separation: where one scroll of a section ends and the next begins. On the plain page it is
+ * room, with a short rule in the middle of it; where the script runs it is never seen, being the
+ * stop that what follows it is shown at.
+ */
+.manifesto .step--break {
+  width: 2.6rem;
+  height: 0;
+  margin: 2.8em auto;
+  border: 0;
+  border-top: 1px solid var(--rule);
 }
 
 .chapter {
@@ -787,28 +823,56 @@ html.js .manifesto {
   -webkit-user-select: none;
 }
 
-html.js .chapter {
-  margin: 0;
+/* (the opening is in the page for whatever reads it aloud, as the manifesto is: the stage shows it to the eye) */
+html.js .opening {
+  position: relative;
+  z-index: 1;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-/* (the tallest the window gets, on a phone whose bars come and go: so that the end of a long page can always be reached) */
-html.js .manifesto .step--cover,
 html.js .chapter {
+  margin: 0;
+  opacity: 0;
+}
+
+/*
+ * The stops: each a window's height of scrolling, which the page is held at. The first page's is
+ * its own; the opening is one; and of a section, its heading is the stop its first part is shown
+ * at, and each separation the stop of the part it begins. (At the tallest the window gets, on a
+ * phone whose bars come and go: so that the end of a long page can always be reached.)
+ */
+html.js .step--cover,
+html.js .opening,
+html.js .chapter__head,
+html.js .chapter > .step--break {
   display: block;
-  /* how much taller than the stage a section's page is, which the script measures and says */
+  /* how much taller than the stage the page shown here is, which the script measures and says */
   --over: 0px;
+  width: auto;
   height: calc(100vh + var(--over, 0px));
   height: calc(100lvh + var(--over, 0px));
   margin: 0;
   padding: 0;
+  border: 0;
   overflow: hidden;
   opacity: 0;
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
 
-/* still a heading to whatever reads the page aloud; the stage shows it to the eye */
-html.js .chapter__head {
+/* a separation with nothing before it in its section, or nothing after it, separates nothing: it is no stop (nor does the script take it for one) */
+html.js .chapter__head + .step--break,
+html.js .step--break + .step--break,
+html.js .chapter > .step--break:last-child,
+html.js .opening:not(:has(> *)) {
+  display: none;
+}
+
+/* what a section says is still there for whatever reads the page aloud or searches it, and takes no room: the stage shows it to the eye */
+html.js .chapter > :not(.chapter__head):not(.step--break) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -929,6 +993,11 @@ html.is-reading .stage__head::after {
   opacity: 0.85;
 }
 
+/* the opening has no heading over it, and so no rule under one */
+html.is-opening .stage__head::after {
+  opacity: 0;
+}
+
 /*
  * Where a section's page is read: the rest of the window under the heading, as wide as the widest
  * thing on a page (a tenet, a line set in the middle). A page taller than this is moved up through
@@ -1040,6 +1109,36 @@ html.is-reading .stage__head::after {
 
 .layer dfn,
 .layer p.turn {
+  color: var(--night-bright);
+}
+
+/*
+ * The opening, lettered on the stage: the quotation and the answer to it, alone in the window
+ * with no heading over them, as wide as the widest thing on a page and set larger than what is
+ * read after them. The answer is the brightest thing there.
+ */
+.stage__body .layer--opening {
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+
+.layer--opening .epigraph {
+  font-size: 1.28em;
+  line-height: 1.46;
+  text-wrap: balance;
+}
+
+.layer--opening .epigraph footer {
+  margin-top: 1.3em;
+  font-size: 0.6em;
+  letter-spacing: 0.18em;
+  color: var(--night-soft);
+}
+
+.layer--opening .retort {
+  margin-top: 1.35em;
+  font-size: 2.3em;
   color: var(--night-bright);
 }
 
@@ -1210,13 +1309,14 @@ html.is-reading .stage__head::after {
 
 /* the contents ---------------------------------------------------------------- */
 
-/* down the right-hand edge: a line with a numeral where each section begins, and as much of it
+/* down the right-hand edge: a line with a numeral where each section begins and a tick for each
+   scroll of it after the first (and one for the opening, under the first page), and as much of it
    lit as has been read. Any of them can be pressed to go there. It is
    there from the first page on, so that what is below can be seen and gone to from the cover:
    drawn on the paper in the palette's camel and copper, and by night in the night's golds. */
 .toc {
   /* a tick is as tall as there is room for, all of them together taking no more than most of the window's height */
-  --tick: clamp(0.34rem, calc(84vh / var(--ticks)), 1.45rem);
+  --tick: clamp(0.34rem, calc(84vh / var(--ticks)), 1.2rem);
   /* what has not been read, what has, where the reader is, and the page it is drawn on */
   --toc-faint: var(--rule);
   --toc-soft: var(--ink-soft);
@@ -1308,6 +1408,11 @@ html.is-reading .toc {
 .toc__item--home .toc__link {
   height: calc(var(--tick) * 2.3);
   color: var(--toc-soft);
+}
+
+/* a scroll that is not the first of its section: a tick, close under the one before */
+.toc__item--part .toc__link {
+  height: calc(var(--tick) * 0.6);
 }
 
 /* where a section begins the line carries a lozenge, filled once it is reached */

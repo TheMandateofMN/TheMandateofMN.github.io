@@ -10,7 +10,7 @@ Two sites live here: the **outer site**, the landing page that GitHub Pages serv
 
 ## Revising the landing page's text
 
-The landing page's words (the first page and the sections of the manifesto) are also kept in the forum as a draft, on its **Outer Site** page: blocks in order, with members' comments and suggestions, and every change as a numbered version. `README.md`, "Drafting the landing page in the forum", says how it works; the code is `server/src/outer-draft.mjs` (the draft and every change that can be made to it), `outer-page.mjs` (reading `index.html` into it and writing it back), `outer-keep.mjs`, `routes-outer.mjs`, `views-outer.mjs` and the command `server/bin/outer-site.mjs`.
+The landing page's words (the opening, which is the quotation and its answer on the scroll under the first page, and the sections of the manifesto, with the separations that divide a section into the scrolls it is read in) are also kept in the forum as a draft, on its **Outer Site** page: blocks in order, with members' comments and suggestions, and every change as a numbered version. `README.md`, "Drafting the landing page in the forum", says how it works; the code is `server/src/outer-draft.mjs` (the draft and every change that can be made to it), `outer-page.mjs` (reading `index.html` into it and writing it back), `outer-keep.mjs`, `routes-outer.mjs`, `views-outer.mjs` and the command `server/bin/outer-site.mjs`.
 
 When asked to revise the landing page's text, work from the draft rather than from `index.html` alone, so that what members said is taken into account and the change is a version:
 
