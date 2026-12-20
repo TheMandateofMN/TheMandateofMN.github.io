@@ -7,7 +7,7 @@
  *
  * The page is written to be read by scrolling. Where assets/manifesto.js runs it
  * sets the class "js" on <html>, and the second half of this file then lays the
- * same page out as a cover with the manifesto shown over it a step at a time.
+ * same page out as a cover with the manifesto shown over it a section at a time.
  */
 
 :root {
@@ -15,9 +15,8 @@
   --paper: #ffffff;
   --ink: #3f2e1f;
   --ink-soft: #6f6759;
-  /* the figure behind the wordmark: drawn in the palette's brown ink, thinned, on the paper, and in no more than a breath of its camel on the night */
+  /* the figure behind the wordmark: drawn in the palette's brown ink, thinned, on the paper. She is the first page's: by night, where the manifesto is read, there is nothing behind the words */
   --figure: color-mix(in srgb, var(--chestnut) 70%, transparent);
-  --figure-night: color-mix(in srgb, var(--warm-camel) 17%, transparent);
   /* and by night, once the manifesto is being read: the forum's night page, black with its text in pale gold */
   --night: #0b0a08;
   --night-ink: #d6c391;
@@ -61,15 +60,16 @@
   --wide: min(46rem, calc(100vw - 6rem));
   /* the one typeface, for the wordmark and for everything read under it */
   --serif: "Cormorant Garamond", "EB Garamond", Garamond, "Times New Roman", serif;
-  /* Cormorant is small on its body and fine in its hairlines, so what is read runs large and is set a weight up */
-  --text: clamp(1.3rem, 1.06rem + 0.8vw, 1.66rem);
+  /* Cormorant is small on its body and fine in its hairlines, so what is read runs large and is set a weight up
+     (a section is read a page at a time, so not as large as a single line of it could be) */
+  --text: clamp(1.14rem, 1rem + 0.45vw, 1.4rem);
   --text-weight: 500;
   /* the contents down the right-hand edge: how far in it stands, the room it takes, and the height of one of its ticks */
   --rail-edge: clamp(0.35rem, 1.3vw, 1.4rem);
   --rail: 0rem;
   --tick: clamp(0.5rem, 2.1vh, 0.85rem);
   /* how many ticks' height the contents come to: the script counts them, and says so on the contents themselves */
-  --ticks: 30;
+  --ticks: 14;
 }
 
 * {
@@ -232,13 +232,57 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(1rem, 4vw, 3rem) calc(var(--border-width) + clamp(0.9rem, 3vw, 3.5rem));
+  /* (the vines are put away, so the page's own margins are all that is kept either side: enough for the contents at the right-hand edge) */
+  padding: clamp(1rem, 4vw, 3rem) max(2.7rem, 5vw);
+}
+
+/*
+ * What the first page says, before anything is scrolled: the word, and under it what the manifesto
+ * answers (a quotation, in italic, with whose it is) and its answer, set larger. They stand
+ * together a little above the middle of the page, over the figure, and are kept to a narrow measure
+ * so that they lie within her. On a low window they are set smaller, so that all of it is seen at once.
+ */
+.opening {
+  position: relative;
+  bottom: 1cm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(31rem, 100%);
+  text-align: center;
+  /* the figure's lines run behind the words: a little of the paper is kept about each letter */
+  text-shadow: 0 0 0.35em var(--paper), 0 0 0.7em var(--paper);
+}
+
+.epigraph {
+  margin: clamp(1.1rem, 5.2vh, 3.2rem) 0 0;
+  font-size: clamp(0.98rem, min(0.88rem + 0.5vw, 2.75vh), 1.34rem);
+  font-style: italic;
+  line-height: 1.42;
+}
+
+.epigraph p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.epigraph footer {
+  margin-top: 0.85em;
+  font-size: 0.7em;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.retort {
+  margin: clamp(0.9rem, 3.6vh, 2.2rem) 0 0;
+  font-size: clamp(1.5rem, min(1.25rem + 1.1vw, 4.6vh), 2.25rem);
+  line-height: 1.15;
+  color: var(--solid);
 }
 
 .wordmark {
-  /* a centimetre above the middle of the page */
-  position: relative;
-  bottom: 1cm;
   display: flex;
   align-items: baseline;
   justify-content: center;
@@ -392,8 +436,7 @@ body {
  * which is stepped in from the rest; where two such follow one another, the second is stepped in
  * again and keeps close under the first.
  */
-.step > p + p,
-.layer p + p {
+.step > p + p {
   margin-top: 0.75em;
 }
 
@@ -415,12 +458,14 @@ body {
  * and in the colour of a section's numeral. It is set in the few signs kept for it
  * (assets/fonts/signs.css), at the same size whatever size the words under it are, and stands
  * where they do: in the middle over lines, at the left over a paragraph.
+ * (The signs are put away for now: the page has none, and does not load their face. These rules
+ * are what would set one again.)
  */
 .sign {
   display: block;
   margin: 0 0 0.3em;
   font-family: "Gesserit Signs", var(--serif);
-  font-size: calc(var(--text) * var(--fit, 1) * 2.7);
+  font-size: calc(var(--text) * 2.7);
   font-style: normal;
   font-weight: 400;
   line-height: 1.15;
@@ -443,11 +488,12 @@ body {
   color: var(--line);
 }
 
-.manifesto .step {
+.manifesto .step,
+.layer .step {
   margin: 0 0 1.25em;
 }
 
-/* the cover's own step is only for the script: without it the cover is the page above this text */
+/* the first page's own stop is only for the script: without it the first page is the page above this text */
 .manifesto .step--cover {
   display: none;
 }
@@ -480,7 +526,8 @@ body {
 }
 
 /* what is said a line at a time: each line on its own in the middle of the page, a little larger than what is read around it */
-.manifesto .step--lines {
+.manifesto .step--lines,
+.layer .step--lines {
   margin: 1.9em 0;
   font-size: 1.16em;
   line-height: 1.36;
@@ -489,9 +536,9 @@ body {
   color: var(--solid);
 }
 
-.step--lines > span,
-.step--lines > p > span,
-.layer--lines p > span:not(.w) {
+/* (a line, that is, and not one of the words the script makes of it) */
+.step--lines > span:not(.w),
+.step--lines > p > span:not(.w) {
   display: block;
 }
 
@@ -520,8 +567,7 @@ body {
  * that, every line after the first drawn in under the word. A little smaller and closer than what
  * is read around it, as a work of reference is.
  */
-.step--lexicon,
-.layer--lexicon dl {
+.step--lexicon {
   margin: 0;
   font-size: 0.94em;
   line-height: 1.5;
@@ -555,8 +601,7 @@ body {
 }
 
 /* a paragraph that goes on to quote someone: what is quoted is set apart under it, drawn in behind a rule, in italic */
-.step--cited blockquote,
-.layer--cited blockquote {
+.step--cited blockquote {
   margin: 0.95em 0 0;
   padding-left: 1.15em;
   border-left: 1px solid var(--line);
@@ -567,7 +612,7 @@ body {
 
 /* a line said over and over: capitals let out wide, each saying of it on a line of its own and fainter than the one before */
 .manifesto .step--refrain,
-.layer--refrain p {
+.layer .step--refrain {
   margin-top: 2.4em;
   margin-bottom: 2.4em;
   /* the tracking leaves a gap after the last letter of a line; this puts the line back in the middle */
@@ -578,28 +623,25 @@ body {
   text-align: center;
 }
 
-.step--refrain > span,
-.layer--refrain p > span {
+.step--refrain > span {
   display: block;
 }
 
-.step--refrain > span:nth-child(2),
-.layer--refrain p > span:nth-child(2) {
+.step--refrain > span:nth-child(2) {
   opacity: 0.78;
 }
 
-.step--refrain > span:nth-child(3),
-.layer--refrain p > span:nth-child(3) {
+.step--refrain > span:nth-child(3) {
   opacity: 0.56;
 }
 
-.step--refrain > span:nth-child(4),
-.layer--refrain p > span:nth-child(4) {
+.step--refrain > span:nth-child(4) {
   opacity: 0.36;
 }
 
 /* the three tenets, with roman numerals: the largest thing on the page after the wordmark, each centred */
-.manifesto .step--tenet {
+.manifesto .step--tenet,
+.layer .step--tenet {
   margin: 3em 0;
   text-align: center;
 }
@@ -625,7 +667,8 @@ body {
   letter-spacing: 0.05em;
 }
 
-.manifesto .tenet__charge {
+.manifesto .tenet__charge,
+.layer .tenet__charge {
   margin-top: 1.1em;
 }
 
@@ -638,9 +681,12 @@ body {
  * Where the script runs --------------------------------------------------------
  *
  * The cover stays where it is, behind everything. The manifesto is still on the
- * page and still scrolled through, a window's height to each step, but unseen:
- * what is seen is the stage in front of it, where the script letters the section
- * being read at the head and under it the one step the scrolling has reached.
+ * page and still scrolled through, but unseen: what is seen is the stage in front
+ * of it, where the script letters the heading of the section the scrolling has
+ * reached and under it the whole of that section, as one page. A section takes a
+ * window's height of scrolling, and as much more as its page is taller than the
+ * window (--over, which the script measures): scrolled through that, the page
+ * moves under its heading as any page does.
  */
 
 html.js {
@@ -740,10 +786,14 @@ html.js .chapter {
   margin: 0;
 }
 
-html.js .manifesto .step {
+/* (the tallest the window gets, on a phone whose bars come and go: so that the end of a long page can always be reached) */
+html.js .manifesto .step--cover,
+html.js .chapter {
   display: block;
-  height: 100vh;
-  height: 100svh;
+  /* how much taller than the stage a section's page is, which the script measures and says */
+  --over: 0px;
+  height: calc(100vh + var(--over, 0px));
+  height: calc(100lvh + var(--over, 0px));
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -784,13 +834,13 @@ html.is-reading .border {
   opacity: 0;
 }
 
+/* the figure is the first page's, as the word is: a page of the manifesto is words and nothing else */
 html.is-reading .page::after {
-  background-color: var(--figure-night);
+  background-color: transparent;
 }
 
-/* her colours are the cover's: by night they are down to embers */
 html.is-reading .figure-colour {
-  opacity: 0.2;
+  opacity: 0;
 }
 
 html.is-reading .door {
@@ -817,7 +867,7 @@ html.is-reading .descend:focus-visible {
   opacity: 1;
 }
 
-/* nothing is below the last step */
+/* nothing is below the foot of the last page */
 html.is-last .descend {
   opacity: 0;
   visibility: hidden;
@@ -847,7 +897,7 @@ html.is-arriving *::after {
   display: flex;
   flex-direction: column;
   width: var(--column);
-  padding: clamp(3.4rem, 15vh, 10rem) 0 clamp(3.4rem, 13vh, 8rem);
+  padding: clamp(2.6rem, 9vh, 6rem) 0 0;
 }
 
 /* the section being read, at the head of what is read */
@@ -855,7 +905,7 @@ html.is-arriving *::after {
   position: relative;
   flex: 0 0 auto;
   height: 3rem;
-  margin-bottom: clamp(0.9rem, 3.2vh, 2rem);
+  margin-bottom: clamp(0.5rem, 2vh, 1.2rem);
 }
 
 .stage__head::after {
@@ -874,14 +924,25 @@ html.is-reading .stage__head::after {
   opacity: 0.85;
 }
 
+/*
+ * Where a section's page is read: the rest of the window under the heading, as wide as the widest
+ * thing on a page (a tenet, a line set in the middle). A page taller than this is moved up through
+ * it by the scrolling, and is let fade at both edges rather than be cut: under the heading, and
+ * above the arrow at the foot of the window.
+ */
 .stage__body {
+  --gutter: calc((var(--wide) - var(--column)) / 2);
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  margin: 0 calc(var(--gutter) * -1);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.1rem, #000 calc(100% - 6.6rem), transparent calc(100% - 4rem));
+  mask-image: linear-gradient(to bottom, transparent, #000 1.1rem, #000 calc(100% - 6.6rem), transparent calc(100% - 4rem));
 }
 
 /*
- * A layer is one thing lettered on the stage: a step, or the heading over it. It comes up
+ * A layer is one thing lettered on the stage: a section's page, or the heading over it. It comes up
  * from beneath, smaller and out of focus, and leaves by passing the reader, a little larger.
  * The script moves the letters themselves; these are only where the whole layer stands.
  */
@@ -917,10 +978,9 @@ html.is-reading .stage__head::after {
 }
 
 .layer {
-  --fit: 1;
   position: absolute;
   inset: 0;
-  font-size: calc(var(--text) * var(--fit));
+  font-size: var(--text);
   line-height: 1.62;
   color: var(--night-ink);
   pointer-events: auto;
@@ -928,6 +988,7 @@ html.is-reading .stage__head::after {
 
 .layer p,
 .layer blockquote,
+.layer dl,
 .layer h3 {
   margin: 0;
 }
@@ -937,25 +998,39 @@ html.is-reading .stage__head::after {
 }
 
 /*
- * Whatever a step is, it stands in the middle of the page: the section's heading is a running
- * head over it, and the rest of the page is its margin. (In the middle of the window, that is,
- * rather than of what is left of it under the heading: hence the room kept under it.) It is held
- * there by the margins above its first line and below its last, which take up what room there is;
- * where there is none, on a small window, it begins under the heading and runs down into the room
- * kept under it, rather than up over the heading.
+ * A section's page. It is as tall as what it says, and no shorter than the room there is for it:
+ * a page with room to spare stands in the middle of that room, the section's heading a running
+ * head over it; a longer one begins under the heading and runs on below the window. Its foot is
+ * kept clear of the arrow. What it says is set as on the plain page (.step and the rest, above),
+ * in the night's colours, in a block of its own (.layer__flow) so that the room between one thing
+ * and the next is the plain page's.
  */
 .stage__body .layer {
+  bottom: auto;
+  left: var(--gutter);
+  right: var(--gutter);
   display: flex;
   flex-direction: column;
-  padding-bottom: clamp(1.5rem, 9vh, 5.5rem);
+  justify-content: center;
+  min-height: 100%;
+  padding: 1.3rem 0 clamp(7rem, 16vh, 8.5rem);
 }
 
-.stage__body .layer > :first-child {
-  margin-top: auto;
+/* as the script measures how tall a page is, before any is shown */
+.layer.is-trial {
+  visibility: hidden;
 }
 
-.stage__body .layer > :last-child {
-  margin-bottom: auto;
+.layer__flow {
+  display: flow-root;
+}
+
+.layer__flow > :first-child {
+  margin-top: 0;
+}
+
+.layer__flow > :last-child {
+  margin-bottom: 0;
 }
 
 .layer dfn,
@@ -963,30 +1038,41 @@ html.is-reading .stage__head::after {
   color: var(--night-bright);
 }
 
-/* set as lines in the middle of the page, what a passage turns on is under the rest and not stepped in from it */
-.layer--brief p + p {
-  margin-top: 0.6em;
+/* what stands in the middle of the page may be wider than a paragraph is read to */
+.layer .step--lines,
+.layer .step--quote,
+.layer .step--tenet,
+.layer .step--refrain {
+  margin-left: calc(var(--gutter) * -1);
+  margin-right: calc(var(--gutter) * -1);
 }
 
-.layer--brief p.turn,
-.layer--brief p.turn + p.turn {
-  margin-top: 0.9em;
-  padding-left: 0;
+/* a line to be remembered: larger and brighter than what is read around it, with room about it */
+.layer .step--lines {
+  margin-top: 1.5em;
+  margin-bottom: 1.5em;
+  font-size: 1.5em;
+  line-height: 1.26;
+  color: var(--night-bright);
 }
 
-/* a sign over a step, by night: in the gold of a section's numeral, in the middle of the page as what is under it is */
+/* a line too long for the page runs on close under itself, and the next begins a little apart */
+.layer .step--lines > span:not(.w) + span:not(.w),
+.layer .step--lines > p > span:not(.w) + span:not(.w) {
+  margin-top: 0.3em;
+}
+
+.layer .step--lines > p + p {
+  margin-top: 0.5em;
+}
+
+/* a sign over a step, by night: in the gold of a section's numeral, in the middle of the page */
 .layer .sign {
   margin: 0 0 0.34em;
-  font-size: calc(var(--text) * var(--fit) * 3.2);
+  font-size: calc(var(--text) * 3.2);
   line-height: 1.15;
   text-align: center;
   color: var(--night-gold);
-}
-
-/* (what is said under it follows close: the sign's own room is all that parts them) */
-.layer .sign + p,
-.layer--lines p > .sign + span:not(.w) {
-  margin-top: 0;
 }
 
 /* a section's opening paragraph begins on a large capital, two lines deep, in the gold of its numeral */
@@ -998,35 +1084,69 @@ html.is-reading .stage__head::after {
   color: var(--night-gold);
 }
 
-/* the entries of the dictionary, by night */
-.layer--lexicon dl {
-  font-size: 0.96em;
-  line-height: 1.52;
-}
-
-.layer--lexicon .entry + .entry {
-  margin-top: 1.15em;
-}
-
-.layer--lexicon .entry dfn {
+.layer .step--quote {
+  margin-top: 2em;
+  margin-bottom: 2em;
+  padding: 0;
+  font-size: 1.22em;
+  line-height: 1.4;
+  text-wrap: balance;
   color: var(--night-bright);
 }
 
-.layer--lexicon .entry__gloss {
+.layer .step--quote footer {
+  margin-top: 1.1em;
+  font-size: 0.68em;
+  letter-spacing: 0.18em;
   color: var(--night-soft);
 }
 
-.layer--cited blockquote {
+/* the entries of the dictionary, by night */
+.layer .step--lexicon {
+  margin-bottom: 1.6em;
+  line-height: 1.52;
+}
+
+.layer .entry + .entry {
+  margin-top: 1.05em;
+}
+
+.layer .entry dfn {
+  color: var(--night-bright);
+}
+
+.layer .entry__gloss {
+  color: var(--night-soft);
+}
+
+.layer .step--cited blockquote {
   margin-top: 1.1em;
   border-left-color: var(--night-line);
   color: var(--night-bright);
 }
 
-.layer--refrain p {
-  margin: 0;
-  font-size: 1.5em;
+.layer .step--refrain {
+  font-size: 1.3em;
   line-height: 1.75;
   color: var(--night-bright);
+}
+
+.layer .tenet__number {
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2.1rem);
+  color: var(--night-gold);
+}
+
+.layer .tenet__name {
+  /* the longest of the three is sixteen capitals, which at this size is as wide as the page; on a
+     narrow page it stops at a size worth reading and takes a second line */
+  font-size: clamp(2rem, var(--wide) / 12.4, 3.9rem);
+  color: var(--night-bright);
+}
+
+.layer .tenet__charge {
+  margin-top: 1em;
+  font-size: 1.08em;
+  color: var(--night-ink);
 }
 
 .layer--head {
@@ -1051,79 +1171,6 @@ html.is-reading .stage__head::after {
   font-size: 1rem;
   letter-spacing: 0.18em;
   color: var(--night-soft);
-}
-
-.layer--quote,
-.layer--tenet,
-.layer--brief,
-.layer--refrain {
-  text-align: center;
-}
-
-/* a short passage is set as a line to be remembered: larger, brighter, and in the middle of the page */
-.layer--brief p {
-  font-size: 1.42em;
-  line-height: 1.36;
-  text-wrap: balance;
-  color: var(--night-bright);
-}
-
-/* and the shortest of them larger again */
-.layer--line p {
-  font-size: 1.95em;
-  line-height: 1.22;
-}
-
-/* lines that were written as lines: a line too long for the page runs on close under itself, and the next begins a little apart */
-.layer--lines p > span:not(.w) + span:not(.w) {
-  margin-top: 0.34em;
-}
-
-.layer--lines p {
-  line-height: 1.24;
-}
-
-.layer--quote p {
-  font-size: 1.36em;
-  font-style: italic;
-  line-height: 1.4;
-  text-wrap: balance;
-  color: var(--night-bright);
-}
-
-.layer--quote footer {
-  margin-top: 1.3em;
-  font-size: 0.76em;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--night-soft);
-}
-
-/* what is set as a line in the middle of the page may be wider than a paragraph is read to */
-.layer--tenet,
-.layer--quote,
-.layer--brief,
-.layer--refrain {
-  left: calc((var(--column) - var(--wide)) / 2);
-  right: calc((var(--column) - var(--wide)) / 2);
-}
-
-.layer--tenet .tenet__number {
-  font-size: calc(clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem) * var(--fit));
-  color: var(--night-gold);
-}
-
-.layer--tenet .tenet__name {
-  /* the longest of the three is sixteen capitals, which at this size is as wide as the layer; on a
-     narrow page it stops at a size worth reading and takes a second line */
-  font-size: calc(clamp(2.2rem, var(--wide) / 11.6, 4.5rem) * var(--fit));
-  color: var(--night-bright);
-}
-
-.layer--tenet .tenet__charge {
-  margin-top: 1.5em;
-  font-size: 1.06em;
-  color: var(--night-ink);
 }
 
 /* a word keeps its place in the line while its letters are taken out of it and moved one by one */
@@ -1158,13 +1205,13 @@ html.is-reading .stage__head::after {
 
 /* the contents ---------------------------------------------------------------- */
 
-/* down the right-hand edge: a line with a numeral where each section begins, a tick for each
-   step, and as much of it lit as has been read. Any of them can be pressed to go there. It is
+/* down the right-hand edge: a line with a numeral where each section begins, and as much of it
+   lit as has been read. Any of them can be pressed to go there. It is
    there from the first page on, so that what is below can be seen and gone to from the cover:
    drawn on the paper in the palette's camel and copper, and by night in the night's golds. */
 .toc {
   /* a tick is as tall as there is room for, all of them together taking no more than most of the window's height */
-  --tick: clamp(0.34rem, calc(84vh / var(--ticks)), 0.85rem);
+  --tick: clamp(0.34rem, calc(84vh / var(--ticks)), 1.45rem);
   /* what has not been read, what has, where the reader is, and the page it is drawn on */
   --toc-faint: var(--rule);
   --toc-soft: var(--ink-soft);
@@ -1258,10 +1305,6 @@ html.is-reading .toc {
   color: var(--toc-soft);
 }
 
-.toc__item--tenet .toc__link {
-  height: calc(var(--tick) * 1.45);
-}
-
 /* where a section begins the line carries a lozenge, filled once it is reached */
 .toc__item--chapter .toc__link::before {
   right: calc(-0.2rem - 0.5px);
@@ -1290,16 +1333,6 @@ html.is-reading .toc {
 
 .toc__number {
   font-size: 1.12em;
-}
-
-.toc__item--tenet .toc__number {
-  font-size: 0.8em;
-  letter-spacing: 0.06em;
-}
-
-/* the three tenets are places to go to as the sections are, so their numerals are never the faintest thing on the line */
-.toc__item--tenet .toc__link {
-  color: color-mix(in srgb, var(--toc-soft) 62%, var(--toc-ground));
 }
 
 .toc__item--home .toc__number {
@@ -1357,14 +1390,8 @@ html.is-reading .toc {
     --vine-edge: 0.15rem;
   }
 
-  .folio {
-    padding-left: calc(var(--border-width) + 0.7rem);
-    padding-right: calc(var(--border-width) + 0.7rem);
-  }
-
   .stage__column {
-    padding-top: clamp(3rem, 10vh, 5rem);
-    padding-bottom: clamp(3rem, 10vh, 5rem);
+    padding-top: clamp(2.6rem, 7vh, 4rem);
   }
 
   .toc {
@@ -1383,7 +1410,6 @@ html.is-reading .toc {
 @media (max-height: 520px) {
   .stage__column {
     padding-top: 2rem;
-    padding-bottom: 2.6rem;
   }
 
   .stage__head {

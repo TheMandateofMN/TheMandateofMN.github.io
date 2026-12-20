@@ -1,19 +1,23 @@
 /*
  * The landing page's one script: it stages the manifesto.
  *
- * index.html holds the manifesto as plain text, in sections (.chapter) made of steps (.step):
- * a paragraph, a few lines, a quotation, one of the three tenets, the entries of a dictionary, and so on;
- * styles.css sets each kind as what it is. Left alone, the page is the cover
- * with that text under it, read by scrolling. This script keeps the page scrolling exactly so,
- * a window's height to each step, but hides the text where it lies and letters the step the
- * scrolling has reached onto a stage in front of the cover instead: the section's heading at
- * the top, and under it that one step. So everything that scrolls a page still works (a wheel,
- * a finger, the keyboard, a link to a section), and the text is still in the page for whatever
- * reads it aloud or searches it.
+ * index.html holds the manifesto as plain text, in sections (.chapter), each made of what it says
+ * (.step): a paragraph, a few lines, a quotation, one of the three tenets, the entries of a
+ * dictionary, and so on; styles.css sets each kind as what it is. Left alone, the page is the
+ * cover with that text under it, read by scrolling. This script keeps the page scrolling, but
+ * hides the text where it lies and letters the section the scrolling has reached onto a stage in
+ * front of the cover instead: the section's heading at the top, and under it the whole of the
+ * section, as one page. A section takes a window's height of scrolling to come to. A page that
+ * is taller than the window takes as much more as it is taller, and is moved up under its
+ * heading by that scrolling, as any page is. So everything that scrolls a page still works (a
+ * wheel, a finger, the keyboard, a link to a section), and the text is still in the page for
+ * whatever reads it aloud or searches it.
  *
- * Going from one step to the next, what was there is taken apart letter by letter: each turns
+ * Going from one section to the next, what was there is taken apart letter by letter: each turns
  * to a cipher, falls and goes out, column by column as rain does. What comes next is already
  * underneath, small and out of focus, and is put together the same way as it rises into place.
+ * (Only what is in the window is taken apart or put together: the rest of a long page is simply
+ * there when it is scrolled to.)
  *
  * It fetches nothing and keeps nothing. If anything here fails, the class it set is taken off
  * again and the page is the plain one.
@@ -43,15 +47,18 @@
   const EDGE = 0.7;
   /* how long what is leaving has to itself before what is next begins to arrive under it */
   const OVERLAP = 300;
-  /* how long the reader must have stayed on a step before it is lettered: steps flown past are not */
+  /* how long the reader must have stayed on a section before it is lettered: sections flown past are not */
   const QUIET = 110;
-  /* how long one step takes to fade into the next for a reader who has asked for stillness */
+  /* how long one section takes to fade into the next for a reader who has asked for stillness */
   const FADE = 360;
   /* how far a layer is carried by the scrolling, as a part of the window's height */
   const PULL = 0.06;
-  /* how many letters long a passage may be and still be set as a line in the middle of the page, and as a larger one still */
-  const BRIEF = 170;
-  const LINE = 70;
+  /* how little taller than the window a page may be and still be taken to fit it, in pixels */
+  const SLACK = 6;
+  /* how far outside the window a word may be and still be taken apart with what is in it, in pixels */
+  const NEAR = 60;
+  /* how much of the window the arrow moves a long page on by */
+  const LEAF = 0.8;
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const make = (tag, name) => {
@@ -64,21 +71,22 @@
 
   function begin() {
     const track = document.querySelector(".manifesto");
+    const opening = document.querySelector(".opening");
     const mark = document.querySelector(".wordmark");
     const arrow = document.querySelector(".descend");
     const theme = document.querySelector('meta[name="theme-color"]');
-    if (!track || !mark) throw new Error("the page is not the one this script stages");
+    if (!track || !opening || !mark) throw new Error("the page is not the one this script stages");
 
-    /* ---- the stops: the cover, then every step of the manifesto, each a window's height of scrolling ---- */
+    /* ---- the stops: the cover, then every section of the manifesto ---- */
 
     // The cover's stop is written into the page rather than added here: a browser that had already
-    // settled on the first paragraph would follow it down when something was put in above it.
+    // settled on the first section would follow it down when something was put in above it.
     const top = track.querySelector(":scope > .step--cover");
-    if (!top) throw new Error("the page has no step for its cover");
+    if (!top) throw new Error("the page has no stop for its cover");
     const stops = [{ el: top, chapter: null }];
-    for (const chapter of track.querySelectorAll(".chapter"))
-      for (const el of chapter.querySelectorAll(":scope > .step")) stops.push({ el, chapter });
+    for (const chapter of track.querySelectorAll(":scope > .chapter")) stops.push({ el: chapter, chapter });
     const last = stops.length - 1;
+    if (!last) throw new Error("the page has no sections");
 
     /* ---- the stage, in front of the cover ---- */
 
@@ -99,13 +107,12 @@
     const marks = []; // one for each stop, in order
     let ticks = 0; // how many ticks' height they come to together
     const entry = (i, kind, number, name, spoken) => {
-      const item = make("li", `toc__item${kind ? ` toc__item--${kind}` : ""}`);
+      const item = make("li", `toc__item toc__item--${kind}`);
       const link = make("a", "toc__link");
-      const { el, chapter } = stops[i];
-      link.href = i ? `#${el.id || chapter.id}` : "#";
+      link.href = i ? `#${stops[i].chapter.id}` : "#";
       link.dataset.stop = i;
-      // how tall it stands on the line, in ticks: styles.css makes a section's two and a bit, and a tenet's one and a half
-      ticks += kind === "chapter" || kind === "home" ? 2.3 : kind === "tenet" ? 1.45 : 1;
+      // how tall it stands on the line, in ticks: styles.css makes each two and a bit
+      ticks += 2.3;
       if (number) link.append(Object.assign(make("span", "toc__number"), { textContent: number }));
       if (name) link.append(Object.assign(make("span", "toc__name"), { textContent: name }));
       if (spoken) link.setAttribute("aria-label", spoken);
@@ -114,26 +121,14 @@
       marks[i] = item;
     };
     entry(0, "home", "G", "", "Gesserit");
-    let part = 0;
     for (let i = 1; i <= last; i++) {
-      const { el, chapter } = stops[i];
+      const { chapter } = stops[i];
       const number = (chapter.querySelector(".chapter__number")?.textContent || "").trim().replace(/\.$/, "");
       const name = (chapter.querySelector(".chapter__name")?.textContent || "").trim();
-      if (stops[i - 1].chapter !== chapter) {
-        part = 1;
-        entry(i, "chapter", number, name, name ? `${number}. ${name}` : `Section ${number}`);
-      } else if (el.classList.contains("step--tenet")) {
-        part += 1;
-        const numeral = (el.querySelector(".tenet__number")?.textContent || "").trim().replace(/\.$/, "");
-        const title = (el.querySelector(".tenet__name")?.textContent || "").trim();
-        entry(i, "tenet", numeral, "", `${numeral}. ${title}`);
-      } else {
-        part += 1;
-        entry(i, "", "", "", `Section ${number}, part ${part}`);
-      }
+      entry(i, "chapter", number, name, name ? `${number}. ${name}` : `Section ${number}`);
     }
     toc.append(list);
-    // however many steps the text is given, the line is as tall as the window has room for: a tick is that, shared out
+    // however many sections the text is given, the line is as tall as the window has room for: a tick is that, shared out
     toc.style.setProperty("--ticks", ticks.toFixed(2));
     document.body.append(stage, toc);
 
@@ -178,30 +173,18 @@
 
     const layerOf = (el, index) => ({ el, index, words: wordify(el), pieces: null, chars: null, way: 0, since: 0, finish: null });
 
-    /** the step at stop `i`, as a layer for the stage */
+    /** the section at stop `i`, as a layer for the stage: everything it says, as one page */
     function bodyLayer(i) {
-      const from = stops[i].el;
-      // what kind of step it is, as the page says (step--quote, step--lexicon…); a paragraph that says nothing of itself is text
-      const kind = (from.className.match(/(?:^|\s)step--([a-z]+)/) || [])[1] || "text";
-      const el = make("div", `layer peel layer--${kind}`);
-      // a short passage is not set as a paragraph but as a line in the middle of the page, larger the shorter it is;
-      // and so is what the page says is to be read a line at a time, however long
-      // (a sign over the step is not part of what it says)
-      const said = from.cloneNode(true);
-      for (const sign of said.querySelectorAll(".sign")) sign.remove();
-      const length = said.textContent.trim().replace(/\s+/g, " ").length;
-      const brief = kind === "lines" || (kind === "text" && length <= BRIEF);
-      if (brief) el.classList.add("layer--brief");
-      if (brief && length <= LINE) el.classList.add("layer--line");
-      if (from.matches("p, dl")) {
-        const copy = from.cloneNode(true);
-        copy.removeAttribute("class");
-        el.append(copy);
-      } else for (const child of from.children) el.append(child.cloneNode(true));
-      for (const named of el.querySelectorAll("[id]")) named.removeAttribute("id");
+      const el = make("div", "layer peel layer--page");
+      // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
+      const flow = make("div", "layer__flow");
+      for (const child of stops[i].chapter.children) if (!child.classList.contains("chapter__head")) flow.append(child.cloneNode(true));
+      for (const named of flow.querySelectorAll("[id]")) named.removeAttribute("id");
+      el.append(flow);
       const layer = layerOf(el, i);
-      // the paragraph a section opens on begins with a large capital: its first letter, made a word of its own
-      if (kind === "text" && !brief && stops[i - 1].chapter !== stops[i].chapter) versal(layer);
+      // a section that opens on a paragraph begins with a large capital: its first letter, made a word of its own
+      const first = flow.firstElementChild;
+      if (first && first.matches("p.step, div.step") && !/(?:^|\s)step--/.test(first.className)) versal(layer);
       return layer;
     }
 
@@ -231,25 +214,31 @@
       return layerOf(el, null);
     }
 
-    /* the cover's wordmark is a layer too, the one at stop 0, but it is the page's own and is never thrown away */
-    mark.classList.add("peel");
-    const cover = { el: mark, index: 0, words: [...mark.querySelectorAll(".initial, .wordmark__rest")], pieces: null, chars: null, way: 0, since: 0, finish: null };
+    /* what the cover says is a layer too, the one at stop 0, but it is the page's own and is never thrown away:
+       the word, whose two parts are each taken as a word, and what is written under it */
+    opening.classList.add("peel");
+    const cover = { el: opening, index: 0, words: [...mark.querySelectorAll(".initial, .wordmark__rest")], pieces: null, chars: null, way: 0, since: 0, finish: null };
     for (const w of cover.words) w.classList.add("w");
+    for (const said of opening.children) if (said !== mark) cover.words.push(...wordify(said));
 
-    /** makes a step's text smaller until it fits under the heading, on a window too small for it as it is */
-    function fit(layer) {
-      const el = layer.el;
-      const first = el.firstElementChild;
-      const last = el.lastElementChild;
-      if (!first) return;
-      // from the top of its first line to the foot of its last, whatever room is kept above and below it
-      const tall = () => last.offsetTop + last.offsetHeight - first.offsetTop;
-      let scale = 1;
-      el.style.setProperty("--fit", "1");
-      while (scale > 0.6 && tall() > el.clientHeight + 1) {
-        scale -= 0.04;
-        el.style.setProperty("--fit", scale.toFixed(2));
-      }
+    /* ---- where the scrolling is, and how far each section's page runs on below the window ---- */
+
+    let tops = []; // where each stop begins, down the page
+    let ends = []; // and how far down the scrolling has taken its page to its foot
+    const over = stops.map(() => 0); // how much taller than its room each stop's page is
+    // the window at its smallest, on a phone whose bars come and go: a page's foot must be in reach then too
+    const least = make("div");
+    least.style.cssText = "position:fixed;top:0;left:0;width:0;height:100svh;visibility:hidden;pointer-events:none";
+    document.body.append(least);
+
+    /** how far a stop's page has been moved up under its heading by the scrolling */
+    const into = (i) => between(0, scrollY - tops[i], over[i]);
+
+    /** stands a section's page where the scrolling has it: it is drawn larger and smaller about the middle of its room */
+    function place(layer) {
+      if (layer.index === null || layer === cover) return;
+      layer.el.style.transformOrigin = `50% ${(bodyBox.clientHeight / 2).toFixed(1)}px`;
+      layer.el.style.transform = `translateY(${-into(layer.index).toFixed(1)}px)`;
     }
 
     /* ---- letters: taking a layer's words apart, and moving what they are made of ---- */
@@ -270,6 +259,8 @@
         if (!text || text.nodeType !== Node.TEXT_NODE) continue;
         const box = w.getBoundingClientRect();
         if (!box.width) continue;
+        // what is below the window, or above it, is left whole: nobody sees it come or go
+        if (box.bottom < -NEAR || box.top > innerHeight + NEAR) continue;
         const slots = [];
         // (a letter is one sign, which is not always one unit of the text: a hieroglyph is two, and is not to be halved)
         for (let at = 0, units = 1; at < text.length; at += units) {
@@ -408,13 +399,13 @@
 
     const layers = new Set([cover]); // every layer there is: the cover, and whatever is on the stage
     let pull = innerHeight * PULL;
-    let place = 0; // where the scrolling is, in stops and parts of a stop
+    let at = 0; // where the scrolling is, in stops and parts of the way from one to the next
 
     /** carries the layers a little way with the scrolling, so that the page is felt to move under the hand */
     function carry() {
       if (still.matches) return;
       for (const layer of layers)
-        if (layer.index !== null) layer.el.style.translate = `0 ${(between(-1, layer.index - place, 1) * pull).toFixed(1)}px`;
+        if (layer.index !== null) layer.el.style.translate = `0 ${(between(-1, layer.index - at, 1) * pull).toFixed(1)}px`;
     }
 
     /** takes a layer apart and away. It may be one that had not finished arriving. */
@@ -454,7 +445,7 @@
       } else {
         (layer.index === null ? headBox : bodyBox).append(el);
         layers.add(layer);
-        if (layer.index !== null) fit(layer);
+        place(layer);
       }
       if (still.matches) {
         el.classList.add("is-faint");
@@ -493,7 +484,7 @@
       move(layer, 1, ARRIVE, end);
     }
 
-    /* ---- turning from the step that is shown to the one the reader is at ---- */
+    /* ---- turning from the section that is shown to the one the reader is at ---- */
 
     let shown = 0; // the stop that is lettered, or being lettered
     let want = 0; // the stop the reader is at
@@ -556,8 +547,8 @@
       moving.clear();
       cover.finish = null;
       unsplit(cover);
-      mark.classList.remove("is-above", "is-below", "is-set", "is-faint");
-      mark.classList.toggle("is-gone", i !== 0);
+      opening.classList.remove("is-above", "is-below", "is-set", "is-faint");
+      opening.classList.toggle("is-gone", i !== 0);
       headOf = stops[i].chapter;
       head = headOf ? headLayer(headOf) : null;
       if (head) {
@@ -569,7 +560,7 @@
         live = bodyLayer(i);
         bodyBox.append(live.el);
         layers.add(live);
-        fit(live);
+        place(live);
       }
       shown = i;
       carry();
@@ -579,7 +570,6 @@
     let address = null;
     function reflect() {
       root.classList.toggle("is-reading", want > 0);
-      root.classList.toggle("is-last", want === last);
       if (theme) theme.content = want > 0 ? NIGHT : PAPER;
       const chapter = stops[want].chapter;
       marks.forEach((item, i) => {
@@ -590,7 +580,7 @@
         else item.firstChild.removeAttribute("aria-current");
       });
       // the address names the section, so that it can be sent to someone and opens there
-      const next = want ? `#${stops[want].el.id || chapter.id}` : location.pathname + location.search;
+      const next = want ? `#${chapter.id}` : location.pathname + location.search;
       if (next !== address) {
         const first = address === null;
         address = next;
@@ -616,27 +606,58 @@
 
     /* ---- where the reader is: the scrolling ---- */
 
-    let tops = [];
-    const measure = () => {
+    /**
+     * Measures the page: how much taller than its room each section's page is, which is how much
+     * more than a window's height of scrolling its stop is given, and where each stop then begins.
+     */
+    function measure() {
+      // the room as it is when the window is at its smallest
+      const room = bodyBox.clientHeight - Math.max(0, stage.clientHeight - (least.offsetHeight || stage.clientHeight));
+      for (let i = 1; i <= last; i++) {
+        const trial = bodyLayer(i).el;
+        trial.classList.add("is-trial");
+        bodyBox.append(trial);
+        const more = Math.ceil(trial.offsetHeight - room);
+        trial.remove();
+        over[i] = more > SLACK ? more : 0;
+        stops[i].el.style.setProperty("--over", `${over[i]}px`);
+      }
       tops = stops.map(({ el }) => el.getBoundingClientRect().top + scrollY);
+      ends = tops.map((from, i) => from + over[i]);
       pull = innerHeight * PULL;
-    };
+    }
 
-    /** how far down the stops the scrolling is: 3.5 is half way between the third and the fourth */
+    /** measures again, as when the window has changed, and keeps the reader where they were in what they were reading */
+    function remeasure() {
+      const i = want;
+      const part = over[i] > 0 ? into(i) / over[i] : 0;
+      measure();
+      const to = tops[i] + Math.round(part * over[i]);
+      if (Math.abs(scrollY - to) > 1) scrollTo({ top: to, left: 0, behavior: "instant" });
+      scrolled();
+    }
+
+    /** how far down the stops the scrolling is: 3 while the third is read, and 3.5 half way from its foot to the fourth */
     function where() {
       const y = scrollY;
       let i = 0;
       while (i < last && y >= tops[i + 1]) i++;
-      if (i === last) return last;
-      return i + Math.max(0, (y - tops[i]) / (tops[i + 1] - tops[i]));
+      if (i === last || y <= ends[i]) return i;
+      return i + (y - ends[i]) / (tops[i + 1] - ends[i]);
     }
+
+    /** whether what is being read runs on beyond the window that way: 1 is down, -1 up */
+    const runsOn = (way) => over[want] > 0 && (way > 0 ? scrollY < ends[want] - 1 : scrollY > tops[want] + 1);
 
     let asked = false;
     const follow = () => {
       asked = false;
-      place = where();
+      at = where();
       carry();
-      seek(Math.round(place));
+      seek(Math.round(at));
+      if (live) place(live);
+      // nothing is below the foot of the last page
+      root.classList.toggle("is-last", want === last && !runsOn(1));
     };
     const scrolled = () => {
       if (asked) return;
@@ -644,24 +665,39 @@
       requestAnimationFrame(follow);
     };
 
-    /** goes to a stop: the page is scrolled there, and the rest follows from the scrolling */
-    function go(i) {
+    /** goes to a stop: the page is scrolled to where it begins (or, coming back up to it, to its foot), and the rest follows from the scrolling */
+    function go(i, foot = false) {
       i = between(0, i, last);
-      scrollTo({ top: tops[i], left: 0, behavior: "instant" });
+      scrollTo({ top: foot ? ends[i] : tops[i], left: 0, behavior: "instant" });
       scrolled();
     }
 
-    addEventListener("scroll", scrolled, { passive: true });
+    /** goes a section on, or a section back: back to the foot of it, which is where it was left */
+    const step = (way) => go(want + way, way < 0);
+
+    // (the bars of a phone's browser come and go as it is scrolled, and the window with them: that is not measured again,
+    // since the page is measured for the window at its smallest, and to measure in the middle of a scroll would move it)
+    let wide = innerWidth;
+    let tall = innerHeight;
     addEventListener("resize", () => {
-      measure();
-      if (live && live !== cover && !live.chars) fit(live);
-      scrolled();
+      if (innerWidth === wide && Math.abs(innerHeight - tall) < 130) {
+        pull = innerHeight * PULL;
+        if (live) place(live);
+        return;
+      }
+      wide = innerWidth;
+      tall = innerHeight;
+      remeasure();
     });
 
+    addEventListener("scroll", scrolled, { passive: true });
+
+    // the arrow at the foot of the window leads on: down a long page while there is more of it, and then to the next section
     if (arrow)
       arrow.addEventListener("click", (event) => {
         event.preventDefault();
-        go(want + 1);
+        if (runsOn(1)) scrollTo({ top: Math.min(ends[want], scrollY + bodyBox.clientHeight * LEAF), left: 0, behavior: still.matches ? "instant" : "smooth" });
+        else go(want + 1);
       });
 
     toc.addEventListener("click", (event) => {
@@ -672,16 +708,19 @@
     });
 
     /*
-     * The wheel. A finger on glass is left to the browser, which carries the page to the next step and
-     * stops it there. A wheel it does not: one notch moves the page a little and it settles back where
-     * it was. So the wheel is read here, and each push of it goes one step.
+     * The wheel. A finger on glass is left to the browser, which carries the page to the next section
+     * and stops it there. A wheel it does not: one notch moves the page a little and it settles back
+     * where it was. So the wheel is read here, and each push of it goes one section. Within a page
+     * that runs on below the window it is the browser's again, and scrolls that page; it is read here
+     * once the page's foot (or, going up, its head) has been reached.
      *
      * A push is not one event. A wheel turned quickly sends several, and a trackpad goes on sending
      * them for a second or more after the fingers have left it, each smaller than the last. After a
      * step, then, the wheel is not heard for a moment, and after that not until it has been quiet or
-     * is plainly being pushed again, harder than it was coasting.
+     * is plainly being pushed again, harder than it was coasting. The push that scrolled a page to
+     * its foot is coasting too: it does not go on into the next section.
      */
-    const NOTCH = 40; // how far the wheel must be turned, in pixels, to go a step
+    const NOTCH = 40; // how far the wheel must be turned, in pixels, to go a section
     const DEAF = 460; // how long after a step it is not heard
     const REST = 170; // how long it must be quiet to count as let go
     let turned = 0;
@@ -694,10 +733,18 @@
       (event) => {
         // with ctrl it is a pinch, which is the browser's; sideways is nobody's
         if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-        event.preventDefault();
         const now = event.timeStamp;
         const by = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? innerHeight : 1);
         const push = Math.abs(by);
+        if (by && runsOn(Math.sign(by))) {
+          // the page being read has more that way: the browser scrolls it
+          wheelAt = now;
+          lastPush = push;
+          turned = 0;
+          coasting = true;
+          return;
+        }
+        event.preventDefault();
         if (now - wheelAt > REST) {
           turned = 0;
           coasting = false;
@@ -711,7 +758,7 @@
         if (turned * by < 0) turned = 0;
         turned += by;
         if (Math.abs(turned) < NOTCH) return;
-        go(want + Math.sign(turned));
+        step(Math.sign(turned));
         turned = 0;
         deafUntil = now + DEAF;
         coasting = true;
@@ -719,18 +766,19 @@
       { passive: false },
     );
 
-    // the keys that scroll a page go a step at a time, as the wheel does
+    // the keys that scroll a page go a section at a time, as the wheel does, and scroll a long page as they always do
     addEventListener("keydown", (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key;
-      let to;
-      if (key === "ArrowDown" || key === "PageDown" || (key === " " && !event.shiftKey)) to = want + 1;
-      else if (key === "ArrowUp" || key === "PageUp" || (key === " " && event.shiftKey)) to = want - 1;
-      else if (key === "Home") to = 0;
-      else if (key === "End") to = last;
-      else return;
-      event.preventDefault();
-      go(to);
+      const way = key === "ArrowDown" || key === "PageDown" || (key === " " && !event.shiftKey) ? 1 : key === "ArrowUp" || key === "PageUp" || (key === " " && event.shiftKey) ? -1 : 0;
+      if (way) {
+        if (runsOn(way)) return;
+        event.preventDefault();
+        step(way);
+      } else if (key === "Home" || key === "End") {
+        event.preventDefault();
+        go(key === "Home" ? 0 : last);
+      }
     });
 
     /* ---- setting out ---- */
@@ -742,18 +790,17 @@
     }
 
     // The browser may yet move the page: to where it was before a reload, or to the section the address
-    // names. Until it has, the step is simply placed, in its colours, with nothing seen to change.
+    // names. Until it has, the section is simply placed, in its colours, with nothing seen to change.
     root.classList.add("is-arriving");
     measure();
-    place = where();
-    want = Math.round(place);
+    at = where();
+    want = Math.round(at);
     reflect();
     put(want);
     const settled = () => {
       if (!arriving) return;
       measure();
       follow();
-      if (live !== cover) fit(live);
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           arriving = false;
@@ -763,11 +810,8 @@
     };
     addEventListener("load", () => setTimeout(settled, 60), { once: true });
     setTimeout(settled, 1500);
-    if (document.fonts && document.fonts.ready)
-      document.fonts.ready.then(() => {
-        measure();
-        if (live && live !== cover && !live.chars) fit(live);
-      });
+    // a page is as tall as its letters make it, and they may only now have their own face
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
   }
 
   const start = () => {
