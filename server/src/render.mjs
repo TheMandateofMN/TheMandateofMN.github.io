@@ -52,11 +52,13 @@ const SAFE_IMAGE =
  * hundredths of the column ("#w=60"), and which side of the column it was put to, where it is not at the middle
  * ("#left", "#right"), or both ("#w=60,left"). And, last, that it is made of squares, so many across and so many
  * down ("#grid=8x7"), which the page may then move about (see public/mosaic.js); or that it is the net of a solid,
- * by the net's name ("#fold=dymaxion"), which the page may then fold up and lay flat again (see public/fold.js).
+ * by the net's name ("#fold=dymaxion"), which the page may then fold up and lay flat again, or that space is to be
+ * folded over it ("#fold=space") (see public/fold.js).
  */
 const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?,?(?:grid=(\d{1,2})x(\d{1,2})|fold=([a-z]{2,24}))?$/i;
-/* the nets a picture can be said to be: those public/fold.js knows how to fold */
-const NETS = new Set(["dymaxion"]);
+/* what a picture can be said to fold as: the nets public/fold.js knows how to fold up, and "space", a sheet of points
+   and lines that it draws over the picture and bends until two far points of it meet */
+const NETS = new Set(["dymaxion", "space"]);
 /* the fewest squares a picture can be said to be made of either way, and the most */
 const SQUARES = [2, 24];
 const isExternal = (href) => /^https?:\/\//i.test(href);

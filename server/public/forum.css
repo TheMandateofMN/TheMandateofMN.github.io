@@ -1781,7 +1781,8 @@ code {
 }
 
 /* A picture that is the net of a solid ({#fold=dymaxion} after its address): fold.js draws the net's faces over it, each a
-   part of the same picture, folds them up into the solid and lays them flat again. Without it the picture is as it was sent. */
+   part of the same picture, folds them up into the solid and lays them flat again. Without it the picture is as it was sent.
+   And one over which space is folded ({#fold=space}): fold.js draws a sheet of points and lines over it and bends that. */
 .prose .figure--fold {
   position: relative;
 }

@@ -4855,7 +4855,15 @@ test("a piece's page brings what makes its contents, unless that is switched off
   assert.equal(pieces.length, 22);
   assert.ok(pieces.every((piece, i) => (i === 0 ? piece[2] === "-1" && piece[3] === "null" : Number(piece[2]) >= 0 && Number(piece[2]) < i && piece[3] !== "null")));
   assert.match(await read(`/p/${net}/edit`, "zan"), /\/media\/abcdefgh5678\.webp#fold=dymaxion\)/);
-  for (const each of [titled, piece, cut, net]) sentTo(await post(`/p/${each}/delete`, "zan"));
+  // so does a picture over which space is to be folded: the same script draws that, and it is not cut from the picture
+  const space = await addWork({ title: "A work with space that folds", text: "![A sheet of points and lines](/media/abcdefgh9012.webp#fold=space)\n\nUnder it." });
+  const bends = await read(`/p/${space}`, "mira");
+  assert.match(bends, /<script src="\/static\/fold\.js\?v=[^"]+" defer><\/script>/);
+  assert.match(bends, /<figure class="figure figure--fold" data-fold="space"><img src="\/media\/abcdefgh9012\.webp"/);
+  assert.match(fold, /figure\.dataset\.fold === "space"/);
+  assert.match(fold, /function laySpace\(figure, picture\)/);
+  assert.match(await read(`/p/${space}/edit`, "zan"), /\/media\/abcdefgh9012\.webp#fold=space\)/);
+  for (const each of [titled, piece, cut, net, space]) sentTo(await post(`/p/${each}/delete`, "zan"));
   const pointed = await addWork({ title: "A work that is only pointed to", link: "https://example.org/elsewhere" });
   assert.doesNotMatch(await read(`/p/${pointed}`, "mira"), /contents\.js/);
   // what a section begins with is let in as it is come down to, and what it ends with as it is come back up to,
