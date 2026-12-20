@@ -127,6 +127,7 @@ const MOVES = { posts: ["moved_at", "text_before"], post_comments: ["edited_at",
  * founding texts. (Here only, as above.)
  */
 function beforeTheThirtyFirst(db) {
+  beforeTheThirtySecond(db);
   const columns = db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
   for (const column of FOUNDING) if (columns.includes(column)) db.exec(`ALTER TABLE posts DROP COLUMN ${column}`);
 }
@@ -134,11 +135,32 @@ function beforeTheThirtyFirst(db) {
 /* what the thirty-first step added to a piece */
 const FOUNDING = ["foundational"];
 
-/** what everything() gives, with every piece as it was before the thirty-first step */
-const beforeFounding = (kept) => ({
+/**
+ * And back to how one stood before the thirty-second, which added to a work where it stands in the
+ * order the founding texts are read in. (Here only, as above.)
+ */
+function beforeTheThirtySecond(db) {
+  const columns = db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
+  for (const column of READING) if (columns.includes(column)) db.exec(`ALTER TABLE posts DROP COLUMN ${column}`);
+}
+
+/* what the thirty-second step added to a piece */
+const READING = ["reading"];
+
+/** what everything() gives, with every piece as it was before the thirty-second step */
+const beforeReading = (kept) => ({
   ...kept,
-  posts: kept.posts.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !FOUNDING.includes(column))))),
+  posts: kept.posts.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !READING.includes(column))))),
 });
+
+/** what everything() gives, with every piece as it was before the thirty-first step */
+const beforeFounding = (all) => {
+  const kept = beforeReading(all);
+  return {
+    ...kept,
+    posts: kept.posts.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !FOUNDING.includes(column))))),
+  };
+};
 
 /** what everything() gives, with every piece and every comment as it was before the twenty-ninth and the thirtieth steps */
 const beforeMoves = (all) => {
@@ -918,4 +940,66 @@ test("the thirty-first step lets a work be said to be a founding text, and chang
   forum(`const { posts } = await import("./src/db.mjs"); posts.curate(${work.id}, { showTell: ${work.show_tell ? "true" : "false"} });`);
   assert.equal(rowsOf(read().posts).find((post) => post.id === work.id).foundational, 1);
   assert.deepEqual({ ...kept, posts: [] }, { ...after, posts: [] }, "and nothing but the work was touched");
+});
+
+test("the thirty-second step lets a founding text be given its place in the order they are read in, and changes nothing else", () => {
+  // everything the forum holds by now, as it stood before the step: no work had a place in any such order
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 32);
+  db.exec("PRAGMA user_version = 31");
+  // (here only, to a scratch database: the forum itself never takes a column away)
+  beforeTheThirtySecond(db);
+  assert.ok(!db.prepare(`PRAGMA table_info("posts")`).all().some((column) => READING.includes(column.name)));
+  const before = everything(db);
+  for (const table of ["posts", "users", "roles", "settings", "post_comments", "documents", "house_events", "house_rooms"]) assert.ok(before[table].length > 0, table);
+  // (a work that was said to be foundational before the step is one still)
+  assert.ok(rowsOf(before.posts).some((post) => post.foundational === 1));
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
+  assert.deepEqual(Object.keys(after), Object.keys(before));
+  for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
+  assert.deepEqual(beforeReading(after), before);
+  // and what it added says nothing yet: no work has a place in the order until it is given one
+  for (const post of rowsOf(after.posts)) assert.equal(post.reading, null, post.title);
+
+  // started again, the forum changes nothing
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+
+  // a work given a place afterwards has it through another start, and nothing else of it is touched, nor any other piece
+  const work = rowsOf(after.posts).find((post) => post.kind === "work" && post.foundational === 1);
+  forum(`const { posts } = await import("./src/db.mjs"); posts.curate(${work.id}, { reading: 3 });`);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept, "and it is kept through another start");
+  assert.deepEqual(
+    rowsOf(kept.posts).find((post) => post.id === work.id),
+    { ...work, reading: 3 }
+  );
+  assert.deepEqual(
+    rowsOf(kept.posts).filter((post) => post.id !== work.id),
+    rowsOf(after.posts).filter((post) => post.id !== work.id)
+  );
+  // what else is settled of a work leaves its place as it is, when its place is not said; and a place that is no place is not kept
+  forum(`const { posts } = await import("./src/db.mjs"); posts.curate(${work.id}, { foundational: true });`);
+  assert.equal(rowsOf(read().posts).find((post) => post.id === work.id).reading, 3);
+  assert.equal(forum(`const { posts } = await import("./src/db.mjs"); try { posts.curate(${work.id}, { reading: 100 }); console.log("kept"); } catch { console.log("refused"); }`).trim(), "refused");
+  assert.equal(rowsOf(read().posts).find((post) => post.id === work.id).reading, 3);
+  // and it is taken out of the order again by being given none
+  forum(`const { posts } = await import("./src/db.mjs"); posts.curate(${work.id}, { reading: null });`);
+  assert.deepEqual(read(), after, "with which everything is as it was");
 });

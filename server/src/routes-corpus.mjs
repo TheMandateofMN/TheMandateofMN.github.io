@@ -25,7 +25,7 @@ function setOut({ nodes, edges }, how) {
   const key = JSON.stringify([
     how.name,
     // whatever a node's place or the room it takes is worked out from
-    nodes.map((node) => [node.id, node.kind, node.layer, node.label, node.weight, node.main, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.wrap, node.caps]),
+    nodes.map((node) => [node.id, node.kind, node.layer, node.label, node.weight, node.main, node.extent, node.showTell, Boolean(node.annotation), node.order, node.place, node.wrap, node.caps, node.foundational, node.reading]),
     edges,
   ]);
   let sheet = drawn.get(key);
@@ -213,9 +213,10 @@ export function corpusRoutes(router) {
     const part = around ? neighbourhood(whole, around, REACHES[reach]) : null;
     // A part of it is set out freely, on one sheet. Of the whole, the foundations are drawn on a sheet of their
     // own, every title where it was put: it is set out about the Claims piece, as it always was, so that each
-    // title stands where it stood, and that piece is then left out of the drawing, since its claims stand at
-    // the head of the page. The apocrypha are not drawn but listed. In Editor Mode the works that are not
-    // published are drawn too.
+    // title that was put somewhere stands where it stood, and that piece is then left out of the drawing, since
+    // its claims stand at the head of the page. About the middle, where it would have been, stand the founding
+    // texts, in the order they are read in. The apocrypha are not drawn but listed. In Editor Mode the works
+    // that are not published are drawn too.
     const drawnOf = () => {
       const data = graphData({ apocrypha: false, foundations: true, drafts: editing });
       const graph = setOut(data, ring);

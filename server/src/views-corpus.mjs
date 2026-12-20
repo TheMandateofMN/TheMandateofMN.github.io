@@ -7,7 +7,7 @@
  * elsewhere is added to the foundations or changed with.
  */
 
-import { BOOK, CAPS_SIZE } from "./graph.mjs";
+import { BOOK, CAPS_SIZE, LIGHTBOX } from "./graph.mjs";
 import { book, contours, region } from "./map.mjs";
 import { config } from "./config.mjs";
 import { MOST_PAPER_NAME, paperFor } from "./papers.mjs";
@@ -41,7 +41,8 @@ const round1 = (value) => Math.round(value * 10) / 10;
  * The words a piece is drawn as: its title, on as many lines as it was
  * broken into, and about it whatever else is said there. Before the title of
  * a piece that shows and tells, when that is being marked, a small raised ✧;
- * under a work's, on a line of its own, the type of thing it is; and last,
+ * before the title of a founding text that has a place in the order they are
+ * read in, that place as a Roman numeral; under a work's, on a line of its own, the type of thing it is; and last,
  * on that line, where the work has notes, the word that says so with the
  * sign that they open. The letter set after a title in Editorial is not
  * drawn: it is for those who keep the corpus. All are parts of the one
@@ -55,7 +56,10 @@ function words(each, marked) {
   const caps = each.caps && round1(each.size * CAPS_SIZE);
   const parts = [
     marked && each.showTell && { text: "✧", name: "star", raised: true, size: small },
-    ...each.lines.map((text, i) => ({ text, name: caps ? "title node__title--caps" : "title", under: i > 0, size: caps })),
+    // where a founding text stands in the order they are read in: a numeral and a stop, with a space that is never broken at before the title
+    each.numeral && { text: `${each.numeral}.\u00a0`, name: "numeral", size: caps },
+    // (spaced capitals stand a little further from it, as they do from each other)
+    ...each.lines.map((text, i) => ({ text, name: caps ? "title node__title--caps" : "title", under: i > 0, size: caps, ...(i === 0 && each.numeral && caps && { gap: 3 }) })),
     // the type of thing a work is, kept under its title, small and faint
     each.extent && { text: each.extent, name: "extent", size: under, under: true },
     // and that it has notes, which open when it is chosen: after its type, or where it has none, in that place
@@ -88,13 +92,11 @@ const coloured = (each) =>
 const lit = (each) =>
   each.layer === "foundations" ? raw('filter="url(#glow)"') : each.tone === "graft" ? raw('fill="url(#graft)"') : "";
 
-/* the lit frame about a founding text: how far it stands off the title's plate, and how round its corners are */
-const LIGHTBOX = { beside: 7, above: 8, round: 7 };
-/* the star on its upper edge: eight points, the four that stand upright and level long, the four between them short */
+/* the star on the upper edge of the lit frame about a founding text (LIGHTBOX, which is measured where the titles are set out): eight points, the four that stand upright and level long, the four between them short */
 const LODESTAR = (() => {
   const points = [];
   for (let k = 0; k < 16; k++) {
-    const far = k % 2 ? 2.2 : k % 4 === 0 ? 9.4 : 4.6;
+    const far = k % 2 ? 2.2 : k % 4 === 0 ? LIGHTBOX.star : 4.6;
     const turn = (k * Math.PI) / 8 - Math.PI / 2;
     points.push(`${round1(Math.cos(turn) * far)} ${round1(Math.sin(turn) * far)}`);
   }

@@ -126,13 +126,15 @@ export function readWork(get, { kept = () => true, all = (name) => [get(name)].f
  * { values, error }. Only what the form asks for is in `values`, and only that is saved: the
  * rest of what is kept of the piece stays as it is. `work` says the piece is one made elsewhere,
  * whose annotation is its text and is read with it, and of which the form asks whether it shows
- * and tells, whether it is for the wider public, and whether it is one of the founding texts. One written here has a letter after its
+ * and tells, whether it is for the wider public, whether it is one of the founding texts, and where it stands in the
+ * order those are read in. One written here has a letter after its
  * title, and which of the two layers it is of, where the form asks. Nothing else is said of a
  * piece written here: the claims are the bullets of the Claims piece's own text (what was once
  * typed of them in a box of their own is kept as it was, and no form asks for it), and whether
  * a piece is for the wider public is said in the list of every piece.
  */
 export function readCuration(get, { work }) {
+  const read = get("reading") == null ? null : String(get("reading")).trim();
   const values = work
     ? {
         showTell: get("show_tell") === "1",
@@ -140,6 +142,9 @@ export function readCuration(get, { work }) {
         // (a form that does not ask whether a work is foundational leaves it as it is kept: the form that asks says
         // so, with a field that is sent whether or not the box is ticked)
         ...(get("foundational_asked") === "1" && { foundational: get("foundational") === "1" }),
+        // (nor does one that does not ask where it stands in the order the founding texts are read in; the box left
+        // empty says it stands nowhere in it. What was typed is handed back as it was, if it is no such number)
+        ...(read !== null && { reading: READING.test(read) ? Number(read) : read || null }),
       }
     : {
         hand: oneLine(get("hand")),
@@ -147,8 +152,23 @@ export function readCuration(get, { work }) {
         ...(LAYERS.includes(get("layer")) && { layer: get("layer") }),
       };
   const error =
-    !/^[\p{L}\p{N}]*$/u.test(values.hand ?? "") || [...(values.hand ?? "")].length > MOST_HAND ? "The superscript is one letter, or two: B, C." : null;
+    !/^[\p{L}\p{N}]*$/u.test(values.hand ?? "") || [...(values.hand ?? "")].length > MOST_HAND
+      ? "The superscript is one letter, or two: B, C."
+      : typeof values.reading === "string"
+        ? `The reading order is a number from 1 to ${MOST_READ}: 1 for the text that is read first. Leave it empty for a text that has no place in it.`
+        : null;
   return { values, error };
+}
+
+/* how many texts the order the founding texts are read in can run to, and a place in it as it is typed */
+export const MOST_READ = 99;
+const READING = /^[1-9]\d?$/;
+
+/** a place in the reading order as it is written before a title: a Roman numeral, or nothing for no place */
+export function numeral(place) {
+  const n = Number(place);
+  if (!Number.isInteger(n) || n < 1 || n > MOST_READ) return "";
+  return ["", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC"][Math.floor(n / 10)] + ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][n % 10];
 }
 
 /** the type of a work as it is written under its title: nothing, for one whose type was never said */
