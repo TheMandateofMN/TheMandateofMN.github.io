@@ -315,6 +315,18 @@ test("a picture alone in a paragraph is a figure, and its title the caption", ()
   assert.match(renderPost('![x](/media/a.png "A <b>bold</b> claim")'), /<figcaption>A &lt;b&gt;bold&lt;\/b&gt; claim<\/figcaption>/);
 });
 
+test("a text can be set with nothing under its pictures", () => {
+  const text = 'Before.\n\n![A tree](/media/abc123.png#w=40,left "After an oak, in winter")\n\nAfter.';
+  assert.equal(
+    renderPost(text, { captions: false }),
+    '<p>Before.</p>\n<figure class="figure figure--left"><img src="/media/abc123.png" alt="A tree" style="width:40%" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>\n<p>After.</p>\n'
+  );
+  // only for that text: the next one set has its captions
+  assert.match(renderPost(text), /<figcaption>After an oak, in winter<\/figcaption>/);
+  // what is said under a diagram that could not be drawn is still said
+  assert.match(renderPost("```tikz\n\\draw (0,0) -- (1,1);\n```", { captions: false }), /<figcaption>/);
+});
+
 test("a picture that was sized is shown as wide as it was made, by a mark at the end of its address", () => {
   // the mark is taken off the address the picture is fetched from, and says how much of the column it takes
   assert.equal(

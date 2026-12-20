@@ -9,7 +9,8 @@
  * Posts also take mathematics and drawings. `$x^2$` is a formula in the line
  * and `$$ … $$` one set out by itself, both typeset by KaTeX. A fenced block
  * marked `tikz` holds LaTeX that is drawn as a diagram; a picture standing
- * alone in a paragraph becomes a figure, with its title as the caption. A
+ * alone in a paragraph becomes a figure, with its title as the caption (which
+ * a work of the foundations, kept here whole, does not show). A
  * heading that ends in `{.dropcap}` has the paragraph its section begins
  * with open on a drop capital.
  *
@@ -86,6 +87,9 @@ const mentionLink = (member) =>
 
 /* while an excerpt is being made, formulas stay as typed and pictures and diagrams are left out */
 let plain = false;
+
+/* while a text is being set whose pictures stand with nothing under them: a caption stays in the text, where it was written, and is not set */
+let uncaptioned = false;
 
 /*
  * While a text is being set out for the editor's page, whatever is more than
@@ -297,7 +301,7 @@ marked.use({
       // (it stands at the middle of the column unless it was put to one side of it)
       const { side, grid, fold } = placed(only.href);
       const said = `class="figure${side ? ` figure--${side}` : ""}${grid ? " figure--grid" : ""}${fold ? " figure--fold" : ""}"${grid ? ` data-grid="${grid}"` : ""}${fold ? ` data-fold="${fold}"` : ""}`;
-      return held(only.raw, `<figure ${said}>${picture(only)}${caption(only.title)}</figure>\n`, "picture", { block: true });
+      return held(only.raw, `<figure ${said}>${picture(only)}${uncaptioned ? "" : caption(only.title)}</figure>\n`, "picture", { block: true });
     },
     code({ text, lang, raw }) {
       const { kind, caption: words } = fence(lang);
@@ -366,10 +370,19 @@ const ILLUMINATED = "AFGLNOQTX";
 /**
  * A post's body as HTML. With `initial`, an opening capital is marked up as a
  * drop capital: an illuminated letter where the initials fonts have one, and a
- * plain versal, to be drawn in red, where they do not.
+ * plain versal, to be drawn in red, where they do not. With `captions` false,
+ * a picture has nothing set under it, whatever caption it was given (what
+ * is said under a diagram is still said).
  */
-export function renderPost(body, { initial = false } = {}) {
-  const html = sections(marked.parse(normalise(body)));
+export function renderPost(body, { initial = false, captions = true } = {}) {
+  let set;
+  uncaptioned = !captions;
+  try {
+    set = marked.parse(normalise(body));
+  } finally {
+    uncaptioned = false;
+  }
+  const html = sections(set);
   if (!initial) return html;
   return html.replace(/^<p>([A-Z])/, (_, letter) =>
     ILLUMINATED.includes(letter)
