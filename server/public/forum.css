@@ -1664,6 +1664,100 @@ code {
   }
 }
 
+/* The title of a text, where the text says it itself ({.title}): large, at the middle, over a rule with a lozenge
+   on it, as the contents have where a section begins. The page's own small title is then not shown. */
+.prose :is(h2, h3, h4).title {
+  position: relative;
+  margin: 0.35em 0 1.25em;
+  padding-bottom: 0.85em;
+  font-size: clamp(1.9rem, 5.4vw, 2.85rem);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.14;
+  letter-spacing: 0.012em;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink);
+}
+
+.prose .title::before,
+.prose .title::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+}
+
+.prose .title::before {
+  width: min(9rem, 46%);
+  height: 1px;
+  translate: -50% -0.24rem;
+  background: linear-gradient(90deg, transparent, var(--rule) 22%, var(--rule) 43%, transparent 43%, transparent 57%, var(--rule) 57%, var(--rule) 78%, transparent);
+}
+
+.prose .title::after {
+  width: 0.46rem;
+  height: 0.46rem;
+  translate: -50% 0;
+  rotate: 45deg;
+  border: 1px solid var(--line);
+}
+
+/* what is done with a work keeps to the right where its small title is not shown */
+.post__title--work.visually-hidden + .work__side {
+  margin-left: auto;
+}
+
+/* A picture made of squares ({#grid=8x7} after its address): mosaic.js lays the squares over it, each a part of the
+   same picture, and moves a few of them at a time. Without it the picture is as it was sent. */
+.prose .figure--grid {
+  position: relative;
+}
+
+.prose .figure--grid.is-moved img {
+  opacity: 0;
+}
+
+.mosaic {
+  /* how long a square takes to be moved or turned (mosaic.js waits as long before it takes up others) */
+  --mosaic-pace: 2600ms;
+  position: absolute;
+  pointer-events: none;
+}
+
+.mosaic__square {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background-repeat: no-repeat;
+  transition:
+    translate var(--mosaic-pace) cubic-bezier(0.45, 0.05, 0.25, 1),
+    rotate var(--mosaic-pace) cubic-bezier(0.45, 0.05, 0.25, 1),
+    scale calc(var(--mosaic-pace) / 2) ease-in-out,
+    box-shadow calc(var(--mosaic-pace) / 2) ease-in-out;
+}
+
+/* one that is being moved is lifted a little off the rest, and set down again */
+.mosaic__square.is-lifted {
+  z-index: 2;
+  scale: 1.07;
+  box-shadow: 0 0.35rem 1.1rem rgb(0 0 0 / 45%);
+}
+
+.mosaic__square.is-above {
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .mosaic {
+    display: none;
+  }
+
+  .prose .figure--grid.is-moved img {
+    opacity: 1;
+  }
+}
+
 /* a heading that asked not to be shown ({.unseen}): it is there for the contents, and for a page that is read aloud */
 .prose :is(h2, h3, h4).unseen {
   position: absolute;

@@ -44,14 +44,18 @@ const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&
 export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
 const SAFE_LINK = /^(https?:\/\/|mailto:|\/(?!\/)|#)/i;
-/* a picture is one from elsewhere on the web, or one uploaded here; either may say after a # how wide it is to be set */
-const SAFE_IMAGE = /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+(#(w=\d{1,3}|left|right|w=\d{1,3},(left|right)))?$)/i;
+/* a picture is one from elsewhere on the web, or one uploaded here; one uploaded here may say after a # how it is to be set */
+const SAFE_IMAGE =
+  /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+(#((w=\d{1,3}|left|right|w=\d{1,3},(left|right))(,grid=\d{1,2}x\d{1,2})?|grid=\d{1,2}x\d{1,2}))?$)/i;
 /*
  * How a picture was left in the editor, said at the end of its address: how wide it was drawn out to, as so many
  * hundredths of the column ("#w=60"), and which side of the column it was put to, where it is not at the middle
- * ("#left", "#right"), or both ("#w=60,left").
+ * ("#left", "#right"), or both ("#w=60,left"). And, last, that it is made of squares, so many across and so many
+ * down ("#grid=8x7"), which the page may then move about (see public/mosaic.js).
  */
-const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?$/i;
+const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?,?(?:grid=(\d{1,2})x(\d{1,2}))?$/i;
+/* the fewest squares a picture can be said to be made of either way, and the most */
+const SQUARES = [2, 24];
 const isExternal = (href) => /^https?:\/\//i.test(href);
 
 /* a screen name as it may be typed after an @; what follows it may be the sentence's own full stop */
@@ -127,10 +131,14 @@ const caption = (text) => (text ? `<figcaption>${escapeHtml(text)}</figcaption>`
 /*
  * What a heading may end in, to say something of its section: "## Of Gardens {.dropcap}", that it opens on a drop
  * capital; "## Of Gardens {.unseen}", that the heading itself is not shown, and is there for the contents of the
- * piece and for whoever has the page read aloud; or both, "{.unseen .dropcap}". It is not shown, other than on the
- * editor's page, where everything is as it was typed.
+ * piece and for whoever has the page read aloud; or both, "{.unseen .dropcap}". And "# Of Gardens {.title}", at the
+ * head of a text, that this is its title, to be set large over it (the page then does not show its own: see
+ * titledIn). What is asked is not shown, other than on the editor's page, where everything is as it was typed.
  */
-const ASKED = /\s*\{((?:\s*\.(?:dropcap|unseen))+)\s*\}\s*$/;
+const ASKED = /\s*\{((?:\s*\.(?:dropcap|unseen|title))+)\s*\}\s*$/;
+
+/** whether a text opens with a heading that says it is its title */
+export const titledIn = (body) => /^\s*#{1,3}[ \t]+\S[^\n]*\{[^{}\n]*\.title\b[^{}\n]*\}[ \t]*(\n|$)/.test(String(body || ""));
 
 /** a LaTeX diagram: the drawing if there is one, and otherwise its source with what is the matter */
 function diagram(source, words) {
@@ -149,14 +157,16 @@ function diagram(source, words) {
   return `<figure class="figure figure--undrawn"><pre><code>${escapeHtml(source)}</code></pre>${caption(matter)}</figure>\n`;
 }
 
-/** what a picture's address says of how it was left: its address without that, how wide, and which side */
+/** what a picture's address says of how it was left: its address without that, how wide, which side, and the squares it is made of */
 function placed(href) {
   const said = SAFE_IMAGE.test(href) && /^\/media\//i.test(href) ? PLACED.exec(href) : null;
-  if (!said || said[0] === "") return { src: href, width: null, side: null };
+  if (!said || said[0] === "") return { src: href, width: null, side: null, grid: null };
+  const squares = [said[3], said[4]].map(Number);
   return {
     src: href.slice(0, said.index),
     width: said[1] ? Math.min(100, Math.max(5, Number(said[1]))) : null,
     side: said[2] ? said[2].toLowerCase() : null,
+    grid: said[3] && squares.every((n) => n >= SQUARES[0] && n <= SQUARES[1]) ? squares.join("x") : null,
   };
 }
 
@@ -253,11 +263,13 @@ marked.use({
       const asked = !editing && ASKED.exec(text);
       if (!asked) return `<h${level}>${text}</h${level}>\n`;
       const unseen = asked[1].includes(".unseen");
-      // a heading that is not shown is no part of what the text says, where only its words are wanted
-      if (unseen && plain) return "";
+      const title = asked[1].includes(".title");
+      // a heading that is not shown is no part of what the text says, where only its words are wanted; nor is its title
+      if ((unseen || title) && plain) return "";
       // (a drop capital is marked here, and acted on once the whole text is set and what follows the heading is known)
       const opens = asked[1].includes(".dropcap") && !plain;
-      return `<h${level}${unseen ? ' class="unseen"' : ""}${opens ? " data-opens" : ""}>${text.replace(ASKED, "")}</h${level}>\n`;
+      const named = [unseen && "unseen", title && "title"].filter(Boolean).join(" ");
+      return `<h${level}${named ? ` class="${named}"` : ""}${opens ? " data-opens" : ""}>${text.replace(ASKED, "")}</h${level}>\n`;
     },
     link({ href, title, tokens }) {
       const text = this.parser.parseInline(tokens);
@@ -277,8 +289,9 @@ marked.use({
       if (!only || !SAFE_IMAGE.test(only.href || "")) return false;
       if (plain) return "";
       // (it stands at the middle of the column unless it was put to one side of it)
-      const side = placed(only.href).side;
-      return held(only.raw, `<figure class="figure${side ? ` figure--${side}` : ""}">${picture(only)}${caption(only.title)}</figure>\n`, "picture", { block: true });
+      const { side, grid } = placed(only.href);
+      const said = `class="figure${side ? ` figure--${side}` : ""}${grid ? " figure--grid" : ""}"${grid ? ` data-grid="${grid}"` : ""}`;
+      return held(only.raw, `<figure ${said}>${picture(only)}${caption(only.title)}</figure>\n`, "picture", { block: true });
     },
     code({ text, lang, raw }) {
       const { kind, caption: words } = fence(lang);
@@ -327,7 +340,7 @@ export function diagrams(body) {
 }
 
 /* a heading that asked for a drop capital, the figures that may stand under it, and the paragraph after them */
-const OPENING = /(<h[2-4](?: class="unseen")?) data-opens(>[^\n]*<\/h[2-4]>\n)((?:<figure\b[\s\S]*?<\/figure>\n)*)(?:<p>([A-Z]))?/g;
+const OPENING = /(<h[2-4](?: class="[a-z ]+")?) data-opens(>[^\n]*<\/h[2-4]>\n)((?:<figure\b[\s\S]*?<\/figure>\n)*)(?:<p>([A-Z]))?/g;
 
 /**
  * Where a heading asked for it, the paragraph its section begins with opens on a drop capital. A picture or a

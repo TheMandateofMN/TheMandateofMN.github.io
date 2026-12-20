@@ -4805,6 +4805,30 @@ test("a piece's page brings what makes its contents, unless that is switched off
   const whole = await read(`/p/${kept}`, "mira");
   assert.match(whole, /<script src="\/static\/contents\.js\?v=[^"]+" defer><\/script>/);
   assert.match(whole, /<div class="prose work__text" data-article>[\s\S]*<h2>The first<\/h2>[\s\S]*<h2 class="unseen">Not shown<\/h2>\s*<p>Two\.<\/p>/);
+  // a text that says its own title has it set large at its head, and the page's small one is then only for what reads the page aloud;
+  // the title is no section of the text
+  const titled = await addWork({ title: "A work with its title over it", text: "# A work with its title over it {.title}\n\nIt begins.\n\n# The first\n\nOne.\n\n# The second\n\nTwo." });
+  const under = await read(`/p/${titled}`, "mira");
+  assert.match(under, /<h1 class="post__title post__title--text post__title--work visually-hidden">\s*A work with its title over it\s*<\/h1>/);
+  assert.match(under, /<div class="prose work__text" data-article><h2 class="title">A work with its title over it<\/h2>/);
+  assert.doesNotMatch(whole, /post__title--work visually-hidden/);
+  assert.match(script, /classList\.contains\("title"\)/);
+  const piece = await publish({ title: "A piece with its title over it", body: "# A piece with its title over it {.title}\n\nIt begins." });
+  assert.match(await read(`/p/${piece}`, "mira"), /<h1 class="post__title post__title--text visually-hidden">/);
+  // a picture that is said to be made of squares brings what moves them, and no other page does
+  assert.doesNotMatch(under, /mosaic\.js/);
+  const cut = await addWork({ title: "A work with a picture in squares", text: "![Cut up, and pieced together](/media/abcdefgh1234.jpg#grid=8x7)\n\nUnder it." });
+  const squares = await read(`/p/${cut}`, "mira");
+  assert.match(squares, /<script src="\/static\/mosaic\.js\?v=[^"]+" defer><\/script>/);
+  assert.match(squares, /<figure class="figure figure--grid" data-grid="8x7"><img src="\/media\/abcdefgh1234\.jpg"/);
+  const mosaic = await (await get("/static/mosaic.js", "mira")).text();
+  assert.match(mosaic, /figure\.figure--grid\[data-grid\]/);
+  assert.match(mosaic, /prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(mosaic, /fetch\(|XMLHttpRequest|localStorage|sessionStorage/);
+  // the form it is changed with has the mark as it was typed, and the editor keeps it where a picture is sized or put to a side
+  assert.match(await read(`/p/${cut}/edit`, "zan"), /\/media\/abcdefgh1234\.jpg#grid=8x7\)/);
+  assert.match(await (await get("/static/editor.js", "zan")).text(), /\[width && `w=\$\{width\}`, side, placedOf\(src\)\.grid\]/);
+  for (const each of [titled, piece, cut]) sentTo(await post(`/p/${each}/delete`, "zan"));
   const pointed = await addWork({ title: "A work that is only pointed to", link: "https://example.org/elsewhere" });
   assert.doesNotMatch(await read(`/p/${pointed}`, "mira"), /contents\.js/);
   // what a section begins with is let in as it is come down to, and what it ends with as it is come back up to,

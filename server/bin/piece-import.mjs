@@ -89,7 +89,7 @@ if (!written) stop(`${file} has a title and no text.`);
 /* a picture as Markdown names one: what it shows, where it is, and a caption if it has one */
 const PICTURE = /!\[([^\]\n]*)\]\(\s*([^()\s]+)((?:\s+"[^"\n]*")?)\s*\)/g;
 /* how a picture is to be set, said after its name as the forum says it after its address (see PLACED in src/render.mjs) */
-const SET = /#(?:w=\d{1,3}|left|right|w=\d{1,3},(?:left|right))$/i;
+const SET = /#(?:(?:w=\d{1,3}|left|right|w=\d{1,3},(?:left|right))(?:,grid=\d{1,2}x\d{1,2})?|grid=\d{1,2}x\d{1,2})$/i;
 const folder = resolve(dirname(file));
 
 /** the file a picture's name leads to, if it is one beside the text: null for one from the web or kept here already */

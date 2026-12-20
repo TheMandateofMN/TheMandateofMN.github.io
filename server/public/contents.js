@@ -27,7 +27,8 @@
 
   const text = document.querySelector("article.post .prose[data-article]");
   if (!text) return;
-  const headings = [...text.children].filter((el) => /^H[2-4]$/.test(el.tagName));
+  // (a heading that is the text's own title, set large at its head, is no section of it)
+  const headings = [...text.children].filter((el) => /^H[2-4]$/.test(el.tagName) && !el.classList.contains("title"));
   if (headings.length < 2) return;
 
   /* how far down the window the line lies that a thing has been read to once it is above it */

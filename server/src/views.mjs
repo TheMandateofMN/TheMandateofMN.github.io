@@ -11,7 +11,7 @@ import { wordCount } from "./diff.mjs";
 import { markAddress } from "./mark.mjs";
 import { paperFor } from "./papers.mjs";
 import { can, held, isSubAdmin, PERMISSIONS, scribes } from "./permissions.mjs";
-import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, typeset } from "./render.mjs";
+import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, titledIn, typeset } from "./render.mjs";
 import { isPublished, MOST_NOTE, MOST_REVIEWER, REVIEW, stageName, stageOf, STAGES } from "./status.mjs";
 import { byline, moreLinksOf, outwardLink, typeOf } from "./works.mjs";
 
@@ -1098,6 +1098,10 @@ const plainWords = (text) =>
  * Whether a piece's text already opens with its own title, on a line to itself (in bold, as a
  * heading, or plain). Where it does, the title is not set over the text a second time.
  */
+/** what the page of a text brings besides the forum's own script: what makes its contents, and what moves a picture made of squares */
+const scriptsFor = (text) =>
+  [config.contents && Boolean(text?.trim()) && "contents", /\]\(<?\/media\/[^)\s]*[#,]grid=\d/.test(text || "") && "mosaic"].filter(Boolean);
+
 export const opensWithTitle = (post) => {
   const title = plainWords(post.title);
   if (!title) return false;
@@ -1156,10 +1160,12 @@ function workArticle({ post, mayEdit, numbers }) {
   const places = further.length > 0 ? [!paper && post.link && outwardLink(post.link), ...further].filter(Boolean) : [];
   const acts = pieceActs({ post, mayEdit, numbers });
   const kept = Boolean(post.work_text?.trim());
+  // a text that opens with its own title, set large ({.title}), is the one that is read: the page's is kept for what reads it aloud
+  const titled = kept && titledIn(post.work_text);
   return html`<article class="post post--work">
     <header class="post__head post__head--work">
       <div class="work__top">
-        <h1 class="post__title post__title--text post__title--work">
+        <h1 class="post__title post__title--text post__title--work${titled && " visually-hidden"}">
           ${found ? html`<a href="${found}" rel="noopener noreferrer" title="Where it is to be found">${post.title}</a>` : post.title}
         </h1>
         ${(by || acts.length > 0) &&
@@ -1213,7 +1219,7 @@ export function postPage({
       width: "piece",
       current: "work",
       // a work that is kept here whole has its contents as a piece has, where its text has sections
-      scripts: config.contents && post.work_text?.trim() ? ["contents"] : [],
+      scripts: scriptsFor(post.work_text),
       main: html`${workArticle({ post, mayEdit, numbers })} ${pieceFoot(session)}`,
     });
 
@@ -1237,7 +1243,7 @@ export function postPage({
   const acts = pieceActs({ post, mayEdit, numbers });
   // a piece's title is set as its text is, in bold at the head of the column, as a title typed at the top of
   // the text itself would be; and where one was typed there, that is the one that is read
-  const said = opensWithTitle(post);
+  const said = opensWithTitle(post) || titledIn(post.body);
   // the letter after a title is for those who edit, and nobody else is shown it
   const hand = post.hand && may(session, "edit") && html`<sup class="hand">${post.hand}</sup>`;
   return page({
@@ -1247,7 +1253,7 @@ export function postPage({
     width: "piece",
     current: "post",
     // its contents, where it has sections, are made on the page from the headings in it
-    scripts: config.contents ? ["contents"] : [],
+    scripts: scriptsFor(post.body),
     main: html`
       <article class="post post--text">
         <header class="post__head">

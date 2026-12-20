@@ -1569,19 +1569,20 @@
   /*
    * How a picture was left, said at the end of its address: how wide it was drawn out to, as so many hundredths
    * of the column ("#w=60"), and which side of the column it was put to where it is not at the middle ("#left",
-   * "#right"), or both ("#w=60,left"). The address may stand in angle brackets.
+   * "#right"), or both ("#w=60,left"). The address may stand in angle brackets. After those it may say that the
+   * picture is made of squares ("#grid=8x7"): that is not changed here, and is kept as it was typed.
    */
-  const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?(>?)$/;
+  const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?,?(grid=\d{1,2}x\d{1,2})?(>?)$/;
   const placedOf = (src) => {
     const said = PLACED.exec(src);
-    if (!said || (!said[1] && !said[2])) return { width: null, side: null };
-    return { width: said[1] ? Math.min(100, Math.max(5, Number(said[1]))) : null, side: said[2] || null };
+    if (!said || (!said[1] && !said[2] && !said[3])) return { width: null, side: null, grid: null };
+    return { width: said[1] ? Math.min(100, Math.max(5, Number(said[1]))) : null, side: said[2] || null, grid: said[3] || null };
   };
   /** an address without what is said at its end of how the picture was left */
-  const bare = (src) => src.replace(PLACED, (all, width, side, close) => (width || side ? close : all));
+  const bare = (src) => src.replace(PLACED, (all, width, side, grid, close) => (width || side || grid ? close : all));
   /** an address that says how its picture is left: so wide, to that side; or says nothing, for one left as it is */
   const placedAs = (src, { width = null, side = null }) => {
-    const tail = [width && `w=${width}`, side].filter(Boolean).join(",");
+    const tail = [width && `w=${width}`, side, placedOf(src).grid].filter(Boolean).join(",");
     return bare(src).replace(/(>?)$/, tail ? `#${tail}$1` : "$1");
   };
   const plain = (text = "") => text.replace(/\\(.)/g, "$1");
