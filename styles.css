@@ -282,6 +282,11 @@ body {
   color: var(--solid);
 }
 
+/* where more than one line is said there, each is a line of its own (and not each word, which the script makes a span too) */
+.retort > span:not(.w) {
+  display: block;
+}
+
 .wordmark {
   display: flex;
   align-items: baseline;

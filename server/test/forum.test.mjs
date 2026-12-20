@@ -2468,13 +2468,16 @@ test("the menu is the corpus and preferences, and for those who keep the corpus 
       html.match(/<div class="masthead__you">([\s\S]*?)<\/div>/)[1],
       new RegExp(`<a class="masthead__icon masthead__settings" href="/account" title="Preferences" ${current}\\s*>\\s*<svg[\\s\\S]*?</svg><span class="visually-hidden">Preferences</span></a\\s*>`)
     );
-  // a member comes to the corpus first, and has besides it the stream, which everyone reads, and their preferences
+  // a member comes to the corpus first, and has besides it the stream, which everyone reads, the page the outer site is
+  // drafted on, which everyone may comment on, and their preferences
   assert.equal(sentTo(await get("/", "mira")), "/corpus");
   const hers = await read("/corpus", "mira");
   assert.deepEqual(menu(hers), [
     ["/corpus", "Corpus"],
     ["/stream", "Stream"],
+    ["/outer", "Outer"],
   ]);
+  assert.match(hers, /<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<\/nav>/);
   wheel(hers);
   assert.match(hers, /<a href="\/corpus" aria-current="page">Corpus<\/a>/);
   // the mark that leads home is the one letter, illuminated as a piece's first letter is, which is read out as the name
@@ -2498,8 +2501,9 @@ test("the menu is the corpus and preferences, and for those who keep the corpus 
     ["/invitations", "Member"],
     ["/house", "House"],
     ["/stream", "Stream"],
+    ["/outer", "Outer"],
   ]);
-  assert.match(his, /<a href="\/invitations"\s*>Member Log<\/a>\s*<a href="\/house"\s*>House Management<\/a>\s*<a href="\/stream"\s*>Stream<\/a>\s*<\/nav>/);
+  assert.match(his, /<a href="\/invitations"\s*>Member Log<\/a>\s*<a href="\/house"\s*>House Management<\/a>\s*<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<\/nav>/);
   wheel(his);
   assert.match(his, /<a href="\/" aria-current="page">Editorial<\/a>/);
   assert.match(his, /<a class="masthead__mark" href="\/">/);
@@ -2518,6 +2522,8 @@ test("the menu is the corpus and preferences, and for those who keep the corpus 
   assert.match(await read("/house/map", "zan"), /<a href="\/house" aria-current="true">House Management<\/a>/);
   assert.match(await read("/invitations", "zan"), /<a href="\/invitations" aria-current="page">Member Log<\/a>/);
   assert.match(await read("/stream", "zan"), /<a href="\/stream" aria-current="page">Stream<\/a>/);
+  assert.match(await read("/outer", "mira"), /<a href="\/outer" aria-current="page">Outer Site<\/a>/);
+  assert.match(await read("/outer/history", "mira"), /<a href="\/outer" aria-current="true">Outer Site<\/a>/);
   assert.match(await read(`/members/${people.mira.id}/permissions`, "zan"), /<a href="\/invitations" aria-current="true">Member Log<\/a>/);
   assert.match(await read("/write", "zan"), /<a href="\/" aria-current="true">Editorial<\/a>/);
   // where the chats were sent to from, before, leads to where they are sent to from now
@@ -4217,7 +4223,7 @@ test("a sub-admin who manages the members reaches members, and no admin or other
   // she has the page in her menu, after the corpus; the page the corpus is kept from is not hers, and she publishes nothing
   assert.equal(sentTo(await get("/", "odile")), "/corpus");
   const kept = await read("/corpus", "odile");
-  assert.match(kept, /<a href="\/corpus" aria-current="page">Corpus<\/a>\s*<a href="\/invitations"\s*>Member Log<\/a>\s*<a href="\/stream"\s*>Stream<\/a>\s*<\/nav>/);
+  assert.match(kept, /<a href="\/corpus" aria-current="page">Corpus<\/a>\s*<a href="\/invitations"\s*>Member Log<\/a>\s*<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<\/nav>/);
   assert.doesNotMatch(kept, /href="\/write"|href="\/stream\/chats"|>Editorial</);
 
   // nobody is added from the list, by her or by anyone

@@ -941,6 +941,58 @@ const MIGRATIONS = [
   -- given one.
   ALTER TABLE posts ADD COLUMN reading INTEGER CHECK (reading IS NULL OR reading BETWEEN 1 AND 99);
   `,
+
+  // 33: the outer site as it is drafted here, every version of it, and what is said of it
+  `
+  -- The landing page's words as a draft that the forum keeps (src/outer-draft.mjs): the first
+  -- page and the sections, each a list of blocks in order. Every change to it is a version, and
+  -- a version is the whole draft as it then stood, as JSON, with what was changed in a sentence,
+  -- who changed it (or what did, where it was a command and not a member at the page) and which
+  -- version it was made from. Versions are only ever added: none is changed or taken away, so
+  -- any of them can be read again and gone back to. published_at says a version was said to be
+  -- what the landing page shows, and when; the latest so marked is the one it shows.
+  CREATE TABLE outer_versions (
+    id           INTEGER PRIMARY KEY,
+    n            INTEGER NOT NULL UNIQUE,
+    doc          TEXT NOT NULL,
+    summary      TEXT NOT NULL,
+    user_id      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    made_by      TEXT,
+    base         INTEGER,
+    created_at   TEXT NOT NULL,
+    published_at TEXT,
+    published_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+  );
+
+  -- What is said of the draft: a comment, or a suggestion, which proposes words. It is about a
+  -- block or a section, named by its key in the draft, or about the whole where block_key is
+  -- null. A suggestion either rewords the block it is about (action 'reword') or adds a block
+  -- after it (action 'add', of the kind proposed_kind); body is then why, and may be empty.
+  -- quoted is what the block said when this was made, and version the version it was made on,
+  -- so that it can still be understood after the block has changed or gone. It is dealt with by
+  -- being resolved, or, a suggestion, taken up or turned down (outcome), and settled_version is
+  -- the version that taking it up made. One taken away is kept, with who took it away and when.
+  CREATE TABLE outer_notes (
+    id              INTEGER PRIMARY KEY,
+    block_key       TEXT,
+    kind            TEXT NOT NULL CHECK (kind IN ('comment', 'suggestion')),
+    action          TEXT CHECK (action IS NULL OR action IN ('reword', 'add')),
+    body            TEXT NOT NULL,
+    proposed        TEXT,
+    proposed_kind   TEXT,
+    quoted          TEXT,
+    version         INTEGER,
+    user_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at      TEXT NOT NULL,
+    settled_at      TEXT,
+    settled_by      INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    outcome         TEXT CHECK (outcome IS NULL OR outcome IN ('resolved', 'accepted', 'declined')),
+    settled_version INTEGER,
+    removed_at      TEXT,
+    removed_by      INTEGER REFERENCES users(id) ON DELETE SET NULL
+  );
+  CREATE INDEX outer_notes_open ON outer_notes (removed_at, settled_at, id);
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -1459,6 +1511,81 @@ export const remarks = {
   },
   /** one taken away is kept, hidden, with who took it away and when */
   remove: (id, by) => db.prepare("UPDATE post_comments SET removed_at = ?, removed_by = ? WHERE id = ?").run(now(), by, id),
+};
+
+/* ---------------------------------------------------------- the outer site */
+
+const OUTER_VERSION = `
+  SELECT outer_versions.*, users.name AS author_name, users.username AS author_username
+  FROM outer_versions LEFT JOIN users ON users.id = outer_versions.user_id
+`;
+const OUTER_NOTE = `
+  SELECT outer_notes.*, users.name AS author_name, users.username AS author_username, settler.name AS settler_name
+  FROM outer_notes LEFT JOIN users ON users.id = outer_notes.user_id LEFT JOIN users AS settler ON settler.id = outer_notes.settled_by
+`;
+const withDoc = (version) => (version ? { ...version, doc: JSON.parse(version.doc) } : null);
+
+/*
+ * The landing page as it is drafted here (src/outer-draft.mjs): its versions, each the whole
+ * draft, and what is said of it. A version is added and never changed.
+ */
+export const outerDraft = {
+  /** the draft as it stands: its latest version, with the document itself as `doc`; nothing, before there is one */
+  latest: () => withDoc(db.prepare(`${OUTER_VERSION} ORDER BY n DESC LIMIT 1`).get()),
+  get: (n) => withDoc(db.prepare(`${OUTER_VERSION} WHERE n = ?`).get(n)),
+  /** every version, newest first, without the documents */
+  list: () =>
+    db
+      .prepare(
+        `SELECT v.id, v.n, v.summary, v.user_id, v.made_by, v.base, v.created_at, v.published_at, users.name AS author_name
+         FROM outer_versions AS v LEFT JOIN users ON users.id = v.user_id ORDER BY v.n DESC`
+      )
+      .all(),
+  /**
+   * Keeps a document as the next version, and says which number it was given. `userId` is the
+   * member who made it, or `madeBy` what did, where nobody was at the page.
+   */
+  save({ doc, summary, userId = null, madeBy = null, base = null }) {
+    const n = db.prepare("SELECT COALESCE(MAX(n), 0) + 1 AS n FROM outer_versions").get().n;
+    db.prepare("INSERT INTO outer_versions (n, doc, summary, user_id, made_by, base, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+      n,
+      JSON.stringify(doc),
+      summary,
+      userId,
+      madeBy,
+      base,
+      now()
+    );
+    return n;
+  },
+  /** the version said to be what the landing page shows: the one most lately said to be */
+  published: () => withDoc(db.prepare(`${OUTER_VERSION} WHERE published_at IS NOT NULL ORDER BY published_at DESC, n DESC LIMIT 1`).get()),
+  /** says a version is what the landing page shows, as of now */
+  publish: (n, by = null) => db.prepare("UPDATE outer_versions SET published_at = ?, published_by = ? WHERE n = ?").run(now(), by, n),
+
+  notes: {
+    add: ({ blockKey = null, kind, action = null, body, proposed = null, proposedKind = null, quoted = null, version = null, userId }) =>
+      Number(
+        db
+          .prepare(
+            `INSERT INTO outer_notes (block_key, kind, action, body, proposed, proposed_kind, quoted, version, user_id, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(blockKey, kind, action, body, proposed, proposedKind, quoted, version, userId, now()).lastInsertRowid
+      ),
+    byId: (id) => db.prepare(`${OUTER_NOTE} WHERE outer_notes.id = ? AND outer_notes.removed_at IS NULL`).get(id),
+    /** every one there is, dealt with or not, in the order they were made */
+    all: () => db.prepare(`${OUTER_NOTE} WHERE outer_notes.removed_at IS NULL ORDER BY outer_notes.id`).all(),
+    /** those not yet dealt with, in the order they were made */
+    open: () => db.prepare(`${OUTER_NOTE} WHERE outer_notes.removed_at IS NULL AND outer_notes.settled_at IS NULL ORDER BY outer_notes.id`).all(),
+    /** deals with one: it is resolved, or, a suggestion, taken up (in the version that made) or turned down */
+    settle: (id, { outcome, by, version = null }) =>
+      db.prepare("UPDATE outer_notes SET settled_at = ?, settled_by = ?, outcome = ?, settled_version = ? WHERE id = ?").run(now(), by, outcome, version, id),
+    /** opens one again that was resolved or turned down */
+    reopen: (id) => db.prepare("UPDATE outer_notes SET settled_at = NULL, settled_by = NULL, outcome = NULL, settled_version = NULL WHERE id = ?").run(id),
+    /** one taken away is kept, hidden, with who took it away and when */
+    remove: (id, by) => db.prepare("UPDATE outer_notes SET removed_at = ?, removed_by = ? WHERE id = ?").run(now(), by, id),
+  },
 };
 
 /* -------------------------------------------------------------- versions */

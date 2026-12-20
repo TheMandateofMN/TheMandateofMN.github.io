@@ -140,6 +140,7 @@ const FOUNDING = ["foundational"];
  * order the founding texts are read in. (Here only, as above.)
  */
 function beforeTheThirtySecond(db) {
+  beforeTheThirtyThird(db);
   const columns = db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
   for (const column of READING) if (columns.includes(column)) db.exec(`ALTER TABLE posts DROP COLUMN ${column}`);
 }
@@ -147,8 +148,22 @@ function beforeTheThirtySecond(db) {
 /* what the thirty-second step added to a piece */
 const READING = ["reading"];
 
+/**
+ * And back to how one stood before the thirty-third, which added the draft of the outer site and
+ * what is said of it. (Here only, as above: the forum itself never takes a table away.)
+ */
+function beforeTheThirtyThird(db) {
+  for (const table of DRAFT) db.exec(`DROP TABLE IF EXISTS ${table}`);
+}
+
+/* the tables the thirty-third step added */
+const DRAFT = ["outer_notes", "outer_versions"];
+
+/** what everything() gives, without the tables the thirty-third step added */
+const beforeDraft = (all) => Object.fromEntries(Object.entries(all).filter(([table]) => !DRAFT.includes(table)));
+
 /** what everything() gives, with every piece as it was before the thirty-second step */
-const beforeReading = (kept) => ({
+const beforeReading = (all, kept = beforeDraft(all)) => ({
   ...kept,
   posts: kept.posts.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !READING.includes(column))))),
 });
@@ -435,7 +450,7 @@ test("the twentieth step begins the stream of thought with what is remembered of
   const after = read();
 
   // one table more, and every table there was is exactly as it was, to the row: what was sent, how it went, its files
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER, ...NEWER, ...NEWEST].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER, ...NEWER, ...NEWEST, ...DRAFT].sort());
   assert.deepEqual(beforeThoughts(after), before);
   for (const table of ["dispatches", "deliveries", "dispatch_files", "outside_chats"]) assert.ok(before[table].length > 0, table);
 
@@ -520,7 +535,7 @@ test("the twenty-first and twenty-second steps make the roles a list that is kep
   const after = read();
 
   // three tables more, and every table there was is exactly as it was, to the row: every member and their role, everyone invited
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER, ...NEWER, ...NEWEST].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER, ...NEWER, ...NEWEST, ...DRAFT].sort());
   for (const table of Object.keys(before)) if (table !== "thoughts") assert.deepEqual(beforeReview(after)[table], before[table], table);
   // a thought is what it was, and is said to have come from nowhere else
   assert.deepEqual(rowsOf(after.thoughts).map(({ origin: _origin, ...rest }) => rest), rowsOf(before.thoughts));
@@ -580,7 +595,7 @@ test("the twenty-third, twenty-fourth and twenty-fifth steps let a piece wait fo
   const after = read();
 
   // four tables more (and the one a later step adds), each empty: nothing is put in them by the forum, no comment, no room, no name and no sum
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWER, ...NEWEST].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWER, ...NEWEST, ...DRAFT].sort());
   for (const table of [...NEWER, ...NEWEST]) assert.deepEqual(after[table], [], table);
   // every table there was is exactly as it was, to the row; a piece is what it was, and none is said to wait for review
   for (const table of Object.keys(before)) assert.deepEqual(beforeReview(after)[table], before[table], table);
@@ -642,7 +657,7 @@ test("the twenty-sixth step adds who reviews a piece, the text and the paper of 
   const after = read();
 
   // one table more, with nothing in it, and no table gone
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWEST].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWEST, ...DRAFT].sort());
   for (const table of NEWEST) assert.deepEqual(after[table], [], table);
   // every table there was has the rows it had, each exactly as it was, to the letter, but for what the step added to it
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
@@ -710,7 +725,7 @@ test("the twenty-seventh step gives a paper that is kept the name others see it 
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter
-  assert.deepEqual(Object.keys(after), Object.keys(before));
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   const unnamed = { ...beforeMarks(after), documents: after.documents.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => column !== "title")))) };
   assert.deepEqual(unnamed, before);
@@ -759,7 +774,7 @@ test("the twenty-eighth step lets a title be marked and noted in the list of eve
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added to a piece
-  assert.deepEqual(Object.keys(after), Object.keys(before));
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   assert.deepEqual(beforeMarks(after), before);
   // and what it added says nothing yet: no title is marked, nothing is noted, and no work is found anywhere but at its link
@@ -826,7 +841,7 @@ test("the twenty-ninth and thirtieth steps let a piece be moved to the foundatio
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
-  assert.deepEqual(Object.keys(after), Object.keys(before));
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   assert.deepEqual(beforeMoves(after), before);
   // and what it added says nothing yet: no piece was moved, none has a text put by, and no comment was reworded
@@ -912,7 +927,7 @@ test("the thirty-first step lets a work be said to be a founding text, and chang
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
-  assert.deepEqual(Object.keys(after), Object.keys(before));
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   assert.deepEqual(beforeFounding(after), before);
   // and what it added says nothing yet: nothing is foundational until it is said to be
@@ -970,7 +985,7 @@ test("the thirty-second step lets a founding text be given its place in the orde
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
-  assert.deepEqual(Object.keys(after), Object.keys(before));
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   assert.deepEqual(beforeReading(after), before);
   // and what it added says nothing yet: no work has a place in the order until it is given one
@@ -1002,4 +1017,67 @@ test("the thirty-second step lets a founding text be given its place in the orde
   // and it is taken out of the order again by being given none
   forum(`const { posts } = await import("./src/db.mjs"); posts.curate(${work.id}, { reading: null });`);
   assert.deepEqual(read(), after, "with which everything is as it was");
+});
+
+test("the thirty-third step adds the draft of the outer site and what is said of it, empty, and changes nothing else", () => {
+  // everything the forum holds by now, as it stood before the step: there was no draft, and nowhere to keep one
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 33);
+  db.exec("PRAGMA user_version = 32");
+  // (here only, to a scratch database: the forum itself never takes a table away)
+  beforeTheThirtyThird(db);
+  const before = everything(db);
+  for (const table of DRAFT) assert.ok(!(table in before), table);
+  for (const table of ["posts", "users", "roles", "settings", "post_comments", "documents", "house_events", "house_rooms"]) assert.ok(before[table].length > 0, table);
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // two tables more and none gone, and every table there was has the rows it had, each exactly as it was, to the letter
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
+  assert.deepEqual(beforeDraft(after), before);
+  // and the two it added hold nothing: the forum drafts nothing by itself, and brings nothing in on starting
+  for (const table of DRAFT) assert.deepEqual(after[table], [], table);
+
+  // started again, the forum changes nothing
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+
+  // a draft made afterwards, and something said of it, are kept through another start, and nothing else is touched by them
+  const made = JSON.parse(
+    forum(`
+      const { outerDraft, users } = await import("./src/db.mjs");
+      const keep = await import("./src/outer-keep.mjs");
+      const by = users.byUsername("lillian").id;
+      const first = keep.revise({ sections: [{ name: "", blocks: [{ kind: "lines", text: "ALL life springs from us." }] }] }, { userId: by });
+      const second = keep.change((doc) => ({ doc: { ...doc, sections: [...doc.sections, { key: "s" + doc.next, name: "Hestia", blocks: [] }], next: doc.next + 1 }, summary: "Added section 2 (Hestia)." }), { userId: by });
+      const note = outerDraft.notes.add({ blockKey: null, kind: "comment", body: "It begins well.", version: second.n, userId: by });
+      console.log(JSON.stringify({ first: first.n, second: second.n, note }));
+    `)
+  );
+  assert.deepEqual([made.first, made.second], [1, 2]);
+  const kept = read();
+  assert.deepEqual([kept.outer_versions.length, kept.outer_notes.length], [2, 1]);
+  assert.deepEqual(beforeDraft(kept), before, "nothing else was touched");
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept, "and they are kept through another start");
+  // a later version is added beside the earlier ones, which stay exactly as they were
+  forum(`
+    const keep = await import("./src/outer-keep.mjs");
+    keep.change((doc) => ({ doc: { ...doc, sections: doc.sections.map((section, i) => (i === 1 ? { ...section, name: "Hearth" } : section)) }, summary: "Named section 2 “Hearth”." }));
+  `);
+  const later = read();
+  assert.equal(later.outer_versions.length, 3);
+  for (const row of kept.outer_versions) assert.ok(later.outer_versions.includes(row), "an earlier version is as it was");
 });
