@@ -82,7 +82,7 @@ test("a draft handed in is given keys, in order, that nothing else in it has; wh
   assert.throws(() => draft.sound({ sections: [{ key: "s1", name: "", blocks: [{ key: "b2", kind: "lines", text: "One." }, { key: "b2", kind: "lines", text: "Two." }] }] }), draft.DraftError);
   assert.throws(() => draft.sound({ sections: [{ name: "", blocks: [{ kind: "poem", text: "One." }] }] }), draft.DraftError);
   assert.throws(() => draft.sound({ sections: [{ name: "", blocks: [{ kind: "lines", text: "   " }] }] }), draft.DraftError);
-  // the first page holds a quotation or a line, and nothing else
+  // the opening holds a quotation or a line, and nothing else
   assert.throws(() => draft.sound({ opening: { blocks: [{ kind: "passage", text: "A paragraph." }] }, sections: [] }), draft.DraftError);
 });
 
@@ -128,7 +128,7 @@ test("a block is added, reworded, moved and taken out, each as a change that say
   doc = made.doc;
   assert.deepEqual(keysOf(doc), ["opening:b1,b2", "s3:b10,b4,b5", "s6:b7,b8,b9"]);
   assert.equal(draft.moveBlock(doc, "b10", { section: "s3", after: "" }).summary, "", "moved to where it is, nothing changes");
-  // a paragraph does not go to the first page; a line does
+  // a paragraph does not go to the opening; a line does
   assert.throws(() => draft.moveBlock(doc, "b5", { section: draft.OPENING, after: "b2" }), draft.DraftError);
   assert.deepEqual(keysOf(draft.moveBlock(doc, "b10", { section: draft.OPENING, after: "b2" }).doc)[0], "opening:b1,b2,b10");
 
@@ -146,6 +146,52 @@ test("a block is added, reworded, moved and taken out, each as a change that say
   assert.equal(draft.addBlock(doc, { kind: "lines", text: "Another.", section: "s3" }).key, "b11");
   // and none of it touched the document it began from
   assert.deepEqual(first, draft.sound(small()));
+});
+
+test("a separation says nothing: it is put after a block, moved and taken out, and is never reworded", () => {
+  let doc = draft.sound(small());
+  assert.equal(draft.problem("break", ""), null);
+  assert.ok(draft.problem("break", "", draft.OPENING), "the opening is one scroll, and has none");
+
+  let made = draft.addBlock(doc, { kind: "break", text: "whatever is typed is not kept", section: "s6", after: "b7" });
+  assert.match(made.summary, /^Added a separation in section 2 \(Hestia\), after “I\. HESTIA! Find the origins of our vitality\.”$/);
+  doc = made.doc;
+  const key = made.key;
+  assert.deepEqual(draft.place(doc, key).block, { key, kind: "break", text: "" });
+  assert.deepEqual(keysOf(doc), ["opening:b1,b2", "s3:b4,b5", `s6:b7,${key},b8,b9`]);
+  assert.equal(draft.kindName("break"), "Separation");
+  assert.equal(draft.called(draft.place(doc, key).block), "a separation");
+
+  // it stands between two things that are said: not first in a section, not beside another, and not in the opening
+  assert.throws(() => draft.addBlock(doc, { kind: "break", section: "s6", after: "" }), /nothing before/);
+  assert.throws(() => draft.addBlock(doc, { kind: "break", section: "s6", after: "b7" }), /already/);
+  assert.throws(() => draft.addBlock(doc, { kind: "break", section: "s6", after: key }), /already/);
+  assert.throws(() => draft.addBlock(doc, { kind: "break", section: draft.OPENING, after: "b1" }), /opening holds/);
+  assert.throws(() => draft.moveBlock(doc, key, { section: draft.OPENING, after: "b1" }), /opening holds/);
+  // it has no words to change, and nothing that says something is made one
+  assert.throws(() => draft.editBlock(doc, key, { text: "Words." }), /says nothing/);
+  assert.throws(() => draft.editBlock(doc, "b8", { kind: "break", text: "" }), draft.DraftError);
+
+  made = draft.moveBlock(doc, key, { section: "s3", after: "b4" });
+  assert.match(made.summary, /^Moved a separation to section 1, after “ALL life springs from us\./);
+  doc = made.doc;
+  assert.deepEqual(keysOf(doc), ["opening:b1,b2", `s3:b4,${key},b5`, "s6:b7,b8,b9"]);
+  assert.match(draft.addBlock(doc, { kind: "lines", text: "After it.", section: "s3", after: key }).summary, /^Added lines “After it\.” in section 1, after a separation\.$/);
+  assert.equal(draft.changes(draft.sound(small()), doc).find((each) => each.key === key).says, "Added a separation in section 1, after “ALL life springs from us. ALL great men have…”.");
+
+  made = draft.removeBlock(doc, key);
+  assert.equal(made.summary, "Took out a separation from section 1.");
+
+  // one that an earlier forum kept as the page writes it is a separation, and is the same block it was
+  const asWritten = { key, kind: "raw", text: '<hr class="step step--break" />' };
+  const kept = draft.sound({ ...doc, sections: doc.sections.map((each) => ({ ...each, blocks: each.blocks.map((block) => (block.key === key ? asWritten : block)) })) });
+  assert.deepEqual(draft.place(kept, key).block, { key, kind: "break", text: "" });
+  const earlier = { ...doc, sections: doc.sections.map((each) => ({ ...each, blocks: each.blocks.map((block) => (block.key === key ? asWritten : block)) })) };
+  const read = onPage.read(onPage.applied(landing, doc)).doc;
+  assert.deepEqual(keysOf(draft.rekey(read, earlier)), keysOf(doc), "read off the page again, it keeps its key");
+  // handed out to whoever revises the draft, it is told what it is
+  const brief = draft.brief(draft.exported({ latest: { n: 1, doc, created_at: "2026-01-01T00:00:00.000Z", made_by: "a test", summary: "Drafted." } }));
+  assert.ok(brief.includes(`- [${key}] break`) && brief.includes("- break: a separation."));
 });
 
 test("sections are added, named, moved, and taken out only when empty", () => {
@@ -197,15 +243,66 @@ test("a document read again is the same blocks as before: by their words, and wh
 
 /* --------------------------------------------------- read off the page */
 
-test("the landing page is read as a first page and its sections, with nothing in it the draft has no kind for", () => {
+test("the landing page is read as an opening and its sections, with nothing in it the draft has no kind for", () => {
   const { doc, version } = onPage.read(landing);
   const sounded = draft.sound(doc);
-  assert.ok(sounded.opening.blocks.length >= 1, "the first page says something");
+  assert.ok(sounded.opening.blocks.length >= 1, "the opening says something");
   assert.ok(sounded.sections.length >= 1, "there are sections");
   const kinds = new Set(draft.blocksOf(sounded).map((block) => block.kind));
   assert.ok(!kinds.has("raw"), "every block of the landing page is of a kind the draft knows");
   assert.ok(sounded.opening.blocks.every((block) => draft.OPENING_KINDS.includes(block.kind)));
   assert.ok(version === null || Number.isInteger(version));
+  // a section is read a scroll at a time: each separation stands between two things that are said
+  for (const section of sounded.sections)
+    section.blocks.forEach((block, i) => {
+      if (block.kind !== "break") return;
+      assert.ok(i > 0 && i < section.blocks.length - 1, "a separation is not first or last in its section");
+      assert.notEqual(section.blocks[i - 1].kind, "break", "nor beside another");
+    });
+  // the opening is apart from the first page: the word stands alone there, and the page as it is kept writes back as it is
+  assert.ok(!/class="opening"[\s\S]*class="wordmark"/.test(landing) && /class="wordmark"[\s\S]*class="opening"/.test(landing));
+  assert.equal(onPage.applied(landing, sounded, { version }), landing, "the page is written as the draft would write it");
+});
+
+test("a page with the opening under the word on its first page, as the landing page once was, is still read and written", () => {
+  const old = [
+    "<html><body>",
+    '  <header class="folio">',
+    '    <div class="opening">',
+    '      <h1 class="wordmark">Gesserit</h1>',
+    "",
+    "      <!-- draft:opening -->",
+    '      <blockquote class="epigraph">',
+    "        <p>“A star.”</p>",
+    "        <footer>— Someone Old</footer>",
+    "      </blockquote>",
+    "",
+    '      <p class="retort">But we are not men.</p>',
+    "      <!-- /draft:opening -->",
+    "    </div>",
+    "  </header>",
+    '  <main class="manifesto">',
+    '    <div class="step--cover" aria-hidden="true"></div>',
+    "",
+    "    <!-- draft:sections -->",
+    '    <section class="chapter" id="section-1">',
+    '      <h2 class="chapter__head"><span class="chapter__number">1.</span></h2>',
+    "",
+    '      <p class="step">One thing said.</p>',
+    "",
+    '      <hr class="step step--break" />',
+    "",
+    '      <p class="step">And another.</p>',
+    "    </section>",
+    "    <!-- /draft:sections -->",
+    "  </main>",
+    "</body></html>",
+    "",
+  ].join("\n");
+  const doc = draft.sound(onPage.read(old).doc);
+  assert.deepEqual(doc.opening.blocks.map((block) => block.kind), ["quote", "lines"]);
+  assert.deepEqual(doc.sections.map((section) => section.blocks.map((block) => block.kind)), [["passage", "break", "passage"]]);
+  assert.equal(onPage.applied(old, doc), old, "and written back it is the same page, its word and its first page's stop where they were");
 });
 
 test("written into the page, the draft changes its own two parts and not a character besides, and reads back the same", () => {
@@ -235,9 +332,11 @@ test("a draft of every kind is written as the page's own elements and read back 
   const doc = draft.sound(small());
   doc.sections[0].blocks.push({ key: "b20", kind: "passage", text: "Here <script>alert(1)</script> & \"that\" is *stressed*, **strong**, and 2 \\* 3 is not." });
   doc.sections[1].blocks.push({ key: "b21", kind: "raw", text: '<figure class="step step--plate"><img src="assets/plate.png" alt="" /></figure>' });
-  doc.next = 22;
+  doc.sections[0].blocks.splice(1, 0, { key: "b22", kind: "break", text: "" });
+  doc.next = 23;
   const out = onPage.applied(landing, doc, { version: 3 });
 
+  assert.equal(out.split('<hr class="step step--break" />').length, 2, "a separation is the page's own rule between two steps");
   assert.ok(out.includes('<p class="retort">But we are not men.</p>'));
   assert.ok(out.includes("<footer>— Someone Old</footer>"));
   assert.ok(out.includes('<span class="chapter__number">2.</span>') && out.includes('<span class="chapter__name">Hestia</span>'));
@@ -252,7 +351,7 @@ test("a draft of every kind is written as the page's own elements and read back 
 
   const back = draft.rekey(onPage.read(out).doc, doc);
   assert.deepEqual(back, doc);
-  // a page with no first page or no manifesto is not one this writes into
+  // a page with no opening or no manifesto is not one this writes into
   assert.throws(() => onPage.read("<html><body><p>Not the landing page.</p></body></html>"), draft.DraftError);
 });
 
@@ -350,7 +449,7 @@ test("what is handed out to be revised names no member unless it is told how to"
 
   const brief = draft.brief(out);
   assert.match(brief, /^# The outer site, as drafted in the forum/);
-  assert.ok(brief.includes(`- [${first.key}] quote`) && brief.includes("Is this the right star?") && brief.includes("### First page (key: opening)"));
+  assert.ok(brief.includes(`- [${first.key}] quote`) && brief.includes("Is this the right star?") && brief.includes("### Opening (key: opening)"));
   // the forum's own pages name people as the page does, by being told how
   assert.equal(keep.gathered({ who: (userId, name) => name.split(" ")[0] }).notes.find((note) => note.id === id).by, "Mira");
   outerDraft.notes.remove(id, people.mira.id);
@@ -429,7 +528,8 @@ test("every member reads the draft and what is said of it; only those who edit a
   const asMember = await (await get("/outer", "mira")).text();
   const asEditor = await (await get("/outer", "edith")).text();
   assert.ok(asMember.includes(">Outer Site</a>") && asMember.includes("Suggest words") && asMember.includes("But we are not men."));
-  for (const means of ["data-edits", 'action="/outer/take"', 'action="/outer/revise"', "/edit\"", "/remove\"", 'action="/outer/sections"']) {
+  assert.ok(asMember.includes("What follows is a scroll of its own"), "a separation is shown as what it is");
+  for (const means of ["data-edits", 'action="/outer/take"', 'action="/outer/revise"', "/edit\"", "/remove\"", 'action="/outer/sections"', "Separate after this"]) {
     assert.ok(!asMember.includes(means), `a member is not shown ${means}`);
     assert.ok(asEditor.includes(means), `one who edits is shown ${means}`);
   }
@@ -499,6 +599,16 @@ test("one who edits rewords, moves, adds and takes out through the page, each as
 
   sentTo(await post(`/outer/blocks/${key}/nudge`, "edith", { way: "up" }));
   assert.equal(latest().doc.sections[0].blocks[0].key, key);
+
+  // a separation is put after a block, so that what follows is a scroll of its own; no words are suggested for one
+  const parted = /^\/outer#block-(b\d+)$/.exec(sentTo(await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })))[1];
+  assert.deepEqual(latest().doc.sections[0].blocks.slice(0, 2).map((block) => block.kind), ["refrain", "break"]);
+  assert.match(latest().summary, /^Added a separation in section 1, after “We keep the fire\./);
+  assert.equal((await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })).status, 422, "there is one there already");
+  assert.equal((await post("/outer/notes", "mira", { on: parted, kind: "suggestion", action: "reword", proposed: "Words." })).status, 422);
+  assert.equal((await post(`/outer/blocks/${parted}/edit`, "edith", { kind: "lines", text: "Words." })).status, 422);
+  sentTo(await post(`/outer/blocks/${parted}/remove`, "edith"));
+  assert.ok(!draft.place(latest().doc, parted));
 
   const before = latest().n;
   sentTo(await post(`/outer/blocks/${key}/remove`, "edith"));

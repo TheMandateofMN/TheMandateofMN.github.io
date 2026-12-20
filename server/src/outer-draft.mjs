@@ -1,11 +1,14 @@
 /*
  * The outer site as it is drafted in the forum.
  *
- * The landing page says its manifesto on a first page and in sections, and
- * each thing it says is of a kind: a paragraph, lines, a quotation, a tenet,
- * terms, a refrain. Here that is a document: the first page and the sections,
- * each a list of blocks in the order they are said in, each block its kind
- * and its words as plain text. Those who edit put the blocks in order and
+ * The landing page says its manifesto in an opening (the quotation and the
+ * line that stand under its first page) and in sections, and each thing it
+ * says is of a kind: a paragraph, lines, a quotation, a tenet, terms, a
+ * refrain. Here that is a document: the opening and the sections, each a
+ * list of blocks in the order they are said in, each block its kind and its
+ * words as plain text. A section is read a scroll at a time, and a block
+ * that says nothing, a separation, stands where one scroll of it ends and
+ * the next begins. Those who edit put the blocks in order and
  * word them; every member can say something of a block, or suggest other
  * words for it (src/routes-outer.mjs). Every change is kept as a version,
  * whole, so that any of them can be read again, compared and gone back to.
@@ -18,7 +21,7 @@
  * THE DOCUMENT
  *
  *   { format: 1, next: 41,
- *     opening:  { blocks: [Block] },                        the first page, under the word
+ *     opening:  { blocks: [Block] },                        what stands under the first page
  *     sections: [{ key: "s3", name: "Hestia", note, blocks: [Block] }] }
  *   Block = { key: "b12", kind, text, note }
  *
@@ -43,6 +46,9 @@
  *            ("Biopolitics (population-level regulation):"), what it means on
  *            the lines under it, and an empty line before the next.
  *   refrain  a line said over and over: each saying on a line.
+ *   break    a separation: no words. What follows it in its section, as far
+ *            as the next, is shown as a scroll of its own. It is added
+ *            after a block and moved like one, and is not reworded.
  *   raw      something of the page this has no kind for, kept as the HTML it
  *            is. It can be moved, and is not made or reworded here.
  *
@@ -58,7 +64,8 @@ export const FORMAT = 1;
 /** what could not be done, said so that it can be shown to whoever asked */
 export class DraftError extends Error {}
 
-/* the kinds a block can be given here, each with what it is called; "raw" is not among them, being only ever found */
+/* the kinds a block that says something can be given here, each with what it is called. "raw" is not among them, being
+   only ever found; nor is "break", which says nothing and is put in on its own */
 export const KINDS = [
   ["passage", "Paragraph"],
   ["lines", "Lines"],
@@ -68,7 +75,14 @@ export const KINDS = [
   ["refrain", "Refrain"],
 ];
 
-export const kindName = (kind) => KINDS.find(([key]) => key === kind)?.[1] ?? (kind === "raw" ? "As written" : kind);
+/* a separation: where one scroll of a section ends and the next begins */
+export const BREAK = "break";
+
+export const kindName = (kind) => KINDS.find(([key]) => key === kind)?.[1] ?? (kind === "raw" ? "As written" : kind === BREAK ? "Separation" : kind);
+
+/* the landing page's own element for a separation: one that was read as it stands, before this knew what it was, is one all the same */
+const BREAK_AS_WRITTEN = /^<hr\s+class="step step--break"\s*\/?>$/;
+export const isBreak = (block) => block.kind === BREAK || (block.kind === "raw" && BREAK_AS_WRITTEN.test(String(block.text ?? "").trim()));
 
 /* what each kind's words are to look like, said under the box they are typed in */
 export const HINTS = {
@@ -80,7 +94,7 @@ export const HINTS = {
   refrain: "Each saying of the line on a line of its own.",
 };
 
-/* the first page is read without scrolling, and holds only what it has a place for */
+/* the opening stands alone in the window under the first page, and holds only what it has a place for */
 export const OPENING = "opening";
 export const OPENING_KINDS = ["quote", "lines"];
 
@@ -162,10 +176,12 @@ const GLOSS = /^(.*?\S)\s+(\(.*\):?)$/;
  *   tenet    { numeral, name, charge: [line] }   numeral is "" where it has none
  *   lexicon  [{ term, gloss, meaning }]          gloss is "" where it has none
  *   refrain  [line]
+ *   break    "", there being nothing it says
  *   raw      the HTML as it is
  */
 export function parts(kind, text) {
   if (kind === "raw") return String(text ?? "");
+  if (kind === BREAK) return "";
   const runs = groups(text);
   if (kind === "passage")
     return runs.map((run) => {
@@ -201,6 +217,7 @@ export function parts(kind, text) {
 /** a block's words written out again from what they were taken apart into: the one way each is kept */
 export function textOf(kind, taken) {
   if (kind === "raw") return String(taken).replace(/\s+$/, "");
+  if (kind === BREAK) return "";
   if (kind === "passage") return taken.map((each) => (each.turn ? `> ${each.text}` : each.text)).join("\n\n");
   if (kind === "lines") return taken.map((run) => run.join("\n")).join("\n\n");
   if (kind === "refrain") return taken.join("\n");
@@ -220,11 +237,14 @@ export const tidyNote = (note) =>
     .replace(/-{2,}/g, "—")
     .trim();
 
+const ONLY_OPENING = "The opening holds a quotation or a line, and nothing else.";
+
 /** why a block cannot be of this kind with these words, or null if it can; `where` is the key of what it is to stand in */
 export function problem(kind, text, where = "") {
   if (kind === "raw") return String(text ?? "").trim() ? null : "There is nothing in it.";
+  if (kind === BREAK) return where === OPENING ? ONLY_OPENING : null;
   if (!KINDS.some(([key]) => key === kind)) return "Choose what kind of thing it is.";
-  if (where === OPENING && !OPENING_KINDS.includes(kind)) return "The first page holds a quotation or a line, and nothing else.";
+  if (where === OPENING && !OPENING_KINDS.includes(kind)) return ONLY_OPENING;
   const kept = tidy(kind, text);
   if (!plain(kept).trim()) return "Say what it is to say.";
   if (kept.length > MOST.text) return `Keep it under ${MOST.text} characters.`;
@@ -241,14 +261,14 @@ export const emptyDraft = () => ({ format: FORMAT, next: 1, opening: { blocks: [
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
-/** every list of blocks there is, the first page's first: { key, name, number, blocks } */
+/** every list of blocks there is, the opening's first: { key, name, number, blocks } */
 export const shelves = (doc) => [
-  { key: OPENING, name: "First page", number: 0, blocks: doc.opening.blocks },
+  { key: OPENING, name: "Opening", number: 0, blocks: doc.opening.blocks },
   ...doc.sections.map((section, i) => ({ key: section.key, name: section.name, number: i + 1, blocks: section.blocks })),
 ];
 
-/** what a section or the first page is called where it is spoken of */
-export const shelfName = (shelf) => (shelf.key === OPENING ? "the first page" : `section ${shelf.number}${shelf.name ? ` (${shelf.name})` : ""}`);
+/** what a section or the opening is called where it is spoken of */
+export const shelfName = (shelf) => (shelf.key === OPENING ? "the opening" : `section ${shelf.number}${shelf.name ? ` (${shelf.name})` : ""}`);
 
 /** where a block is: { shelf, index, block }, or undefined */
 export function place(doc, key) {
@@ -261,8 +281,9 @@ export function place(doc, key) {
 /** every block, in the order the page says them */
 export const blocksOf = (doc) => shelves(doc).flatMap((shelf) => shelf.blocks);
 
-/** how a block is named where it is spoken of: how it opens, in quotation marks */
+/** how a block is named where it is spoken of: how it opens, in quotation marks; a separation, which says nothing, as what it is */
 export function called(block, length = 48) {
+  if (isBreak(block)) return "a separation";
   const words = (block.kind === "raw" ? block.text.replace(/<[^>]*>/g, " ") : plain(block.text)).replace(/^>\s*/, "").replace(/\s+/g, " ").trim();
   const short = words.length > length ? `${words.slice(0, length).replace(/\s+\S*$/, "")}…` : words;
   // it is said inside quotation marks: its own are made the inner kind, and those at its ends left out
@@ -297,8 +318,9 @@ export function sound(given) {
   };
   const block = (each, where) => {
     if (!each || typeof each !== "object") throw new DraftError("A block is missing.");
-    const kind = String(each.kind ?? "");
-    const known = kind === "raw" || KINDS.some(([key]) => key === kind);
+    // (a separation that was kept as the page writes it is a separation)
+    const kind = isBreak(each) ? BREAK : String(each.kind ?? "");
+    const known = kind === "raw" || kind === BREAK || KINDS.some(([key]) => key === kind);
     const out = { key: null, kind, text: known ? tidyFor(kind, each.text) : String(each.text ?? "") };
     const wrong = problem(kind, out.text, where);
     if (wrong) throw new DraftError(`${called({ kind: "passage", text: String(each.text ?? "") })} cannot be kept as it is. ${wrong}`);
@@ -337,7 +359,8 @@ export function rekey(given, earlier) {
   if (!earlier) return sound(doc);
   const was = new Map();
   const put = (key, thing) => (was.get(key) ?? was.set(key, []).get(key)).push(thing);
-  for (const shelf of shelves(earlier)) for (const block of shelf.blocks) put(`b\n${block.kind}\n${block.text}`, block);
+  const saying = (block) => (isBreak(block) ? `b\n${BREAK}\n` : `b\n${block.kind}\n${block.kind === "raw" ? String(block.text).replace(/\s+$/, "") : tidy(block.kind, block.text)}`);
+  for (const shelf of shelves(earlier)) for (const block of shelf.blocks) put(isBreak(block) ? saying(block) : `b\n${block.kind}\n${block.text}`, block);
   for (const section of earlier.sections) put(`s\n${section.name}`, section);
   const taken = new Set(blocksOf(doc).concat(doc.sections).map((thing) => thing.key).filter(has));
   const same = (thing, id) => {
@@ -348,10 +371,10 @@ export function rekey(given, earlier) {
     taken.add(found.key);
     if (!thing.note && found.note) thing.note = found.note;
   };
-  for (const each of doc.opening?.blocks ?? []) same(each, `b\n${each.kind}\n${each.kind === "raw" ? String(each.text).replace(/\s+$/, "") : tidy(each.kind, each.text)}`);
+  for (const each of doc.opening?.blocks ?? []) same(each, saying(each));
   for (const section of doc.sections) {
     same(section, `s\n${String(section.name ?? "").replace(/\s+/g, " ").trim()}`);
-    for (const each of section.blocks) same(each, `b\n${each.kind}\n${each.kind === "raw" ? String(each.text).replace(/\s+$/, "") : tidy(each.kind, each.text)}`);
+    for (const each of section.blocks) same(each, saying(each));
   }
   reworded(doc, earlier, taken);
   doc.next = Math.max(doc.next ?? 1, earlier.next ?? 1);
@@ -454,7 +477,10 @@ function slot(shelf, after) {
   return index + 1;
 }
 
-const whereSaid = (shelf, index) => `${shelf.key === OPENING ? "on" : "in"} ${shelfName(shelf)}${index > 0 ? `, after ${called(shelf.blocks[index - 1])}` : shelf.blocks.length > 1 ? ", first" : ""}`;
+const whereSaid = (shelf, index) => `in ${shelfName(shelf)}${index > 0 ? `, after ${called(shelf.blocks[index - 1])}` : shelf.blocks.length > 1 ? ", first" : ""}`;
+
+/** a block that is new, as it is said in a sentence: its kind and how it opens */
+const theNew = (block) => (block.kind === BREAK ? called(block) : `${kindName(block.kind).toLowerCase()} ${called(block)}`);
 
 /** a sentence about a block, which names it by its own words: where those end a sentence, the stop after them is not said twice */
 const sentence = (said) => said.replace(/([.!?]”)\.(?= |$)/g, "$1");
@@ -474,8 +500,11 @@ export function addBlock(before, { kind, text, section, after = "", why = "" }) 
   if (wrong) throw new DraftError(wrong);
   const block = { key: `b${doc.next++}`, kind, text: tidy(kind, text) };
   const index = slot(shelf, after);
+  // a separation stands between two things that are said: one beside another, or with nothing before it, would separate nothing
+  if (kind === BREAK && (index === 0 || isBreak(shelf.blocks[index - 1]) || (shelf.blocks[index] && isBreak(shelf.blocks[index]))))
+    throw new DraftError(index === 0 ? "A separation follows something that is said: there is nothing before this one." : "There is a separation there already.");
   shelf.blocks.splice(index, 0, block);
-  return { doc, key: block.key, summary: sentence(`Added ${kindName(kind).toLowerCase()} ${called(block)} ${whereSaid(shelf, index)}.${because(why)}`) };
+  return { doc, key: block.key, summary: sentence(`Added ${theNew(block)} ${whereSaid(shelf, index)}.${because(why)}`) };
 }
 
 /**
@@ -491,8 +520,9 @@ export function editBlock(before, key, { kind, text, was, why = "" }) {
   if (has(was) && tidyFor(block.kind, was) !== block.text)
     throw new DraftError("Someone changed this block while you were writing. What you wrote is below; look at what it says now and save again if yours should replace it.");
   if (block.kind === "raw") throw new DraftError("This is kept as it is written on the page, and is not reworded here.");
+  if (block.kind === BREAK) throw new DraftError("A separation says nothing: it is moved, or taken out.");
   const to = kind || block.kind;
-  if (to === "raw") throw new DraftError("Choose what kind of thing it is.");
+  if (to === "raw" || to === BREAK) throw new DraftError("Choose what kind of thing it is.");
   const wrong = problem(to, text, shelf.key);
   if (wrong) throw new DraftError(wrong);
   const kept = tidy(to, text);
@@ -521,12 +551,12 @@ export function moveBlock(before, key, { section, after = "" }) {
   if (!found) throw new DraftError("That block is not in the draft any more.");
   if (after === key) return { doc: before, summary: "" };
   const to = shelfOf(doc, section);
-  if (to.key === OPENING && !OPENING_KINDS.includes(found.block.kind)) throw new DraftError("The first page holds a quotation or a line, and nothing else.");
+  if (to.key === OPENING && !OPENING_KINDS.includes(found.block.kind)) throw new DraftError(ONLY_OPENING);
   found.shelf.blocks.splice(found.index, 1);
   const index = slot(to, after);
   to.blocks.splice(index, 0, found.block);
   if (same(doc, before)) return { doc: before, summary: "" };
-  return { doc, summary: sentence(`Moved ${called(found.block)} ${whereSaid(to, index).replace(/^(in|on) /, "to ")}.`) };
+  return { doc, summary: sentence(`Moved ${called(found.block)} ${whereSaid(to, index).replace(/^in /, "to ")}.`) };
 }
 
 /** moves a block one place up or down, into the next section where it is at the end of its own */
@@ -664,7 +694,7 @@ export function changes(before, after) {
   for (const [key, { block, shelf, index }] of now) {
     const old = was.get(key);
     if (!old) {
-      out.push({ type: "added", key, kind: block.kind, now: block.text, says: sentence(`Added ${kindName(block.kind).toLowerCase()} ${called(block)} ${whereSaid(shelf, index)}.`) });
+      out.push({ type: "added", key, kind: block.kind, now: block.text, says: sentence(`Added ${theNew(block)} ${whereSaid(shelf, index)}.`) });
       continue;
     }
     if (old.block.kind !== block.kind)
@@ -672,7 +702,7 @@ export function changes(before, after) {
     if (old.block.text !== block.text) out.push({ type: "reworded", key, was: old.block.text, now: block.text, says: sentence(`Reworded ${called(old.block)}.`) });
     // a block is moved if it is in another section than it was, or in another order among those that stayed
     if (old.shelf.key !== shelf.key || !stays.has(key))
-      out.push({ type: "moved", key, from: old.shelf.key, to: shelf.key, says: sentence(`Moved ${called(block)} ${whereSaid(shelf, index).replace(/^(in|on) /, "to ")}.`) });
+      out.push({ type: "moved", key, from: old.shelf.key, to: shelf.key, says: sentence(`Moved ${called(block)} ${whereSaid(shelf, index).replace(/^in /, "to ")}.`) });
   }
   for (const [key, { block, shelf }] of was)
     if (!now.has(key)) out.push({ type: "removed", key, kind: block.kind, was: block.text, says: sentence(`Took out ${called(block)} from ${shelfName(shelf)}.`) });
@@ -751,7 +781,7 @@ export function brief(out) {
     [`- [${each.key}] ${each.kind}${each.note ? `  (in the page's source: ${each.note})` : ""}`, indent(each.text, "      "), said(each.key, "    ")].filter(Boolean).join("\n");
   const shelf = (each) =>
     [
-      each.key === OPENING ? `### First page (key: ${OPENING})` : `### ${each.number}. ${each.name || "(no name)"} (key: ${each.key})`,
+      each.key === OPENING ? `### Opening (key: ${OPENING})` : `### ${each.number}. ${each.name || "(no name)"} (key: ${each.key})`,
       said(each.key, ""),
       each.blocks.length ? each.blocks.map(block).join("\n\n") : "(nothing in it)",
     ]
@@ -770,7 +800,8 @@ export function brief(out) {
     "",
     "## How to read it",
     "",
-    "The landing page is a first page and numbered sections. Each holds blocks, in the order they are said in.",
+    "The landing page is the word on its first page, then an opening (a scroll of its own under that page), then",
+    "numbered sections. The opening and each section hold blocks, in the order they are said in.",
     "A block is written here as `- [key] kind` with its words indented under it. Its key never changes, and is",
     "what a comment, a suggestion or a later version knows it by. The kinds, and how the words of each are written:",
     "",
@@ -780,10 +811,14 @@ export function brief(out) {
     "- tenet: numeral and name on the first line, then the lines of its charge.",
     "- lexicon: for each term, the term with its gloss in brackets, what it means on the next line, an empty line between terms.",
     "- refrain: each saying of the line on a line.",
+    "- break: a separation. It has no words. A section is shown a scroll at a time, and a break is where one scroll of",
+    "  it ends and the next begins: what stands between two of them is shown together. One goes between two blocks",
+    "  that say something, never first or last in a section, nor beside another.",
     "- raw: HTML kept as it is on the page.",
     "",
     "In the words, `*so*` is emphasis, `**so**` is strong and `_so_` marks a term where it is defined.",
-    "The first page holds quotes and lines only, and is meant to be read without scrolling.",
+    "The opening holds quotes and lines only: it is shown alone in the window, and is meant to be read without scrolling.",
+    "So is each scroll of a section: keep what stands between two breaks to what a window holds.",
     "",
     "## The draft",
     "",

@@ -10,7 +10,7 @@
  * script (public/outer.js) adds dragging a block to where it belongs.
  */
 
-import { blocksOf, called, HINTS, kindName, KINDS, MOST, OPENING, OPENING_KINDS, parts, shelves } from "./outer-draft.mjs";
+import { blocksOf, BREAK, called, HINTS, isBreak, kindName, KINDS, MOST, OPENING, OPENING_KINDS, parts, shelves } from "./outer-draft.mjs";
 import { inlineHtml } from "./outer-page.mjs";
 import { escapeHtml, timeTag } from "./render.mjs";
 import { csrfField, html, may, notice, page, plural, raw } from "./views.mjs";
@@ -24,9 +24,13 @@ const paragraphs = (body) => String(body).split(/\n{2,}/).map((each) => html`<p>
 const rows = (list) => raw(list.map((row) => inlineHtml(row)).join("<br>"));
 
 /** a block as it is read: set as the kind of thing it is */
-export function shown(kind, text) {
+export function shown(given, text) {
+  // (a separation that an earlier forum kept as the page writes it is shown as the separation it is)
+  const kind = isBreak({ kind: given, text }) ? BREAK : given;
   const taken = parts(kind, text);
   if (kind === "raw") return html`<pre class="outer-said outer-said--raw"><code>${taken}</code></pre>`;
+  // a separation says nothing: it is shown as the rule it is, with what it does
+  if (kind === BREAK) return html`<p class="outer-said outer-said--break"><span>What follows is a scroll of its own</span></p>`;
   if (kind === "passage")
     return html`<div class="outer-said outer-said--passage">${taken.map((each) => html`<p ${each.turn && raw('class="outer-said__turn"')}>${words(each.text)}</p>`)}</div>`;
   if (kind === "lines") return html`<div class="outer-said outer-said--lines">${taken.map((group) => html`<p>${rows(group)}</p>`)}</div>`;
@@ -137,19 +141,25 @@ const sayForm = (session, on, id) => html`<form class="outer-form" method="post"
  * One block of the draft: what it says, set as what it is; what is said of it; and under it what
  * can be done. Everyone can comment on it and suggest other words for it. Those who edit can
  * reword it or say it is another kind of thing, move it a place up or down (or drag it, by the
- * handle the page's script shows), and take it out. `typed` is what was typed for this block and
- * could not be kept, to be shown again in the form it was typed in.
+ * handle the page's script shows), take it out, and put a separation after it, so that what
+ * follows it in its section is a scroll of its own. A separation is a block too, which says
+ * nothing: it is moved and taken out, and no words are suggested for it. `typed` is what was
+ * typed for this block and could not be kept, to be shown again in the form it was typed in.
  */
 function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
   const name = called(block, 40);
   const mine = typed?.key === block.key ? typed : null;
-  const fixed = block.kind === "raw";
+  const apart = isBreak(block);
+  const fixed = block.kind === "raw" || apart;
   const tools = `tools-${block.key}`;
+  // a separation goes after what says something, in a section, where there is none already
+  const next = shelf.blocks[shelf.blocks.indexOf(block) + 1];
+  const separable = edits && !apart && shelf.key !== OPENING && next && !isBreak(next);
   return html`<li class="outer-block outer-block--${block.kind}" id="block-${block.key}" data-key="${block.key}" data-kind="${block.kind}">
     <div class="outer-block__row">
       ${edits && html`<button class="outer-block__grip" type="button" data-grip aria-label="Move ${name}: drag it, or use the arrow keys" hidden><span aria-hidden="true">⠿</span></button>`}
       <div class="outer-block__said" data-typed>${shown(block.kind, block.text)}</div>
-      <span class="outer-block__kind">${kindName(block.kind)}</span>
+      <span class="outer-block__kind">${kindName(apart ? BREAK : block.kind)}</span>
     </div>
     ${block.note && html`<p class="outer-block__source hint">In the page’s source: ${block.note}</p>`}
     ${notesOf({ session, notes, doc, edits })}
@@ -175,7 +185,9 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
       ${edits &&
       html`<details class="outer-tool" name="${tools}" ${mine?.form === "edit" && raw("open")}>
         <summary>Edit</summary>
-        ${fixed
+        ${apart
+          ? html`<p class="hint">A separation: the landing page shows a section a scroll at a time, and what follows this, as far as the next separation, is a scroll of its own. Move it to where one scroll should end, or take it out to join the two.</p>`
+          : fixed
           ? html`<p class="hint">This is kept as it is written on the landing page, which the draft has no kind for. It can be moved or taken out, and is reworded in the page itself.</p>`
           : html`<form class="outer-form" method="post" action="/outer/blocks/${block.key}/edit">
               ${csrfField(session)}<input type="hidden" name="was" value="${block.text}" />
@@ -194,6 +206,12 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
             <button class="link link--quiet" type="submit" name="way" value="up">Move up</button>
             <button class="link link--quiet" type="submit" name="way" value="down">Move down</button>
           </form>
+          ${separable &&
+          html`<form method="post" action="/outer/blocks">
+            ${csrfField(session)}<input type="hidden" name="section" value="${shelf.key}" /><input type="hidden" name="kind" value="${BREAK}" />
+            <input type="hidden" name="after" value="${block.key}" />
+            <button class="link link--quiet" type="submit" title="What follows this in its section becomes a scroll of its own">Separate after this</button>
+          </form>`}
           <form method="post" action="/outer/blocks/${block.key}/remove">
             ${csrfField(session)}
             <button class="link link--danger" type="submit" data-confirm="Take ${name} out of the draft? The versions before this one keep it.">Take out</button>
@@ -207,7 +225,7 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
 /* ----------------------------------------------------------- a section */
 
 /**
- * The first page or a section: its name, its blocks in order, what is said of it as a whole
+ * The opening or a section: its name, its blocks in order, what is said of it as a whole
  * (where a suggestion to add something to it is made), and for those who edit the way to add a
  * block to it, to name it, to move it and to take it out when it is empty.
  */
@@ -238,8 +256,10 @@ function shelfPart({ session, shelf, doc, about, edits, typed }) {
   };
   return html`<section class="outer-shelf" id="shelf-${id}" data-shelf="${shelf.key}">
     <header class="outer-shelf__head">
-      <h2 class="outer-shelf__name">${first ? "First page" : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name || html`<span class="outer-shelf__unnamed">No name</span>`}`}</h2>
-      ${first && html`<p class="hint">Read without scrolling: a quotation and a line, under the word.</p>`}
+      <h2 class="outer-shelf__name">${first ? "Opening" : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name || html`<span class="outer-shelf__unnamed">No name</span>`}`}</h2>
+      ${first
+        ? html`<p class="hint">The scroll under the first page, alone in the window: a quotation, and the line that answers it.</p>`
+        : html`<p class="hint">Read a scroll at a time: what stands between two separations is shown together.</p>`}
     </header>
     <ol class="outer-blocks" data-blocks>
       ${shelf.blocks.map((block) => blockItem({ session, block, shelf, doc, notes: about.get(block.key) ?? [], edits, typed }))}
@@ -250,7 +270,7 @@ function shelfPart({ session, shelf, doc, about, edits, typed }) {
       ${edits && adding({ suggests: false, label: "Add a block", open: mine?.form === "add" })}
       ${adding({ suggests: true, label: edits ? "Suggest a block" : "Suggest something to add here", open: mine?.form === "propose" })}
       <details class="outer-tool" name="tools-${id}">
-        <summary>Comment on ${first ? "the first page" : "this section"}</summary>
+        <summary>Comment on ${first ? "the opening" : "this section"}</summary>
         ${sayForm(session, shelf.key, id)}
       </details>
       ${edits &&
@@ -469,7 +489,7 @@ export function outerVersionPage({ session, version, latest, published, changed,
             html`<section class="outer-shelf">
               <header class="outer-shelf__head">
                 <h2 class="outer-shelf__name">
-                  ${shelf.key === OPENING ? "First page" : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name}`}
+                  ${shelf.key === OPENING ? "Opening" : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name}`}
                 </h2>
               </header>
               <ol class="outer-blocks">
@@ -478,7 +498,7 @@ export function outerVersionPage({ session, version, latest, published, changed,
                     html`<li class="outer-block outer-block--${block.kind}">
                       <div class="outer-block__row">
                         <div class="outer-block__said" data-typed>${shown(block.kind, block.text)}</div>
-                        <span class="outer-block__kind">${kindName(block.kind)}</span>
+                        <span class="outer-block__kind">${kindName(isBreak(block) ? BREAK : block.kind)}</span>
                       </div>
                     </li>`
                 )}

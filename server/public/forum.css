@@ -10861,6 +10861,25 @@ textarea.sheet-form__notes {
   margin: 0 0 0.55rem 1.4rem;
 }
 
+/* a separation: a rule across the block, with what it does said in the middle of it */
+.outer-said--break {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 0.72em;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.outer-said--break::before,
+.outer-said--break::after {
+  content: "";
+  flex: 1 1 0;
+  border-top: 1px solid currentColor;
+  opacity: 0.45;
+}
+
 .outer-said--raw {
   overflow: auto;
   max-height: 14rem;
