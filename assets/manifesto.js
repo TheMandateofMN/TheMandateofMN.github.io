@@ -2,7 +2,7 @@
  * The landing page's one script: it stages the manifesto.
  *
  * index.html holds the manifesto as plain text, in sections (.chapter) made of steps (.step):
- * a paragraph, the quotation, one of the three tenets, the entries of a dictionary, and so on;
+ * a paragraph, a few lines, a quotation, one of the three tenets, the entries of a dictionary, and so on;
  * styles.css sets each kind as what it is. Left alone, the page is the cover
  * with that text under it, read by scrolling. This script keeps the page scrolling exactly so,
  * a window's height to each step, but hides the text where it lies and letters the step the
@@ -97,12 +97,15 @@
     toc.setAttribute("aria-label", "Contents");
     const list = make("ol", "toc__list");
     const marks = []; // one for each stop, in order
+    let ticks = 0; // how many ticks' height they come to together
     const entry = (i, kind, number, name, spoken) => {
       const item = make("li", `toc__item${kind ? ` toc__item--${kind}` : ""}`);
       const link = make("a", "toc__link");
       const { el, chapter } = stops[i];
       link.href = i ? `#${el.id || chapter.id}` : "#";
       link.dataset.stop = i;
+      // how tall it stands on the line, in ticks: styles.css makes a section's two and a bit, and a tenet's one and a half
+      ticks += kind === "chapter" || kind === "home" ? 2.3 : kind === "tenet" ? 1.45 : 1;
       if (number) link.append(Object.assign(make("span", "toc__number"), { textContent: number }));
       if (name) link.append(Object.assign(make("span", "toc__name"), { textContent: name }));
       if (spoken) link.setAttribute("aria-label", spoken);
@@ -130,6 +133,8 @@
       }
     }
     toc.append(list);
+    // however many steps the text is given, the line is as tall as the window has room for: a tick is that, shared out
+    toc.style.setProperty("--ticks", ticks.toFixed(2));
     document.body.append(stage, toc);
 
     /* ---- layers: what is lettered on the stage ---- */
@@ -143,9 +148,10 @@
       let open = false; // whether the last word so far has nothing after it yet, not even a space
       for (const text of texts) {
         const set = document.createDocumentFragment();
-        for (const run of text.data.split(/(\s+)/)) {
+        // (a space that is written not to be broken at is not one of these: what it joins stays one word)
+        for (const run of text.data.split(/([ \t\n\r\f]+)/)) {
           if (!run) continue;
-          if (/^\s+$/.test(run)) {
+          if (/^[ \t\n\r\f]+$/.test(run)) {
             set.append(" ");
             open = false;
             continue;
@@ -178,9 +184,10 @@
       // what kind of step it is, as the page says (step--quote, step--lexicon…); a paragraph that says nothing of itself is text
       const kind = (from.className.match(/(?:^|\s)step--([a-z]+)/) || [])[1] || "text";
       const el = make("div", `layer peel layer--${kind}`);
-      // a short passage is not set as a paragraph but as a line in the middle of the page, larger the shorter it is
+      // a short passage is not set as a paragraph but as a line in the middle of the page, larger the shorter it is;
+      // and so is what the page says is to be read a line at a time, however long
       const length = from.textContent.trim().replace(/\s+/g, " ").length;
-      const brief = kind === "text" && length <= BRIEF;
+      const brief = kind === "lines" || (kind === "text" && length <= BRIEF);
       if (brief) el.classList.add("layer--brief");
       if (brief && length <= LINE) el.classList.add("layer--line");
       if (from.matches("p, dl")) {

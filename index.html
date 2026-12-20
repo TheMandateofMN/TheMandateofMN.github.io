@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=41" />
+    <link rel="stylesheet" href="styles.css?v=42" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       paragraph at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=4"></script>
+    <script src="assets/manifesto.js?v=5"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -61,15 +61,20 @@
 
     <!--
       The manifesto. Each .chapter is a section with an arabic numeral; each .step inside it is
-      what is shown at one time, and is set according to what it is:
-        a paragraph (p.step), or a passage of several (a div.step with a p for each), the first of
-          a section opening on a large capital, and a short one set as lines in the middle of the
-          page. In a passage, a paragraph it turns on (a verdict, a question) is p.turn, and is set
-          apart, stepped in from the rest;
-        the quotation (.step--quote) and the three tenets with roman numerals (.step--tenet);
+      what is shown at one time, and is kept short: one thing said, and then the next. A step is
+      set according to what it is:
+        a paragraph (p.step), or a passage of several (a div.step with a p for each). A short one
+          is set as lines in the middle of the page, and a longer one as a paragraph, which opens
+          on a large capital where it is the first of its section. In a passage, a paragraph it
+          turns on (a verdict, a question) is p.turn, and is set apart, stepped in from the rest;
+        what is said a line at a time (.step--lines): each <span> in it is a line of its own, and
+          each p a group of them;
+        a quotation (.step--quote), with whose it is in its <footer>, and the three tenets with
+          roman numerals (.step--tenet);
         terms and what they mean (.step--lexicon), set as the entries of a dictionary;
-        a paragraph that goes on to quote someone (.step--cited), the quotation set apart under it;
         a line said over and over (.step--refrain), each saying of it on a line of its own.
+      (A paragraph that goes on to quote someone can also be one step, .step--cited, with the
+      quotation in a blockquote under it.)
       A term is in <dfn> where it is first said what it means. To change the text, change it here:
       the script reads it from this page.
     -->
@@ -80,35 +85,56 @@
       <section class="chapter" id="section-1">
         <h2 class="chapter__head"><span class="chapter__number">1.</span></h2>
 
-        <p class="step">
-          ALL life springs from us. ALL great men have mothers. Hence the creation of a sisterhood: a religious order, a
-          body of thought, a school of thought, a school.
+        <blockquote class="step step--quote">
+          <p>“Alas, the time is coming when man will no longer give birth to a star…</p>
+          <p>
+            ‘What is love? What is creation? What is longing? What is a star?’—thus asks the last man, and he
+            blinks.&nbsp;…
+          </p>
+          <p>‘We have invented happiness’—say the last men, and they blink.”</p>
+          <footer>— Friedrich Nietzsche</footer>
+        </blockquote>
+
+        <p class="step step--lines">But we are not men.</p>
+
+        <p class="step step--lines">
+          <span>ALL life springs from us.</span>
+          <span>ALL great men have mothers.</span>
         </p>
 
-        <div class="step">
+        <div class="step step--lines">
+          <p>Hence the creation of a sisterhood:</p>
           <p>
-            The concept of <dfn>Machinic Desire</dfn> (Moloch, the devil, and so forth) is a force that acts on and is
-            enabled by humans, to ultimately serve capitalism and the machine God. Capital is a metaphor for value, not
-            value in and of itself.
-          </p>
-          <p>
-            We propose its counterforce: <dfn>Machinic Love</dfn>, a force in the universe that specifically drives
-            biological life and enables complexity despite being massively inefficient.
+            <span>a religious order,</span>
+            <span>a body of thought,</span>
+            <span>a school of thought,</span>
+            <span>a school.</span>
           </p>
         </div>
+
+        <p class="step">
+          The concept of <dfn>Machinic Desire</dfn> (Moloch, the devil, and so forth) is a force that acts on and is
+          enabled by humans, to ultimately serve capitalism and the machine God.
+        </p>
+
+        <p class="step">Capital is a metaphor for value, not value in and of itself.</p>
+
+        <p class="step">
+          We propose its counterforce: <dfn>Machinic Love</dfn>, a force in the universe that specifically drives
+          biological life and enables complexity despite being massively inefficient.
+        </p>
 
         <p class="step">
           So many of the social, spiritual, familial, and other structures that we used to have were specifically in
           service of nurturing the counterforce to Machinic Desire.
         </p>
 
-        <div class="step">
-          <p>
-            As society careens towards apocalypse, those responsible weep or speak brazenly of wiping out all human
-            meaning.
-          </p>
-          <p class="turn">Would we really rather commit civilizational suicide than look at the problem?</p>
-        </div>
+        <p class="step">
+          As society careens towards apocalypse, those responsible weep or speak brazenly of wiping out all human
+          meaning.
+        </p>
+
+        <p class="step">Would we really rather commit civilizational suicide than look at the problem?</p>
 
         <blockquote class="step step--quote">
           <p>
@@ -145,11 +171,15 @@
       <section class="chapter" id="section-2">
         <h2 class="chapter__head"><span class="chapter__number">2.</span> <span class="chapter__name">Hestia</span></h2>
 
+        <p class="step step--lines">Beautiful ideas always win.</p>
+
+        <p class="step">
+          The idea or concept of democracy is more beautiful to most humans than the idea of authoritarianism.
+        </p>
+
+        <p class="step">Therefore, despite being less reasonable and efficient, it persists against all odds.</p>
+
         <div class="step">
-          <p>
-            Beautiful ideas always win. The idea or concept of democracy is more beautiful to most humans than the idea of
-            authoritarianism. Therefore, despite being less reasonable and efficient, it persists against all odds.
-          </p>
           <p>Biological life existing at all seems at odds with the violent, desolate nature of the universe.</p>
           <p class="turn">And yet it persists and even thrives.</p>
         </div>
@@ -179,14 +209,20 @@
           </div>
         </dl>
 
-        <div class="step">
-          <p>Nature and artifice is a false dichotomy. Consider Nature and Nurture.</p>
-          <p>
-            As I ask around me what people think the purpose or nature of art, beauty, and the like is, I realize many have
-            forgotten. Either we have simply forgotten, or we cannot summon the personal or political will to install any
-            updates or anti-virals.
-          </p>
-        </div>
+        <p class="step step--lines">
+          <span>Nature and artifice is a false dichotomy.</span>
+          <span>Consider Nature and Nurture.</span>
+        </p>
+
+        <p class="step">
+          As I ask around me what people think the purpose or nature of art, beauty, and the like is, I realize many have
+          forgotten.
+        </p>
+
+        <p class="step">
+          Either we have simply forgotten, or we cannot summon the personal or political will to install any updates or
+          anti-virals.
+        </p>
 
         <p class="step">Aesthetic oppression of the soul is real.</p>
 
@@ -211,19 +247,18 @@
           <p class="turn">This is not true.</p>
         </div>
 
-        <div class="step step--cited">
+        <p class="step">
+          Right now our specific problem is the AI situation spiraling out of control, in large part due to a lack of
+          leadership.
+        </p>
+
+        <blockquote class="step step--quote">
           <p>
-            Right now our specific problem is the AI situation spiraling out of control, in large part due to a lack of
-            leadership.
+            “The Bene Gesserit’s ideology, training, and role in the Imperium are closely tied to humanity’s reaction
+            against artificial intelligence and ‘thinking machines,’ though they also pursue their own political and
+            genetic agenda.”
           </p>
-          <blockquote>
-            <p>
-              “The Bene Gesserit’s ideology, training, and role in the Imperium are closely tied to humanity’s reaction
-              against artificial intelligence and ‘thinking machines,’ though they also pursue their own political and
-              genetic agenda.”
-            </p>
-          </blockquote>
-        </div>
+        </blockquote>
 
         <p class="step">Generation Z is the first group of humans to be raised primarily by atheists.</p>
 
@@ -232,21 +267,64 @@
           unwieldy.
         </p>
 
+        <p class="step">We must rewrite our history and compose our future.</p>
+
+        <p class="step">
+          We must remember where we came from and decide where we want to go: design who and what we want to be.
+        </p>
+
         <div class="step">
-          <p>We must rewrite our history and compose our future.</p>
+          <p>The concept of the feminine was once tied to the animal.</p>
           <p>
-            We must remember where we came from and decide where we want to go: design who and what we want to be.
+            Now it is defined both by technologically overcoming the body and by returning to the body, embodying.
           </p>
         </div>
 
-        <div class="step">
-          <p>
-            The concept of the feminine was once tied to the animal. Now it is defined both by technologically overcoming
-            the body and by returning to the body, embodying.
-          </p>
-          <p class="turn">Designing one’s own body.</p>
-          <p class="turn">Designing one’s own soul.</p>
-        </div>
+        <p class="step step--lines">
+          <span>Designing one’s own body.</span>
+          <span>Designing one’s own soul.</span>
+        </p>
+      </section>
+
+      <!-- the close: one paragraph, shown a sentence at a time -->
+      <section class="chapter" id="section-5">
+        <h2 class="chapter__head"><span class="chapter__number">5.</span></h2>
+
+        <p class="step">
+          Darwin’s favorite children have colonized the globe, but in his civilized solipsism man has forgotten
+          wilderness, and destroyed the raw material from which his future could be constructed.
+        </p>
+
+        <p class="step">
+          As domestication breeds demise, the great women of history must forge mankind’s path through this evolutionary
+          bottleneck.
+        </p>
+
+        <p class="step step--lines">
+          <span>Let us contend with the origins of our vitality,</span>
+          <span>awaken our biopolitical sovereignty,</span>
+          <span>and enter the evolutionary loop as active agents</span>
+          <span>shaping the course this species takes.</span>
+        </p>
+
+        <!-- one sentence, said in two breaths -->
+        <p class="step">
+          There is no ambition more exhilarating, more noble, than that of steering the composition of the future
+          population,
+        </p>
+
+        <p class="step step--lines">
+          <span>
+            whether directly through the development of technologies of human augmentation and the cultivation of
+            younger generations,
+          </span>
+          <span>or indirectly, through the sexual selection of traits judged worthy in men.</span>
+        </p>
+
+        <p class="step step--lines">
+          <span>This is female futurism;</span>
+          <span>This is Bene Gesserit thought.</span>
+        </p>
       </section>
     </main>
   </body>
