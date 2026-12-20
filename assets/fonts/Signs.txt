@@ -1,10 +1,11 @@
-Signs-hieroglyphs.woff2, Signs-han.woff2, Signs-runic.woff2, Signs-symbols.woff2, Signs-greek.woff2
+Signs-hieroglyphs.woff2, Signs-seal.woff2, Signs-han.woff2, Signs-runic.woff2, Signs-symbols.woff2,
+Signs-greek.woff2
 
 The signs set over some steps of the landing page's manifesto (assets/fonts/signs.css). Each file
-is a handful of glyphs cut from an open-licensed face, with the face's own copyright and licence
-notices kept inside it, and nothing else changed:
+but one is a handful of glyphs cut from an open-licensed face, with the face's own copyright and
+licence notices kept inside it, and nothing else changed:
 
-  Signs-hieroglyphs.woff2   U+13079 U+13124 U+131FC U+132F9 U+133DE
+  Signs-hieroglyphs.woff2   U+13079 U+13080 U+13124 U+131FC U+132F9 U+133DE
       from Noto Sans Egyptian Hieroglyphs. Copyright 2022 The Noto Project Authors
       (https://github.com/notofonts/egyptian-hieroglyphs). SIL Open Font License 1.1.
   Signs-han.woff2           U+5973 U+611B U+6B32, at weight 500
@@ -21,6 +22,16 @@ notices kept inside it, and nothing else changed:
       License 1.1.
 
 The licence's text is in OFL-Noto.txt (and, for EB Garamond, OFL.txt).
+
+The one that is not cut from a face:
+
+  Signs-seal.woff2          U+5973 U+611B U+6B32 U+6BCD U+706B (woman, love, desire, mother, fire)
+      Chinese characters in small seal script, each in the form the Shuowen Jiezi (about A.D. 100)
+      gives it, from the drawings Wikimedia Commons keeps of them ("<character>-seal.svg", of its
+      ancient Chinese characters project; public domain). Each drawing is set in the font as it
+      is, made one height. To add one: fetch its drawing from Commons and set it the same way
+      (fontTools' SVGPath into a FontBuilder font), and add its number to the file's range in
+      signs.css.
 
 To add a sign: cut it with fontTools from a face that has it (pyftsubset <face> --unicodes=U+XXXX
 --flavor=woff2 --layout-features= --no-hinting, with the signs already in that file), and add its
