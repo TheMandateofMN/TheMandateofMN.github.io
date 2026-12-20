@@ -64,7 +64,7 @@ None are needed on your own machine. On Fly.io they are already set, in `fly.tom
 
 | Setting | Default | What it is |
 |---|---|---|
-| `PUBLIC_URL` | none | Where members reach the forum, e.g. `https://forum.gesserit.org`. Set it on the server; leave it out locally. |
+| `PUBLIC_URL` | none | Where members reach the forum, e.g. `https://gesserit-forum.fly.dev`. The links the forum hands out (an invitation's) are made with it, so it must be an address that answers. Set it on the server; leave it out locally. |
 | `TRUST_PROXY` | off | How the forum learns a visitor's address behind a proxy, for the limit on wrong passwords. `1` behind Caddy or nginx; `Fly-Client-IP` on Fly.io. |
 | `PORT`, `HOST` | `8787`, `127.0.0.1` | Where it listens. |
 | `DATA_DIR` | `server/data` | Where the database, pictures and PDFs are kept. |
@@ -422,6 +422,8 @@ fly certs add forum.gesserit.org
 ```
 
 That prints the DNS record to add wherever gesserit.org's DNS is kept (a `CNAME` from `forum` to `gesserit-forum.fly.dev`). `fly certs check forum.gesserit.org` says when the certificate is ready. Both addresses work from then on.
+
+`PUBLIC_URL` in `fly.toml` is the address the forum makes its links with, an invitation's link among them, so it must be one that answers: it is `https://gesserit-forum.fly.dev` now. Change it to `https://forum.gesserit.org` only once that certificate is ready, and deploy; set before then, every invitation handed out leads nowhere.
 
 Each update:
 
