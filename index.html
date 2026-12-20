@@ -14,15 +14,17 @@
     <meta name="referrer" content="same-origin" />
     <link rel="preload" href="assets/fonts/CormorantGaramond-Roman-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
+    <!-- the few signs that stand over some steps of the manifesto, which no one face has: see assets/fonts/Signs.txt -->
+    <link rel="stylesheet" href="assets/fonts/signs.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=42" />
+    <link rel="stylesheet" href="styles.css?v=43" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       paragraph at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=5"></script>
+    <script src="assets/manifesto.js?v=6"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -75,6 +77,11 @@
         a line said over and over (.step--refrain), each saying of it on a line of its own.
       (A paragraph that goes on to quote someone can also be one step, .step--cited, with the
       quotation in a blockquote under it.)
+      Over some steps stands a sign (.sign): a hieroglyph, a Chinese character, a rune, a Greek
+      letter or a symbol that says the step in one mark. It is the first thing in its step (a
+      span in a paragraph, a p of its own elsewhere), is not read aloud, and says what it is
+      when it is pointed at. The few signs there are have a face of their own
+      (assets/fonts/signs.css): a new one must be added there too.
       A term is in <dfn> where it is first said what it means. To change the text, change it here:
       the script reads it from this page.
     -->
@@ -86,6 +93,7 @@
         <h2 class="chapter__head"><span class="chapter__number">1.</span></h2>
 
         <blockquote class="step step--quote">
+          <p class="sign" aria-hidden="true" title="Egyptian hieroglyph: a star">𓇼</p>
           <p>“Alas, the time is coming when man will no longer give birth to a star…</p>
           <p>
             ‘What is love? What is creation? What is longing? What is a star?’—thus asks the last man, and he
@@ -95,9 +103,10 @@
           <footer>— Friedrich Nietzsche</footer>
         </blockquote>
 
-        <p class="step step--lines">But we are not men.</p>
+        <p class="step step--lines"><span class="sign" aria-hidden="true" title="女: woman">女</span> But we are not men.</p>
 
         <p class="step step--lines">
+          <span class="sign" aria-hidden="true" title="Egyptian hieroglyph: the ankh, life">𓋹</span>
           <span>ALL life springs from us.</span>
           <span>ALL great men have mothers.</span>
         </p>
@@ -113,6 +122,7 @@
         </div>
 
         <p class="step">
+          <span class="sign" aria-hidden="true" title="欲: desire">欲</span>
           The concept of <dfn>Machinic Desire</dfn> (Moloch, the devil, and so forth) is a force that acts on and is
           enabled by humans, to ultimately serve capitalism and the machine God.
         </p>
@@ -120,6 +130,7 @@
         <p class="step">Capital is a metaphor for value, not value in and of itself.</p>
 
         <p class="step">
+          <span class="sign" aria-hidden="true" title="愛: love">愛</span>
           We propose its counterforce: <dfn>Machinic Love</dfn>, a force in the universe that specifically drives
           biological life and enables complexity despite being massively inefficient.
         </p>
@@ -137,6 +148,7 @@
         <p class="step">Would we really rather commit civilizational suicide than look at the problem?</p>
 
         <blockquote class="step step--quote">
+          <p class="sign" aria-hidden="true" title="The rune raido: the road, a journey">ᚱ</p>
           <p>
             “I see possible futures all at once, and in so many futures, our enemies prevail, but I do see a way. There is
             a narrow way through.”
@@ -145,6 +157,7 @@
         </blockquote>
 
         <section class="step step--tenet" id="tenet-1">
+          <p class="sign" aria-hidden="true" title="The alchemists’ sign for fire: the hearth">🜂</p>
           <h3 class="tenet__title"><span class="tenet__number">I.</span> <span class="tenet__name">HESTIA!</span></h3>
           <p class="tenet__charge">
             <span>Find the origins of our vitality.</span>
@@ -153,6 +166,7 @@
         </section>
 
         <section class="step step--tenet" id="tenet-2">
+          <p class="sign" aria-hidden="true" title="Egyptian hieroglyph: the eye, open">𓁹</p>
           <h3 class="tenet__title"><span class="tenet__number">II.</span> <span class="tenet__name">THE SLEEPER MUST</span></h3>
           <p class="tenet__charge">
             <span>Awaken our biopolitical sovereignty.</span>
@@ -161,6 +175,7 @@
         </section>
 
         <section class="step step--tenet" id="tenet-3">
+          <p class="sign" aria-hidden="true" title="Crossed swords">⚔</p>
           <h3 class="tenet__title"><span class="tenet__number">III.</span> <span class="tenet__name">HOLY WAR.</span></h3>
           <p class="tenet__charge">
             <span>Shape the course of the species.</span>
@@ -171,7 +186,7 @@
       <section class="chapter" id="section-2">
         <h2 class="chapter__head"><span class="chapter__number">2.</span> <span class="chapter__name">Hestia</span></h2>
 
-        <p class="step step--lines">Beautiful ideas always win.</p>
+        <p class="step step--lines"><span class="sign" aria-hidden="true" title="Egyptian hieroglyph nefer: beautiful, good">𓄤</span> Beautiful ideas always win.</p>
 
         <p class="step">
           The idea or concept of democracy is more beautiful to most humans than the idea of authoritarianism.
@@ -185,6 +200,7 @@
         </div>
 
         <p class="step">
+          <span class="sign" aria-hidden="true" title="The rune berkanan, the birch: birth, and the mother">ᛒ</span>
           The most important jobs (mother, teacher, shepherds of life) are some of the worst compensated or understood.
         </p>
       </section>
@@ -210,6 +226,7 @@
         </dl>
 
         <p class="step step--lines">
+          <span class="sign" aria-hidden="true" title="Yin and yang: two that are one">☯</span>
           <span>Nature and artifice is a false dichotomy.</span>
           <span>Consider Nature and Nurture.</span>
         </p>
@@ -224,7 +241,7 @@
           anti-virals.
         </p>
 
-        <p class="step">Aesthetic oppression of the soul is real.</p>
+        <p class="step"><span class="sign" aria-hidden="true" title="Psi, for psyche: the soul">Ψ</span> Aesthetic oppression of the soul is real.</p>
 
         <div class="step">
           <p>Economic incentives in art have hollowed out the artistic class, the priest caste.</p>
@@ -267,7 +284,7 @@
           unwieldy.
         </p>
 
-        <p class="step">We must rewrite our history and compose our future.</p>
+        <p class="step"><span class="sign" aria-hidden="true" title="Egyptian hieroglyph: the scribe’s palette, writing">𓏞</span> We must rewrite our history and compose our future.</p>
 
         <p class="step">
           We must remember where we came from and decide where we want to go: design who and what we want to be.
@@ -322,6 +339,7 @@
         </p>
 
         <p class="step step--lines">
+          <span class="sign" aria-hidden="true" title="The sign of Venus: female">♀</span>
           <span>This is female futurism;</span>
           <span>This is Bene Gesserit thought.</span>
         </p>

@@ -1,0 +1,58 @@
+/*
+ * The signs that stand over some steps of the manifesto: a hieroglyph, a character, a rune, a
+ * Greek letter or a symbol. Few devices have a face for all of these, so the few that are used
+ * are kept here, each cut from an open-licensed face and packed with nothing else in it (see
+ * Signs.txt for whose they are). They are one family to the page, "Gesserit Signs", and a
+ * browser fetches only the files whose signs the page uses. To add a sign, add it to the file
+ * of its kind (Signs.txt says how) and to the range below.
+ */
+
+/* Egyptian hieroglyphs: star, ankh, eye, nefer, the scribe's palette */
+@font-face {
+  font-family: "Gesserit Signs";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("Signs-hieroglyphs.woff2") format("woff2");
+  unicode-range: U+13079, U+13124, U+131FC, U+132F9, U+133DE;
+}
+
+/* Chinese characters: woman, desire, love */
+@font-face {
+  font-family: "Gesserit Signs";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("Signs-han.woff2") format("woff2");
+  unicode-range: U+5973, U+611B, U+6B32;
+}
+
+/* runes: raido, berkanan */
+@font-face {
+  font-family: "Gesserit Signs";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("Signs-runic.woff2") format("woff2");
+  unicode-range: U+16B1, U+16D2;
+}
+
+/* symbols: the female sign, crossed swords, yin and yang, the alchemists' fire */
+@font-face {
+  font-family: "Gesserit Signs";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("Signs-symbols.woff2") format("woff2");
+  unicode-range: U+2640, U+2694, U+262F, U+1F702;
+}
+
+/* Greek: capital psi (Cormorant Garamond has no Greek) */
+@font-face {
+  font-family: "Gesserit Signs";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("Signs-greek.woff2") format("woff2");
+  unicode-range: U+03A8;
+}

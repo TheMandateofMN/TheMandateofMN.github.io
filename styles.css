@@ -409,6 +409,29 @@ body {
   padding-left: 4.8em;
 }
 
+/*
+ * A sign over a step: a hieroglyph, a character, a rune, a Greek letter or a symbol, alone on a
+ * line over what is said, larger than it and in the colour of a section's numeral. It is set in
+ * the few signs kept for it (assets/fonts/signs.css), at the same size whatever size the words
+ * under it are, and stands where they do: in the middle over lines, at the left over a paragraph.
+ */
+.sign {
+  display: block;
+  margin: 0 0 0.3em;
+  font-family: "Gesserit Signs", var(--serif);
+  font-size: calc(var(--text) * var(--fit, 1) * 2);
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--line);
+  cursor: default;
+}
+
+.manifesto p.sign {
+  margin-bottom: 0.3em;
+}
+
 /* a section opens on a large capital, two lines deep, in the colour of its numeral (a paragraph does: not what is set as lines) */
 .chapter__head + p.step:not(.step--lines)::first-letter,
 .chapter__head + div.step:not(.step--lines) > p:first-child::first-letter {
@@ -948,6 +971,21 @@ html.is-reading .stage__head::after {
 .layer--brief p.turn + p.turn {
   margin-top: 0.9em;
   padding-left: 0;
+}
+
+/* a sign over a step, by night: in the gold of a section's numeral, in the middle of the page as what is under it is */
+.layer .sign {
+  margin: 0 0 0.34em;
+  font-size: calc(var(--text) * var(--fit) * 2.3);
+  line-height: 1.15;
+  text-align: center;
+  color: var(--night-gold);
+}
+
+/* (what is said under it follows close: the sign's own room is all that parts them) */
+.layer .sign + p,
+.layer--lines p > .sign + span:not(.w) {
+  margin-top: 0;
 }
 
 /* a section's opening paragraph begins on a large capital, two lines deep, in the gold of its numeral */
