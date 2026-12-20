@@ -5,19 +5,22 @@
  * Signs.txt for whose they are). They are one family to the page, "Gesserit Signs", and a
  * browser fetches only the files whose signs the page uses. To add a sign, add it to the file
  * of its kind (Signs.txt says how) and to the range below.
+ *
+ * Where two files have the same sign, the one named later here is the one used: so a Chinese
+ * character is set in seal script where that file has it, and in the printed hand where not.
  */
 
-/* Egyptian hieroglyphs: star, ankh, eye, nefer, the scribe's palette */
+/* Egyptian hieroglyphs: star, ankh, eye, the eye of Horus, nefer, the scribe's palette */
 @font-face {
   font-family: "Gesserit Signs";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
   src: url("Signs-hieroglyphs.woff2") format("woff2");
-  unicode-range: U+13079, U+13124, U+131FC, U+132F9, U+133DE;
+  unicode-range: U+13079, U+13080, U+13124, U+131FC, U+132F9, U+133DE;
 }
 
-/* Chinese characters: woman, desire, love */
+/* Chinese characters in the printed hand: woman, desire, love (used only if the seal forms below cannot be had) */
 @font-face {
   font-family: "Gesserit Signs";
   font-style: normal;
@@ -25,6 +28,16 @@
   font-display: swap;
   src: url("Signs-han.woff2") format("woff2");
   unicode-range: U+5973, U+611B, U+6B32;
+}
+
+/* Chinese characters in small seal script, as the Shuowen Jiezi gives them: woman, love, desire, mother, fire */
+@font-face {
+  font-family: "Gesserit Signs";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("Signs-seal.woff2") format("woff2");
+  unicode-range: U+5973, U+611B, U+6B32, U+6BCD, U+706B;
 }
 
 /* runes: raido, berkanan */

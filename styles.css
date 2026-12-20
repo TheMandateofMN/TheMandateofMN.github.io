@@ -411,15 +411,16 @@ body {
 
 /*
  * A sign over a step: a hieroglyph, a character, a rune, a Greek letter or a symbol, alone on a
- * line over what is said, larger than it and in the colour of a section's numeral. It is set in
- * the few signs kept for it (assets/fonts/signs.css), at the same size whatever size the words
- * under it are, and stands where they do: in the middle over lines, at the left over a paragraph.
+ * line over what is said, a good deal larger than it (so that what it is drawn of can be seen)
+ * and in the colour of a section's numeral. It is set in the few signs kept for it
+ * (assets/fonts/signs.css), at the same size whatever size the words under it are, and stands
+ * where they do: in the middle over lines, at the left over a paragraph.
  */
 .sign {
   display: block;
   margin: 0 0 0.3em;
   font-family: "Gesserit Signs", var(--serif);
-  font-size: calc(var(--text) * var(--fit, 1) * 2);
+  font-size: calc(var(--text) * var(--fit, 1) * 2.7);
   font-style: normal;
   font-weight: 400;
   line-height: 1.15;
@@ -976,7 +977,7 @@ html.is-reading .stage__head::after {
 /* a sign over a step, by night: in the gold of a section's numeral, in the middle of the page as what is under it is */
 .layer .sign {
   margin: 0 0 0.34em;
-  font-size: calc(var(--text) * var(--fit) * 2.3);
+  font-size: calc(var(--text) * var(--fit) * 3.2);
   line-height: 1.15;
   text-align: center;
   color: var(--night-gold);
