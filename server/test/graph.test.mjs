@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FURTHEST, layout, scatter } from "../src/graph.mjs";
+import { FURTHEST, layout, LIGHTBOX, scatter } from "../src/graph.mjs";
+import { numeral } from "../src/works.mjs";
 
 const post = (n, extra = {}) => ({ id: `p${n}`, kind: "article", label: `Article number ${n}`, weight: n % 5, ...extra });
 const person = (n) => ({ id: `u${n}`, kind: "person", label: `Member ${n}`, weight: 0 });
@@ -233,6 +234,97 @@ test("a piece written here that has joined the foundations stands with the works
   const at = Object.fromEntries(drawn.nodes.map((node) => [node.id, node]));
   assert.ok(at.p2.x > at.p1.x, "what is of the apocrypha is to the right");
   assert.ok(at.p3.x < at.p1.x && at.p101.x < at.p1.x, "what is of the foundations is to the left, whether it was written here or not");
+});
+
+test("on a layer's own sheet the founding texts stand about the middle in the order they are read in, and the rest beyond them", () => {
+  const founding = (n, reading, extra = {}) => work(n, { foundational: true, reading, numeral: numeral(reading), ...extra });
+  const main = post(1, { main: true, label: "The essay at the centre of it all" });
+  // the room a founding text takes with its frame and its star
+  const framed = (node) => ({ left: node.x - node.hw - LIGHTBOX.beside, right: node.x + node.hw + LIGHTBOX.beside, top: node.y - node.up - LIGHTBOX.above - LIGHTBOX.star, bottom: node.y + node.down + LIGHTBOX.above });
+  const from = (drawn, node) => [node.x - drawn.origin.x, node.y - drawn.origin.y];
+  const far = (drawn, node) => Math.hypot(...from(drawn, node));
+
+  for (const [texts, others] of [[2, 6], [3, 0], [5, 21], [5, 23], [8, 40], [12, 3]]) {
+    const say = `${texts} founding texts, ${others} other works`;
+    // (they are listed among the others, and in another order than they are read in)
+    const nodes = [main];
+    for (let n = 1; n <= others; n++) nodes.push(work(n));
+    for (let n = 1; n <= texts; n++) nodes.push(founding(50 + n, texts + 1 - n, { order: n * 3 }));
+    const drawn = scatter(nodes, [], { ring: true });
+    assert.equal(drawn.nodes.length, nodes.length, say);
+    const core = drawn.nodes.filter((node) => node.foundational).sort((a, b) => a.reading - b.reading);
+    const rest = drawn.nodes.filter((node) => !node.foundational && !node.main);
+    assert.equal(core.length, texts, say);
+
+    // every one of them is nearer the middle than any other title, and the whole of them is about the middle
+    if (rest.length > 0) assert.ok(Math.max(...core.map((node) => far(drawn, node))) < Math.min(...rest.map((node) => far(drawn, node))), say);
+    const boxes = core.map(framed);
+    assert.ok(Math.abs(Math.min(...boxes.map((box) => box.top)) + Math.max(...boxes.map((box) => box.bottom)) - 2 * drawn.origin.y) < 1, `as far above the middle as below it (${say})`);
+    assert.ok(Math.abs(core.reduce((sum, node) => sum + from(drawn, node)[0], 0)) < 1, `and as far to its left as to its right (${say})`);
+
+    // they go round the way a clock does, from the first, which stands just past the top: the top is left open
+    const turns = core.map((node) => {
+      const [x, y] = from(drawn, node);
+      return (Math.atan2(x, -y) + 2 * Math.PI) % (2 * Math.PI);
+    });
+    for (let k = 1; k < turns.length; k++) assert.ok(turns[k] > turns[k - 1], `${core[k].id} is further round than ${core[k - 1].id} (${say})`);
+    assert.ok(turns[0] > 0.05 && turns.at(-1) < 2 * Math.PI - 0.05, `none stands at the top (${say})`);
+    assert.ok(Math.abs(turns[0] + turns.at(-1) - 2 * Math.PI) < 0.02, `the first is as far past the top as the last is short of it (${say})`);
+
+    // frames and stars and all, they are clear of each other; and no title is written over another, or over a frame
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) assert.ok(!overlap(boxes[i], boxes[j]), `${core[i].id} and ${core[j].id} are apart (${say})`);
+    for (const node of rest) {
+      for (const box of boxes) assert.ok(!overlap(boxOf(node), box), `${node.id} is clear of a founding text (${say})`);
+      for (const other of rest) assert.ok(node === other || !overlap(boxOf(node), boxOf(other)), `${node.id} and ${other.id} are apart (${say})`);
+    }
+    for (const node of drawn.nodes.filter((each) => !each.main)) {
+      const box = node.foundational ? framed(node) : boxOf(node);
+      assert.ok(box.left >= 0 && box.right <= drawn.width && box.top >= 0 && box.bottom <= drawn.height, `${node.id} is on the sheet (${say})`);
+    }
+    // and it is always set out so, in whatever order the pieces are handed over
+    assert.deepEqual(scatter(structuredClone(nodes).reverse(), [], { ring: true }).nodes.map((node) => [node.id, node.x, node.y]).sort(), drawn.nodes.map((node) => [node.id, node.x, node.y]).sort(), say);
+  }
+
+  // a few more titles than the first arc holds do not send one out to an arc of its own: they stand in one round
+  const round = scatter([main, ...[...Array(21).keys()].map((n) => work(n + 1)), ...[1, 2, 3, 4, 5].map((n) => founding(50 + n, n))], [], { ring: true });
+  // (a round is wider than it is tall, as a page is: how far out a title stands is reckoned on a round that is neither)
+  const out = round.nodes.filter((node) => !node.foundational && !node.main).map((node) => Math.hypot(from(round, node)[0] / 1.2, from(round, node)[1] / 0.82));
+  assert.ok(Math.max(...out) < 1.3 * Math.min(...out), "the others are all about as far out");
+
+  // one alone stands at the middle itself, where the essay is not drawn
+  const alone = scatter([main, work(1), work(2), founding(51, 1)], [], { ring: true });
+  const only = alone.nodes.find((node) => node.foundational);
+  assert.ok(Math.abs(only.x - alone.origin.x) < 1 && Math.abs(only.y - alone.origin.y) < 30);
+
+  // those with no place in the order come after those that have one, as their keeper lists them
+  const mixed = scatter([main, founding(51, null, { order: 2 }), founding(52, 2, { order: 9 }), founding(53, null, { order: 1 }), founding(54, 1, { order: 8 })], [], { ring: true });
+  const round2 = mixed.nodes.filter((node) => node.foundational).sort((a, b) => Math.atan2(a.x - mixed.origin.x, mixed.origin.y - a.y) - Math.atan2(b.x - mixed.origin.x, mixed.origin.y - b.y));
+  // (from just past the top, the way a clock goes: those to the right of the middle first, then those to its left)
+  assert.deepEqual([...round2.filter((node) => node.x > mixed.origin.x), ...round2.filter((node) => node.x < mixed.origin.x)].map((node) => node.id), ["p154", "p152", "p153", "p151"]);
+
+  // one that was put somewhere stands there, and the others keep the places they had on the ring
+  const five = () => [main, work(1), work(2), ...[1, 2, 3, 4, 5].map((n) => founding(50 + n, n))];
+  const free = scatter(five(), [], { ring: true });
+  const moved = five();
+  moved.find((node) => node.id === "p153").place = { x: -600, y: 320 };
+  const put = scatter(moved, [], { ring: true });
+  const at = (drawn, id) => from(drawn, drawn.nodes.find((node) => node.id === id)).map((n) => Math.round(n * 10) / 10);
+  assert.deepEqual(at(put, "p153"), [-600, 320]);
+  for (const id of ["p151", "p152", "p154", "p155", "p101", "p102"]) assert.deepEqual(at(put, id), at(free, id), id);
+
+  // the numeral before a title takes room of its own, and more the longer it is
+  const wide = (reading) => scatter([main, founding(51, reading, { label: "A founding text" })], [], { ring: true }).nodes.find((node) => node.foundational).hw;
+  assert.ok(wide(null) < wide(1) && wide(1) < wide(3) && wide(3) < wide(38));
+
+  // where the whole corpus is set out on one sheet, a founding text stands with the works as any work does
+  const whole = scatter([main, post(2, { order: 1 }), work(1), founding(51, 1)]);
+  assert.ok(whole.nodes.filter((node) => node.kind === "work").every((node) => node.x + node.hw < whole.origin.x));
+});
+
+test("a place in the reading order is written as a Roman numeral", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 9, 10, 14, 19, 40, 49, 90, 99].map(numeral), ["I", "II", "III", "IV", "V", "VI", "IX", "X", "XIV", "XIX", "XL", "XLIX", "XC", "XCIX"]);
+  // and what is no place in it is written as nothing
+  assert.deepEqual([0, 100, -1, 1.5, null, undefined, "", "three"].map(numeral), ["", "", "", "", "", "", "", ""]);
 });
 
 test("around one piece, a line to a title ends at the title, not under it", () => {

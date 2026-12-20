@@ -13,7 +13,8 @@
  * A piece of writing or a work is drawn as its title, on as many lines as it
  * needs. About a title there may be more, which is measured with it: the
  * letter that says whose a piece is, the type of thing a work is, the mark
- * of one that shows and tells, the sign that something opens under it, and
+ * of one that shows and tells, the numeral of a founding text that has a
+ * place in the order they are read in, the sign that something opens under it, and
  * over the piece everything set out from, a compass rose. A book's title is
  * set in spaced capitals, which take more room than the letters they are.
  * Nothing here is random, so the same corpus is always drawn the same way,
@@ -78,6 +79,23 @@ const ARC_REACH = (68 * Math.PI) / 180;
 const APART = 64;
 /* no title of one side comes nearer the middle line than this */
 const ASIDE = 26;
+
+/* the lit frame about a founding text: how far it stands off the title's plate, how round its corners are, and how far the star on its upper edge rises over it */
+export const LIGHTBOX = { beside: 7, above: 8, round: 7, star: 9.4 };
+/*
+ * On a layer's own sheet the founding texts stand nearest the middle, on a ring of their own about it, in the order
+ * they are read in: the first just past the top, and the rest the way a clock goes. The ring is as small as keeps them this
+ * far clear of each other, frame and star and all, and is looked for this much further out at a time. The arcs the
+ * other titles are found places on begin beyond it, this far clear of it, for a title up to this wide; and the first
+ * of them is set up to this much further out, where that lets it hold every title of a side.
+ */
+const RING_CLEAR = 20;
+const RING_STEP = 4;
+const ARC_CLEAR = 26;
+const ARC_TITLE = 110;
+const ARC_STRETCH = 85;
+/* the room, in letters of the title's own size, of what is written before the title of a founding text that has a place in that order: each letter of the numeral, and the stop and the space after it */
+const NUMERAL = { I: 0.8, V: 1.5, X: 1.5, L: 1.3, C: 1.5, after: 1.2 };
 /* a title that was dragged is kept within this of the middle, whatever was sent */
 export const FURTHEST = 4000;
 
@@ -133,8 +151,10 @@ export function measured(node) {
   const wide = node.caps ? CAPS_SIZE * CAPS_WIDE : 1;
   // what is set about the title, in letters of the title's own size: the mark before its first line, and
   // under the title, on a line of its own, the type of a work and, where it has notes, the word that says so
-  // with the sign that they open. (The letter set after a title in Editorial is not drawn.)
-  const widths = lines.map((line, i) => line.length * wide + (i === 0 && node.showTell ? STAR : 0));
+  // with the sign that they open. (The letter set after a title in Editorial is not drawn.) Before the first
+  // line of a founding text is its place in the order they are read in, a numeral set as large as the title is
+  const ahead = node.numeral ? ([...node.numeral].reduce((sum, letter) => sum + (NUMERAL[letter] ?? 1.5), 0) + NUMERAL.after) * (node.caps ? CAPS_SIZE : 1) : 0;
+  const widths = lines.map((line, i) => line.length * wide + (i === 0 ? ahead + (node.showTell ? STAR : 0) : 0));
   const under = (node.extent ? 0.86 * node.extent.length : 0) + (node.annotation ? NOTES : 0);
   if (under > 0) widths.push(under);
   const rows = widths.length;
@@ -369,6 +389,38 @@ export function layout(nodes, edges) {
 }
 
 /**
+ * Where the founding texts stand about the middle, measured from it: a place for each of `nodes`, in the order they
+ * are given. One alone stands at the middle. More stand on a ring, the first just past the top and the rest the way
+ * a clock goes, evenly, so that the top of the ring is left open between the first and the last (the figure the
+ * corpus is kept by stands behind the middle, and her head is there). The ring is as wide for its height as the arcs
+ * are and as small as keeps each clear of the others with its frame and its star; and the whole of them, frames and
+ * all, is as far above the middle as below it.
+ */
+function encircling(nodes) {
+  const count = nodes.length;
+  if (count === 0) return [];
+  const framed = (node, { x, y }) => ({
+    left: x - node.hw - LIGHTBOX.beside,
+    right: x + node.hw + LIGHTBOX.beside,
+    top: y - node.up - LIGHTBOX.above - LIGHTBOX.star,
+    bottom: y + node.down + LIGHTBOX.above,
+  });
+  const apart = (a, b) => Math.max(a.left, b.left) - Math.min(a.right, b.right) >= RING_CLEAR || Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom) >= RING_CLEAR;
+  let places = nodes.map(() => ({ x: 0, y: 0 }));
+  for (let out = RING_STEP; count > 1 && out <= FURTHEST; out += RING_STEP) {
+    places = nodes.map((_, k) => {
+      const turn = (2 * Math.PI * (k + 0.5)) / count - Math.PI / 2;
+      return { x: out * ARC_WIDE * Math.cos(turn), y: out * ARC_TALL * Math.sin(turn) };
+    });
+    const boxes = nodes.map((node, k) => framed(node, places[k]));
+    if (boxes.every((a, i) => boxes.every((b, j) => j <= i || apart(a, b)))) break;
+  }
+  const boxes = nodes.map((node, k) => framed(node, places[k]));
+  const lift = (Math.min(...boxes.map((box) => box.top)) + Math.max(...boxes.map((box) => box.bottom))) / 2;
+  return places.map(({ x, y }) => ({ x: round1(x), y: round1(y - lift) }));
+}
+
+/**
  * Gives every piece a place about the centre. The node marked `main` stands
  * in the middle. A node with a `place` ({ x, y }, measured from the middle)
  * stands there: it is where its keeper dragged it. Of the rest, the nodes of
@@ -383,7 +435,13 @@ export function layout(nodes, edges) {
  * With `ring`, the pieces are those of one layer, drawn on a sheet of their
  * own: there is no other layer to keep a side for, and those that have not
  * been given a place are found one all the way round the middle, each
- * alternate one to the left and the rest to the right.
+ * alternate one to the left and the rest to the right. The founding texts
+ * among them (`foundational`) are not found places so: they stand nearest
+ * the middle, on a ring of their own about it, in the order they are read in
+ * (`reading`; those that have no place in it after those that have, as their
+ * keeper lists them), and the arcs of the rest begin beyond them. The essay
+ * in the middle is not drawn on such a sheet, and keeps no room there: a
+ * founding text that is the only one stands where it would have been.
  *
  * Returns what layout() does, and `origin`: where on the sheet the middle
  * is, which is what a place is measured from.
@@ -393,29 +451,46 @@ export function scatter(nodes, edges = [], { ring = false } = {}) {
   const main = all.find((node) => node.main) ?? null;
   const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
   const rest = all.filter((node) => node !== main).sort(byOrder);
+  // (a place in the reading order that two were given is the place of both, and their keeper's list says which is first)
+  const core = ring ? rest.filter((node) => node.foundational).sort((a, b) => (a.reading ?? 1e9) - (b.reading ?? 1e9) || byOrder(a, b)) : [];
+  const about = ring ? rest.filter((node) => !node.foundational) : rest;
   const sides = ring
     ? [
-        [-1, rest.filter((_, i) => i % 2 === 1)],
-        [1, rest.filter((_, i) => i % 2 === 0)],
+        [-1, about.filter((_, i) => i % 2 === 1)],
+        [1, about.filter((_, i) => i % 2 === 0)],
       ]
     : [
-        [-1, rest.filter(founding)],
-        [1, rest.filter((node) => !founding(node))],
+        [-1, about.filter(founding)],
+        [1, about.filter((node) => !founding(node))],
       ];
   // which side of the middle each was found a place on, which it keeps to while it is eased clear of the others
   const sideOf = new Map(sides.flatMap(([sign, side]) => side.map((node) => [node, sign])));
   const within = (place) => ({ x: clamp(place.x, -FURTHEST, FURTHEST), y: clamp(place.y, -FURTHEST, FURTHEST) });
   if (main) Object.assign(main, { x: 0, y: 0, held: true });
 
+  // every founding text has a place on the ring, whether or not it has been given one of its own, so that
+  // placing one does not send the others looking for somewhere new; and the arcs begin clear of the ring
+  const ringed = encircling(core);
+  core.forEach((node, k) => Object.assign(node, node.place ? { ...within(node.place), held: true } : ringed[k]));
+  const reach = Math.max(0, ...core.map((node, k) => Math.abs(ringed[k].x) + node.hw + LIGHTBOX.beside));
+  const widest = Math.min(ARC_TITLE, Math.max(0, ...about.map((node) => node.hw)));
+  const holds = (first) => Math.max(1, Math.floor((2 * ARC_REACH * first * ARC_TALL) / APART));
+  let firstArc = FIRST_ARC;
+  if (core.length > 0) {
+    firstArc = Math.max(FIRST_ARC, Math.ceil((reach + ARC_CLEAR + widest) / ARC_WIDE) + 16);
+    // and where a side has a few more titles than that arc holds, the arc is set far enough out to hold them all, so
+    // that they stand in one round about the founding texts and none is sent out to an arc by itself
+    const most = Math.max(...sides.map(([, side]) => side.length));
+    const wider = firstArc + Math.ceil(Math.max(0, (most * APART) / (2 * ARC_REACH * ARC_TALL) - firstArc));
+    if (wider <= firstArc + ARC_STRETCH) firstArc = wider;
+  }
+
   for (const [sign, side] of sides) {
     // every title of the side has a slot on the arcs, whether or not it has been placed, so that
     // placing one does not send the others looking for somewhere new
     let arc = 0;
     let taken = 0;
-    const room = (k) => {
-      const tall = (FIRST_ARC + NEXT_ARC * k) * ARC_TALL;
-      return Math.max(1, Math.floor((2 * ARC_REACH * tall) / APART));
-    };
+    const room = (k) => holds(firstArc + NEXT_ARC * k);
     const slots = side.map(() => {
       if (taken === room(arc)) {
         arc += 1;
@@ -431,18 +506,19 @@ export function scatter(nodes, edges = [], { ring = false } = {}) {
       const step = sharing > 1 ? Math.min((2 * ARC_REACH) / (sharing - 1), 0.5) : 0;
       const angle = (at - (sharing - 1) / 2) * step;
       // each alternate title stands a little in or out, so that an arc does not read as a rule
-      const out = FIRST_ARC + NEXT_ARC * k + (at % 2 === 0 ? -16 : 16);
+      const out = firstArc + NEXT_ARC * k + (at % 2 === 0 ? -16 : 16);
       Object.assign(node, { x: sign * Math.max(out * ARC_WIDE * Math.cos(angle), node.hw + ASIDE), y: out * ARC_TALL * Math.sin(angle) });
     });
   }
 
-  // what was found a place makes way for what was given one, and stays on its own side
-  const set = [...(main ? [main] : []), ...sides.flatMap(([, side]) => side)];
+  // what was found a place makes way for what was given one, and stays on its own side: a founding text has no
+  // side to keep to. (On a layer's own sheet the essay in the middle is not drawn, and nothing makes way for it.)
+  const set = [...(main ? [main] : []), ...core, ...sides.flatMap(([, side]) => side)];
   part(
-    set,
+    ring ? set.filter((node) => node !== main) : set,
     (node) => {
-      const sign = sideOf.get(node) ?? 1;
-      node.x = sign * Math.max(sign * node.x, node.hw + ASIDE);
+      const sign = sideOf.get(node);
+      if (sign) node.x = sign * Math.max(sign * node.x, node.hw + ASIDE);
     },
     (node) => Boolean(node.held)
   );

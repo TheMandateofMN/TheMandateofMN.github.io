@@ -1457,7 +1457,7 @@ test("a foundation is added by those who keep the corpus, is published as it is 
   );
   assert.match(
     form,
-    /<div class="checks">\s*<label class="check"><input type="checkbox" name="show_tell" value="1"\s*\/> <span>Show and Tell<\/span><\/label>\s*<label class="check"><input type="checkbox" name="missionaria" value="1"\s*\/> <span>Missionaria<\/span><\/label>\s*<input type="hidden" name="foundational_asked" value="1" \/>\s*<label class="check" title="[^"]+"\s*><input type="checkbox" name="foundational" value="1"\s*\/> <span>Foundational<\/span><\/label\s*>\s*<\/div>/
+    /<div class="checks">\s*<label class="check"><input type="checkbox" name="show_tell" value="1"\s*\/> <span>Show and Tell<\/span><\/label>\s*<label class="check"><input type="checkbox" name="missionaria" value="1"\s*\/> <span>Missionaria<\/span><\/label>\s*<input type="hidden" name="foundational_asked" value="1" \/>\s*<label class="check" title="[^"]+"\s*><input type="checkbox" name="foundational" value="1"\s*\/> <span>Foundational<\/span><\/label\s*>\s*<label class="check check--number" title="[^"]+"\s*><span>Reading order<\/span> <input type="text" name="reading" value="" inputmode="numeric" maxlength="2" size="2" autocomplete="off" aria-describedby="reading-said" \/>\s*<span class="check__said" id="reading-said">of a founding text: 1 is read first<\/span><\/label\s*>\s*<\/div>/
   );
   // there is one thing to press, which publishes it; nothing is explained, and nothing is asked that was asked before
   assert.match(form, /<button class="button button--small" type="submit">Publish<\/button>\s*<a class="compose__cancel" href="\/corpus">Cancel<\/a>/);
@@ -4948,6 +4948,63 @@ test("a work can be said to be foundational, and its title then stands in a lit 
   assert.doesNotMatch(drawnIn(corpus, founding), /node__lightbox|node__lodestar|a founding text/);
   assert.match(drawnIn(corpus, founding), /aria-label="On Beginnings — Ada Lovelace · Essay"/);
   for (const id of [plain, founding]) sentTo(await post(`/p/${id}/delete`, "zan"));
+});
+
+test("a founding text can be given its place in the order they are read in, which is written before its title as a Roman numeral", async () => {
+  const said = { creator: "Ada Lovelace", medium: "Essay", body: "", foundational_asked: "1", foundational: "1" };
+  const first = await addWork({ title: "Read at the outset", ...said, reading: "1" });
+  const fourth = await addWork({ title: "Read near the end", ...said, reading: " 4 " });
+  const unplaced = await addWork({ title: "Read whenever", ...said, reading: "" });
+  const plain = await addWork({ title: "No founding text", medium: "Essay", reading: "2" });
+  assert.deepEqual([first, fourth, unplaced, plain].map((id) => posts.byId(id).reading), [1, 4, null, 2]);
+
+  // the numeral stands before the title, in the title's own line, and is said to those who are read the page
+  const drawnIn = (page, id) => page.match(new RegExp(`<a\\s+class="node [^"]*"\\s+href="/p/${id}"[\\s\\S]*?</a>`))?.[0] ?? "";
+  const corpus = await read("/corpus", "mira");
+  assert.match(drawnIn(corpus, first), /<tspan class="node__numeral"[^>]*>I\.\u00a0<\/tspan>\s*<tspan class="node__title"[^>]*>Read at the outset<\/tspan>/);
+  assert.match(drawnIn(corpus, fourth), /<tspan class="node__numeral"[^>]*>IV\.\u00a0<\/tspan>\s*<tspan class="node__title"[^>]*>Read near the end<\/tspan>/);
+  assert.match(drawnIn(corpus, first), /aria-label="Read at the outset — Ada Lovelace · Essay — a founding text, I in the order they are read in"/);
+  assert.match(drawnIn(corpus, fourth), /aria-label="Read near the end — Ada Lovelace · Essay — a founding text, IV in the order they are read in"/);
+  // one with no place in the order has none, and neither has a work that is no founding text, whatever was typed of it
+  assert.doesNotMatch(drawnIn(corpus, unplaced), /node__numeral|in the order/);
+  assert.match(drawnIn(corpus, unplaced), /aria-label="Read whenever — Ada Lovelace · Essay — a founding text"/);
+  assert.doesNotMatch(drawnIn(corpus, plain), /node__numeral|in the order|a founding text/);
+  assert.match(await (await get("/static/forum.css", "mira")).text(), /\.node__numeral \{[^}]*fill: [^;}]*var\(--gilt\)/);
+
+  // the founding texts stand nearer the middle of the sheet than the work that is none
+  const middle = /data-origin="([\d.]+) ([\d.]+)"/.exec(corpus).slice(1).map(Number);
+  const placeOf = (id) => /transform="translate\((-?[\d.]+)[ ,](-?[\d.]+)\)"/.exec(drawnIn(corpus, id)).slice(1).map(Number);
+  const far = (id) => Math.hypot(placeOf(id)[0] - middle[0], placeOf(id)[1] - middle[1]);
+  for (const id of [first, fourth, unplaced]) assert.ok(far(id) < far(plain), `${id} is nearer the middle`);
+
+  // the form begins with the place that is kept
+  assert.match(await read(`/p/${fourth}/edit`, "zan"), /<input type="text" name="reading" value="4" inputmode="numeric"/);
+  assert.match(await read(`/p/${unplaced}/edit`, "zan"), /<input type="text" name="reading" value="" inputmode="numeric"/);
+  // what is no place in the order is not kept: the form comes back saying so, with what was typed, and nothing is changed
+  for (const typed of ["0", "four", "IV", "1.5", "-2", "100", '"><b>']) {
+    const refused = await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end, changed", ...said, reading: typed });
+    assert.equal(refused.status, 422, typed);
+    const page = await refused.text();
+    assert.match(page, /The reading order is a number from 1 to 99: 1 for the text that is read first\. Leave it empty for a text that has no place in it\./, typed);
+    assert.doesNotMatch(page, /<b>"/);
+    assert.deepEqual([posts.byId(fourth).reading, posts.byId(fourth).title], [4, "Read near the end"], typed);
+  }
+  // what does not ask leaves it as it is kept: the panel a work is changed with on the corpus, and a form sent without the field
+  assert.equal((await post("/corpus/node", "zan", { id: String(fourth), title: "Read near the end", medium: "Essay", published: "1", body: "" })).status, 303);
+  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end", ...said })), `/p/${fourth}`);
+  assert.deepEqual([posts.byId(fourth).reading, posts.byId(fourth).foundational], [4, 1]);
+  // a text that is no longer a founding one keeps the place it had, for the day it is one again, and is drawn without it
+  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end", creator: "Ada Lovelace", medium: "Essay", body: "", foundational_asked: "1", reading: "4" })), `/p/${fourth}`);
+  assert.deepEqual([posts.byId(fourth).reading, posts.byId(fourth).foundational], [4, 0]);
+  assert.doesNotMatch(drawnIn(await read("/corpus", "mira"), fourth), /node__numeral|in the order/);
+  // the place is changed by typing another, and taken away by leaving the field empty
+  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end", ...said, reading: "12" })), `/p/${fourth}`);
+  assert.equal(posts.byId(fourth).reading, 12);
+  assert.match(drawnIn(await read("/corpus", "mira"), fourth), /<tspan class="node__numeral"[^>]*>XII\.\u00a0<\/tspan>/);
+  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end", ...said, reading: "" })), `/p/${fourth}`);
+  assert.equal(posts.byId(fourth).reading, null);
+  assert.doesNotMatch(drawnIn(await read("/corpus", "mira"), fourth), /node__numeral/);
+  for (const id of [first, fourth, unplaced, plain]) sentTo(await post(`/p/${id}/delete`, "zan"));
 });
 
 test("a piece's title stands at the head of its text, and is not said twice where the text opens with it", async () => {

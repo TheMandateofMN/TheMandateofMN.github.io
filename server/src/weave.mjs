@@ -14,7 +14,7 @@ import { changes } from "./diff.mjs";
 import { tellOfTag } from "./push.mjs";
 import { diagrams, excerpt, references, taggedIn, useLookup } from "./render.mjs";
 import { draw, drawn } from "./tex.mjs";
-import { byline, toneOf, typeOf } from "./works.mjs";
+import { byline, numeral, toneOf, typeOf } from "./works.mjs";
 
 // from here on, [[Title]] and @name in posts and notes resolve against the
 // database, and diagrams are shown as they have been drawn
@@ -148,7 +148,9 @@ const SHADES = 5;
  * thing it is, `by`, whose it is and that type together, `caps`, that it is
  * a book and its title is set in capitals, and `book`, that it is a whole
  * book and has a small open book drawn over its title (or `territory`, where
- * whole books are drawn as regions instead: config.books); and for either `showTell`,
+ * whole books are drawn as regions instead: config.books), `foundational`, that it is
+ * one of the founding texts, and of such a one `reading`, where it stands in the order
+ * they are read in, and `numeral`, that place as it is written before its title; and for either `showTell`,
  * `annotation`, what opens where its title is chosen, which only a work has
  * and, as its claims, the essay at the centre; `order`, where its
  * keeper lists it, `place`, where its keeper has set it on the corpus,
@@ -243,6 +245,7 @@ export function graphData({ people = false, apocrypha = true, foundations = true
   if (foundations) {
     for (const work of works) {
       const by = byline(work);
+      const read = work.foundational ? numeral(work.reading) : "";
       nodes.push({
         id: `p${work.id}`,
         kind: "work",
@@ -261,15 +264,18 @@ export function graphData({ people = false, apocrypha = true, foundations = true
         book: work.medium === "Book (whole)" && config.books === "mark",
         territory: work.medium === "Book (whole)" && config.books === "territory",
         showTell: Boolean(work.show_tell),
-        // one of the founding texts: drawn in a lit frame, under a star
+        // one of the founding texts: drawn in a lit frame, under a star, about the middle; and where it stands in
+        // the order they are read in, as the numeral written before its title (nothing, for one with no place in it)
         foundational: Boolean(work.foundational),
+        reading: work.foundational ? (work.reading ?? null) : null,
+        numeral: read,
         annotation: work.annotation || "",
         order: work.position,
         place: placeOf(work),
         wrap: work.corpus_w,
         // one of the teals of the foundations, which is always the same one for the same work
         shade: work.id % SHADES,
-        detail: [work.title, by, work.foundational && "a founding text"].filter(Boolean).join(" — "),
+        detail: [work.title, by, work.foundational && (read ? `a founding text, ${read} in the order they are read in` : "a founding text")].filter(Boolean).join(" — "),
         weight: weight(work),
       });
       if (centre && work.status === "published") edges.push({ kind: "descent", from: `p${work.id}`, to: `p${centre.id}`, n: 1 });

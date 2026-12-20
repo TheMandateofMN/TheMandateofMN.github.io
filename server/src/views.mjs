@@ -1514,9 +1514,10 @@ export function editorField({ body = "", rows = 18, needed = true, remarks = nul
 }
 
 /**
- * The things that are simply so or not so of a piece, each a box to tick with its name and nothing more. The last is
- * asked of a work alone: that it is one of the founding texts, which the drawing of the foundations then sets in a
- * lit frame under a star.
+ * The things that are simply so or not so of a piece, each a box to tick with its name and nothing more. The last two
+ * are asked of a work alone: that it is one of the founding texts, which the drawing of the foundations then sets in a
+ * lit frame under a star, about the middle; and where it stands in the order those are read in, a number, which is
+ * written before its title there as a Roman numeral.
  */
 export const curationChecks = (v, { work = false } = {}) =>
   html`<div class="checks">
@@ -1526,6 +1527,10 @@ export const curationChecks = (v, { work = false } = {}) =>
     html`<input type="hidden" name="foundational_asked" value="1" />
       <label class="check" title="One of the founding texts: on the Foundations its title stands in a lit frame, under a star"
         ><input type="checkbox" name="foundational" value="1" ${v.foundational && raw("checked")} /> <span>Foundational</span></label
+      >
+      <label class="check check--number" title="Where a founding text stands in the order they are read in: 1 for the first. On the Foundations it is written before the title, as I, II, III"
+        ><span>Reading order</span> <input type="text" name="reading" value="${v.reading ?? ""}" inputmode="numeric" maxlength="2" size="2" autocomplete="off" aria-describedby="reading-said" />
+        <span class="check__said" id="reading-said">of a founding text: 1 is read first</span></label
       >`}
   </div>`;
 
@@ -1536,6 +1541,7 @@ export const curationOf = (post) => ({
   showTell: Boolean(post?.show_tell),
   missionaria: Boolean(post?.missionaria),
   foundational: Boolean(post?.foundational),
+  reading: post?.reading ?? null,
 });
 
 /* who made a comment, said as simply as can be: the first of their names, and its first letter in a round mark before it */

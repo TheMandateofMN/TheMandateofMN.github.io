@@ -3372,6 +3372,12 @@ code {
   font-weight: 600;
 }
 
+/* where a founding text stands in the order they are read in, before its title: a numeral in the gilt of its frame and its star, with enough ink in it to be read small */
+.node__numeral {
+  fill: color-mix(in srgb, var(--gilt) 68%, var(--ink));
+  font-weight: 600;
+}
+
 /* with those marked out, the rest of the works fall back */
 .graph--marked .node--work:not(.is-marked) {
   opacity: 0.38;
@@ -6876,6 +6882,25 @@ input[type="radio"] {
   text-transform: none;
   color: var(--ink);
   cursor: pointer;
+}
+
+/* and one thing that is a number, among them: its name, a box of two figures, and a few words of what the number is */
+.form .checks .check--number {
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  cursor: default;
+}
+
+.form .checks .check--number input {
+  width: 3.4rem;
+  margin: 0;
+  padding: 0.15rem 0.4rem;
+  text-align: center;
+}
+
+.check__said {
+  color: var(--ink-soft);
+  font-style: italic;
 }
 
 /*
