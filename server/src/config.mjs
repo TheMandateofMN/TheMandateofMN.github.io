@@ -177,6 +177,9 @@ export const config = {
   // The contents of a piece that has sections, down the right-hand edge of its page, which follow the reading and
   // lead to each section. They are there unless they are switched off (CONTENTS=off).
   contents: (process.env.CONTENTS || "").toLowerCase() !== "off",
+  // How a whole book is drawn among the foundations: its title under a small open book ("mark"), or, as it was before,
+  // as a territory with a soft border about its title (BOOKS=territory).
+  books: (process.env.BOOKS || "").toLowerCase() === "territory" ? "territory" : "mark",
   // whether a piece opens with a drop capital: put away, and set again with DROPCAPS=on
   dropcaps: (process.env.DROPCAPS || "").toLowerCase() === "on",
   // The house: the calendar of what happens there, the board beside it and the map of its rooms, which the

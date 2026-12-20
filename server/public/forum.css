@@ -716,6 +716,28 @@ code {
   --column: calc(66rem + 2 * var(--gutter));
 }
 
+/* (on a wide window the list is drawn in: its rows begin further from the left and are shorter to read across. What is
+   chosen and ticked and done in a row is given a little less room each, so that the title keeps nearly all of its own) */
+@media (min-width: 90rem) {
+  .leaf--ledger {
+    --column: calc(60rem + 2 * var(--gutter));
+  }
+
+  .leaf--ledger .ledger .ledger__status {
+    width: 10rem;
+  }
+
+  .leaf--ledger .ledger th.ledger__tick,
+  .leaf--ledger .ledger td.ledger__tick {
+    width: 7.4rem;
+  }
+
+  .leaf--ledger .ledger th:last-child,
+  .leaf--ledger .ledger .members__actions {
+    width: 11rem;
+  }
+}
+
 /* and it is set a size smaller than a page that is read, in everything: it is a list to be looked down, and
    so many rows at the size of reading crowd one another */
 .column--ledger {
@@ -2226,13 +2248,15 @@ code {
  * The whole corpus is one page of three sections, each under its name: the claims, a list; the
  * foundations, drawn; and the apocrypha, listed. The page's title, the names of the sections,
  * the claims and the list all begin at the same place, the left of one column down the middle of
- * the page (`--inner`); the drawing has the whole width of the page under its name. With the
+ * the page (`--inner`), which is no wider than a line of the claims is read at, so that on a wide
+ * window what is read begins well in from the edge and a row of the list is short enough to be taken
+ * in at once; the drawing has the whole width of the page under its name. With the
  * script the drawing is given nearly the height of the window, and over its bottom right-hand
  * corner whatever has been chosen opens.
  */
 .corpus {
   position: relative;
-  --inner: 62rem;
+  --inner: 46rem;
   /* how tall a drawing is: corpus.js says, and this is near it */
   --sheet-height: 84vh;
   --text-small: 0.9rem;
@@ -2465,9 +2489,9 @@ code {
 }
 
 /*
- * The apocrypha, listed under the foundations: the table Editorial keeps them in, at its width and in
- * its sizes. Each row is a title, and under it in softer ink the opening of the piece, on one line and
- * cut short where the line ends.
+ * The apocrypha, listed under the foundations: the table Editorial keeps them in, in its sizes, as
+ * wide as the column the page is read down. Each row is a title, and under it in softer ink the first
+ * sentence of the piece, with (…) after it where the piece goes on: as many lines as the sentence takes.
  */
 .corpus .corpus__section--feed {
   padding-bottom: 3rem;
@@ -2508,11 +2532,11 @@ code {
 
 .feed__excerpt {
   display: block;
-  overflow: hidden;
+  margin-top: 0.1rem;
   font-size: var(--text-small);
   line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
   color: var(--ink-soft);
 }
 
@@ -3199,7 +3223,17 @@ code {
   text-transform: uppercase;
 }
 
-/* and a whole book is a territory: a soft, uneven border about its title, faintly filled with its own teal */
+/* a whole book has a small open book over its title, drawn in line in the title's own teal: nothing is filled, and nothing is drawn about the title */
+.node__book {
+  fill: none;
+  stroke: var(--found);
+  stroke-width: 0.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-opacity: 0.9;
+}
+
+/* (or, where whole books are drawn as they once were, it is a territory: a soft, uneven border about its title, faintly filled with its own teal) */
 .node__region {
   fill: var(--found);
   fill-opacity: 0.075;

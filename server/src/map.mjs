@@ -2,7 +2,8 @@
  * The corpus as an old survey map: what is drawn on the sheet besides the
  * titles and the lines between them. Contour lines lie faintly behind
  * everything, closing about the essay at the centre as they would about a
- * summit; a book is a territory, with a soft and uneven border of its own;
+ * summit; a whole book has a small open book drawn over its title (or, as it
+ * was once, is a territory with a soft and uneven border of its own);
  * and the compass rose stands beside the page's title and over the piece
  * that everything written here set out from.
  *
@@ -78,6 +79,22 @@ export function region(node) {
     points.push([rx * waver * squared(Math.cos(a)), cy + ry * waver * squared(Math.sin(a))]);
   }
   return closed(points);
+}
+
+/**
+ * A small open book, as the `d` of a path about its own middle: two leaves
+ * that rise from the fold between them and fall away to either side, the
+ * fold itself, and a line of writing on each leaf. It is `width` across and
+ * a little over half as tall.
+ */
+export function book(width = 19) {
+  const w = width / 2;
+  const n = (value) => round1(value * w);
+  // the upper edge of the two leaves, from the left-hand corner over the fold to the right; then the lower edge back again
+  const leaves = `M${n(-1)} ${n(-0.42)}C${n(-0.68)} ${n(-0.6)} ${n(-0.28)} ${n(-0.58)} 0 ${n(-0.36)}C${n(0.28)} ${n(-0.58)} ${n(0.68)} ${n(-0.6)} ${n(1)} ${n(-0.42)}V${n(0.44)}C${n(0.68)} ${n(0.27)} ${n(0.28)} ${n(0.29)} 0 ${n(0.52)}C${n(-0.28)} ${n(0.29)} ${n(-0.68)} ${n(0.27)} ${n(-1)} ${n(0.44)}Z`;
+  const fold = `M0 ${n(-0.36)}V${n(0.52)}`;
+  const line = (side, y) => `M${n(side * 0.78)} ${n(y - 0.02)}Q${n(side * 0.46)} ${n(y - 0.1)} ${n(side * 0.2)} ${n(y + 0.08)}`;
+  return `${leaves}${fold}${line(-1, -0.17)}${line(-1, 0.06)}${line(1, -0.17)}${line(1, 0.06)}`;
 }
 
 /**

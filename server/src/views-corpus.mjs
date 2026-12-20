@@ -7,8 +7,8 @@
  * elsewhere is added to the foundations or changed with.
  */
 
-import { CAPS_SIZE } from "./graph.mjs";
-import { contours, region } from "./map.mjs";
+import { BOOK, CAPS_SIZE } from "./graph.mjs";
+import { book, contours, region } from "./map.mjs";
 import { config } from "./config.mjs";
 import { MOST_PAPER_NAME, paperFor } from "./papers.mjs";
 import { annotationOf, asset, csrfField, curationChecks, curationOf, editorField, html, isAdmin, notice, openingOf, page, raw } from "./views.mjs";
@@ -97,7 +97,9 @@ const lit = (each) =>
  */
 export const drawnAs = (each, marked = false) =>
   html`<rect class="node__plate" x="${-each.hw}" y="${-each.up}" width="${2 * each.hw}" height="${round1(each.up + each.down)}" rx="${round1(Math.min(11, (each.up + each.down) / 2))}" />
-      ${/* a whole book is a territory: a soft, uneven border about its title, faintly filled */ ""}
+      ${/* a whole book has a small open book over its title, drawn in line in the title's own colour, in the room kept for it there */ ""}
+      ${each.book && html`<path class="node__book" transform="translate(0 ${round1(-each.up + BOOK.room / 2 + 1.5)})" d="${book(BOOK.width)}" />`}
+      ${/* (or, where whole books are drawn as they once were, it is a territory: a soft, uneven border about its title, faintly filled) */ ""}
       ${each.territory && html`<path class="node__region" d="${region(each)}" />`}
       ${/* the essay at the centre, while it waits for its title, is marked out with a dashed line as a place yet to be surveyed */ ""}
       ${each.placeholder &&
@@ -408,8 +410,9 @@ export function corpusPage({
   };
 
   /**
-   * The apocrypha, listed: each row is a title, which leads to the piece, and under it in softer ink the opening
-   * of its text, on one line. A row is where a link to that piece's place on the corpus leads.
+   * The apocrypha, listed: each row is a title, which leads to the piece, and under it in softer ink the first
+   * sentence of its text, with (…) after it where the text goes on. A row is where a link to that piece's place
+   * on the corpus leads.
    */
   const listing = (pieces) => {
     const { name, none, add } = SECTIONS.apocrypha;

@@ -903,6 +903,11 @@ test("the corpus draws the foundations as their titles, on a map, and lists what
     assert.doesNotMatch(page, new RegExp(`data-id="p${id}"`), "and is not drawn among the foundations");
   }
   assert.doesNotMatch(feed, /<thead|<th\b|<sup/, "the list has no headings of its own, and no letter is set after a title");
+  // of a piece that goes on past its first sentence, the list has that sentence and (…) after it, and nothing of the rest
+  const longer = await publish({ title: "A piece that goes on", body: "It opens with *this* sentence. And then it says a good deal more.\n\nIn a second paragraph, too." });
+  const listed = (await (await get("/corpus", "tomas")).text()).match(new RegExp(`<tr id="p${longer}"[\\s\\S]*?</tr>`))[0];
+  assert.match(listed, /<span class="feed__excerpt">It opens with this sentence\. \(…\)<\/span>/);
+  assert.doesNotMatch(listed, /a good deal more|second paragraph/);
   // the sections are each under a name, set alike, in their order; nothing says whom it is all for, nothing chooses what is
   // shown, and there are no buttons to zoom the drawing or to arrange it with
   assert.deepEqual(
@@ -1692,21 +1697,27 @@ test("the corpus is three sections on one page: the claims, which are the bullet
   const [, width] = foundations.match(/<svg\s+class="graph__sheet"\s+viewBox="0 0 (\d+) (\d+)"/).map(Number);
   const across = [old, older, loose].map((id) => Number(foundations.match(new RegExp(`data-id="p${id}"[^>]*transform="translate\\(([\\d.-]+) `))[1]));
   assert.ok(across.some((x) => x < width / 2) && across.some((x) => x > width / 2), "the works stand on both sides of the essay");
-  // a work is its title in one of the teals and turquoises of the foundations, with a glow, and under it what kind of thing it is. A whole book is a
-  // territory, with a soft border of its own about its title, which is set in spaced capitals
+  // a work is its title in one of the teals and turquoises of the foundations, with a glow, and under it what kind of thing it is. A whole book has
+  // a small open book drawn over its title, which is set in spaced capitals: nothing is drawn about the title, and nothing filled
   assert.match(
     corpus,
     new RegExp(
-      `class="node node--work node--found node--found-\\d"\\s+href="/p/${old}"[\\s\\S]*?<rect class="node__plate"[^>]*/>\\s*<path class="node__region" d="M[^"]+Z" />\\s*<text[^>]*filter="url\\(#glow\\)"[^>]*><tspan class="node__title node__title--caps"[^>]*>An old book</tspan><tspan class="node__extent" x="0" dy="[\\d.]+"[^>]*>Book \\(whole\\)</tspan></text>`
+      `class="node node--work node--found node--found-\\d"\\s+href="/p/${old}"[\\s\\S]*?<rect class="node__plate"[^>]*/>\\s*<path class="node__book" transform="translate\\(0 -[\\d.]+\\)" d="M[^"]+" />\\s*<text[^>]*filter="url\\(#glow\\)"[^>]*><tspan class="node__title node__title--caps"[^>]*>An old book</tspan><tspan class="node__extent" x="0" dy="[\\d.]+"[^>]*>Book \\(whole\\)</tspan></text>`
     )
   );
-  // a part of a book has the capitals and not the border; what is not a book has neither
+  // a part of a book has the capitals and not the open book; what is not a book has neither
   const drawn = (id) => corpus.match(new RegExp(`data-id="p${id}"[\\s\\S]*?</a>`))[0];
   assert.match(drawn(older), /<tspan class="node__title node__title--caps"[^>]*>An older book<\/tspan><tspan class="node__extent" x="0" dy="[\d.]+"[^>]*>Book \(part\)<\/tspan>/);
-  assert.doesNotMatch(drawn(older), /node__region/);
+  assert.doesNotMatch(drawn(older), /node__book|node__region/);
   assert.match(drawn(loose), /<tspan class="node__title"[^>]*>A film apart<\/tspan><tspan class="node__extent" x="0" dy="[\d.]+"[^>]*>Video<\/tspan>/);
-  assert.doesNotMatch(drawn(loose), /node__region|node__title--caps/);
-  assert.equal(corpus.match(/class="node__region"/g).length, 1);
+  assert.doesNotMatch(drawn(loose), /node__book|node__region|node__title--caps/);
+  assert.equal(corpus.match(/class="node__book"/g).length, 1);
+  assert.doesNotMatch(corpus, /class="node__region"/, "no book is drawn as a territory unless the forum is told to draw them so");
+  // the open book stands in room of its own over the title, inside what is pressed: the plate reaches further above the title's place than below it
+  const [, plateTop, plateTall] = drawn(old).match(/<rect class="node__plate" x="[^"]+" y="(-[\d.]+)" width="[^"]+" height="([\d.]+)"/).map(Number);
+  assert.ok(-plateTop > plateTall / 2 + 5, "a whole book has room over its title for the open book");
+  const [, partTop, partTall] = drawn(older).match(/<rect class="node__plate" x="[^"]+" y="(-[\d.]+)" width="[^"]+" height="([\d.]+)"/).map(Number);
+  assert.ok(Math.abs(-partTop - partTall / 2) < 0.2, "and a title with nothing over it stands at the middle of its plate");
   // the figure the corpus is kept by is behind the drawing, in its frame, with the lie of the land about her; no compass stands over any title
   assert.match(
     foundations,

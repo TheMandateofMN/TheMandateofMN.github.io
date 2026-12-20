@@ -55,6 +55,8 @@ const MOST_LINES = 3;
 const CAPS_LINE = 15;
 export const CAPS_SIZE = 0.8;
 const CAPS_WIDE = 1.42;
+/* a whole book has a small open book drawn over its title: how much room that takes above the title, and how wide it is */
+export const BOOK = { room: 17, width: 19 };
 /* a title its keeper has shaped is set with as few letters to the line as this, or as many, and on as many lines as that comes to, up to this many */
 export const NARROWEST = 4;
 export const WIDEST = 60;
@@ -137,6 +139,8 @@ export function measured(node) {
   if (under > 0) widths.push(under);
   const rows = widths.length;
   const high = (rows * lead) / 2 + 3;
+  // the open book over a whole book's title is part of what it is drawn as: it has room of its own above the words
+  const over = node.book ? BOOK.room : 0;
   return {
     ...node,
     lines,
@@ -144,8 +148,8 @@ export function measured(node) {
     size,
     lead,
     first: round1((-(rows - 1) * lead) / 2),
-    hw: (Math.max(...widths) * CHARACTER * size) / LABEL_SIZE / 2 + 9,
-    up: high,
+    hw: Math.max((Math.max(...widths) * CHARACTER * size) / LABEL_SIZE / 2, over && BOOK.width / 2) + 9,
+    up: high + over,
     down: high,
   };
 }
