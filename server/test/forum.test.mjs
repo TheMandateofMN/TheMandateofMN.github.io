@@ -4807,8 +4807,13 @@ test("a piece's page brings what makes its contents, unless that is switched off
   assert.match(whole, /<div class="prose work__text" data-article>[\s\S]*<h2>The first<\/h2>[\s\S]*<h2 class="unseen">Not shown<\/h2>\s*<p>Two\.<\/p>/);
   const pointed = await addWork({ title: "A work that is only pointed to", link: "https://example.org/elsewhere" });
   assert.doesNotMatch(await read(`/p/${pointed}`, "mira"), /contents\.js/);
-  // what a section begins with is let in as it is come to, and never where stillness is asked for
+  // what a section begins with is let in as it is come down to, and what it ends with as it is come back up to,
+  // each time; and never where stillness is asked for
   assert.match(script, /prefers-reduced-motion: reduce/);
+  assert.match(script, /"entered--below" : "entered--above"/);
+  const sheet = await (await get("/static/forum.css", "mira")).text();
+  assert.match(sheet, /@keyframes section-entered-below \{\s*from \{\s*opacity: 0;\s*translate: 0 1\.5rem;/);
+  assert.match(sheet, /@keyframes section-entered-above \{\s*from \{\s*opacity: 0;\s*translate: 0 -1\.5rem;/);
   assert.match(await (await get("/static/forum.css", "mira")).text(), /@media \(prefers-reduced-motion: reduce\), print \{\s*\.prose \.enters \{\s*opacity: 1;/);
   for (const each of [kept, pointed]) sentTo(await post(`/p/${each}/delete`, "zan"));
   await plainForum(async ({ get }) => {
