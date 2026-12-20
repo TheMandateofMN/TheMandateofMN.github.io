@@ -3272,6 +3272,29 @@ code {
   stroke-linejoin: round;
 }
 
+/*
+ * One of the founding texts: its title stands in a lit frame (a fine gilt line about it, very faintly filled, with a
+ * light of its own), and a star is set on the middle of the frame's upper edge.
+ */
+.node__lightbox {
+  fill: var(--gilt);
+  fill-opacity: 0.05;
+  stroke: var(--gilt);
+  stroke-opacity: 0.9;
+  stroke-width: 0.9;
+  filter: drop-shadow(0 0 1.5px var(--gilt-line)) drop-shadow(0 0 6px var(--gilt-lit));
+}
+
+.node__lodestar {
+  fill: var(--gilt);
+  filter: drop-shadow(0 0 1.5px var(--gilt)) drop-shadow(0 0 4px var(--gilt));
+}
+
+/* (a work that is not published, which only those who keep the corpus are shown, is faint, and so is its frame) */
+.node.is-draft :is(.node__lightbox, .node__lodestar) {
+  opacity: 0.45;
+}
+
 /* the essay at the centre, while it waits for its title: marked out with a dashed line, as a place yet to be surveyed */
 .node__cartouche {
   fill: none;

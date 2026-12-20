@@ -112,6 +112,7 @@ const MARKS = ["struck", "highlit", "note", "more_links"];
  * edit when it was last reworded and what it said before. (Here only, as above.)
  */
 function beforeTheTwentyNinth(db) {
+  beforeTheThirtyFirst(db);
   for (const [table, added] of Object.entries(MOVES)) {
     const columns = db.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
     for (const column of added) if (columns.includes(column)) db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
@@ -121,9 +122,27 @@ function beforeTheTwentyNinth(db) {
 /* what the twenty-ninth and the thirtieth steps added, by table */
 const MOVES = { posts: ["moved_at", "text_before"], post_comments: ["edited_at", "said_before"] };
 
+/**
+ * And back to how one stood before the thirty-first, which added to a work whether it is one of the
+ * founding texts. (Here only, as above.)
+ */
+function beforeTheThirtyFirst(db) {
+  const columns = db.prepare(`PRAGMA table_info("posts")`).all().map((column) => column.name);
+  for (const column of FOUNDING) if (columns.includes(column)) db.exec(`ALTER TABLE posts DROP COLUMN ${column}`);
+}
+
+/* what the thirty-first step added to a piece */
+const FOUNDING = ["foundational"];
+
+/** what everything() gives, with every piece as it was before the thirty-first step */
+const beforeFounding = (kept) => ({
+  ...kept,
+  posts: kept.posts.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !FOUNDING.includes(column))))),
+});
+
 /** what everything() gives, with every piece and every comment as it was before the twenty-ninth and the thirtieth steps */
-const beforeMoves = (kept) => {
-  const rest = { ...kept };
+const beforeMoves = (all) => {
+  const rest = beforeFounding(all);
   for (const [table, added] of Object.entries(MOVES)) {
     if (!(table in rest)) continue;
     rest[table] = rest[table].map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !added.includes(column)))));
@@ -843,4 +862,60 @@ test("the twenty-ninth and thirtieth steps let a piece be moved to the foundatio
     rowsOf(after.post_comments).filter((each) => each.id !== comment.id)
   );
   assert.deepEqual({ ...kept, posts: [], post_comments: [] }, { ...after, posts: [], post_comments: [] }, "and nothing but the piece and the comment was touched");
+});
+
+test("the thirty-first step lets a work be said to be a founding text, and changes nothing else", () => {
+  // everything the forum holds by now, as it stood before the step: no work could be said to be foundational
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 31);
+  db.exec("PRAGMA user_version = 30");
+  // (here only, to a scratch database: the forum itself never takes a column away)
+  beforeTheThirtyFirst(db);
+  assert.ok(!db.prepare(`PRAGMA table_info("posts")`).all().some((column) => FOUNDING.includes(column.name)));
+  const before = everything(db);
+  for (const table of ["posts", "users", "roles", "settings", "post_comments", "documents", "house_events", "house_rooms"]) assert.ok(before[table].length > 0, table);
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
+  assert.deepEqual(Object.keys(after), Object.keys(before));
+  for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
+  assert.deepEqual(beforeFounding(after), before);
+  // and what it added says nothing yet: nothing is foundational until it is said to be
+  for (const post of rowsOf(after.posts)) assert.equal(post.foundational, 0, post.title);
+
+  // started again, the forum changes nothing
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+
+  // a work said to be foundational afterwards is so through another start, and nothing else of it is touched, nor any other piece
+  const work = rowsOf(after.posts).find((post) => post.kind === "work");
+  forum(`const { posts } = await import("./src/db.mjs"); posts.curate(${work.id}, { foundational: true });`);
+  const kept = read();
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept, "and it is kept through another start");
+  assert.deepEqual(
+    rowsOf(kept.posts).find((post) => post.id === work.id),
+    { ...work, foundational: 1 }
+  );
+  assert.deepEqual(
+    rowsOf(kept.posts).filter((post) => post.id !== work.id),
+    rowsOf(after.posts).filter((post) => post.id !== work.id)
+  );
+  // what else is settled of a work leaves it as it is, when whether it is foundational is not said
+  forum(`const { posts } = await import("./src/db.mjs"); posts.curate(${work.id}, { showTell: ${work.show_tell ? "true" : "false"} });`);
+  assert.equal(rowsOf(read().posts).find((post) => post.id === work.id).foundational, 1);
+  assert.deepEqual({ ...kept, posts: [] }, { ...after, posts: [] }, "and nothing but the work was touched");
 });

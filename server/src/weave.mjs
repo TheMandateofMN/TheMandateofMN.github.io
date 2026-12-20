@@ -261,13 +261,15 @@ export function graphData({ people = false, apocrypha = true, foundations = true
         book: work.medium === "Book (whole)" && config.books === "mark",
         territory: work.medium === "Book (whole)" && config.books === "territory",
         showTell: Boolean(work.show_tell),
+        // one of the founding texts: drawn in a lit frame, under a star
+        foundational: Boolean(work.foundational),
         annotation: work.annotation || "",
         order: work.position,
         place: placeOf(work),
         wrap: work.corpus_w,
         // one of the teals of the foundations, which is always the same one for the same work
         shade: work.id % SHADES,
-        detail: [work.title, by].filter(Boolean).join(" — "),
+        detail: [work.title, by, work.foundational && "a founding text"].filter(Boolean).join(" — "),
         weight: weight(work),
       });
       if (centre && work.status === "published") edges.push({ kind: "descent", from: `p${work.id}`, to: `p${centre.id}`, n: 1 });

@@ -1457,7 +1457,7 @@ test("a foundation is added by those who keep the corpus, is published as it is 
   );
   assert.match(
     form,
-    /<div class="checks">\s*<label class="check"><input type="checkbox" name="show_tell" value="1"\s*\/> <span>Show and Tell<\/span><\/label>\s*<label class="check"><input type="checkbox" name="missionaria" value="1"\s*\/> <span>Missionaria<\/span><\/label>\s*<\/div>/
+    /<div class="checks">\s*<label class="check"><input type="checkbox" name="show_tell" value="1"\s*\/> <span>Show and Tell<\/span><\/label>\s*<label class="check"><input type="checkbox" name="missionaria" value="1"\s*\/> <span>Missionaria<\/span><\/label>\s*<input type="hidden" name="foundational_asked" value="1" \/>\s*<label class="check" title="[^"]+"\s*><input type="checkbox" name="foundational" value="1"\s*\/> <span>Foundational<\/span><\/label\s*>\s*<\/div>/
   );
   // there is one thing to press, which publishes it; nothing is explained, and nothing is asked that was asked before
   assert.match(form, /<button class="button button--small" type="submit">Publish<\/button>\s*<a class="compose__cancel" href="\/corpus">Cancel<\/a>/);
@@ -4873,6 +4873,48 @@ test("a piece's page brings what makes its contents, unless that is switched off
     assert.match(plain, /<h2>The first<\/h2>/);
   }, { CONTENTS: "off" });
   sentTo(await post(`/p/${id}/delete`, "zan"));
+});
+
+test("a work can be said to be foundational, and its title then stands in a lit frame under a star where the foundations are drawn", async () => {
+  const plain = await addWork({ title: "A work like any other", medium: "Essay" });
+  const founding = await addWork({ title: "On Beginnings", creator: "Ada Lovelace", medium: "Essay", foundational_asked: "1", foundational: "1" });
+  assert.deepEqual([posts.byId(plain).foundational, posts.byId(founding).foundational], [0, 1]);
+  const drawnIn = (page, id) => page.match(new RegExp(`<a\\s+class="node [^"]*"\\s+href="/p/${id}"[\\s\\S]*?</a>`))?.[0] ?? "";
+  const frame = /<rect class="node__lightbox" x="-[\d.]+" y="-[\d.]+" width="[\d.]+" height="[\d.]+" rx="7" \/>\s*<path class="node__lodestar" transform="translate\(0 -[\d.]+\)" d="M[-\d. L]+Z" \/>/;
+  let corpus = await read("/corpus", "mira");
+  assert.match(drawnIn(corpus, founding), frame);
+  // (the frame is behind the title, which is still what is read; and it is said to those who are read the page)
+  assert.ok(drawnIn(corpus, founding).indexOf("node__lightbox") < drawnIn(corpus, founding).indexOf("<text "));
+  assert.match(drawnIn(corpus, founding), /aria-label="On Beginnings — Ada Lovelace · Essay — a founding text"/);
+  assert.doesNotMatch(drawnIn(corpus, plain), /node__lightbox|node__lodestar|a founding text/);
+  // the frame stands about the title's plate, the star on the middle of its upper edge
+  const plate = /<rect class="node__plate" x="(-[\d.]+)" y="(-[\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(drawnIn(corpus, founding)).slice(1).map(Number);
+  const box = /<rect class="node__lightbox" x="(-[\d.]+)" y="(-[\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(drawnIn(corpus, founding)).slice(1).map(Number);
+  assert.ok(box[0] < plate[0] && box[1] < plate[1] && box[0] + box[2] > plate[0] + plate[2] && box[1] + box[3] > plate[1] + plate[3]);
+  assert.equal(Number(/node__lodestar" transform="translate\(0 (-[\d.]+)\)"/.exec(drawnIn(corpus, founding))[1]), box[1]);
+  const sheet = await (await get("/static/forum.css", "mira")).text();
+  assert.match(sheet, /\.node__lightbox \{[^}]*stroke: var\(--gilt\);[^}]*filter: drop-shadow/);
+  assert.match(sheet, /\.node__lodestar \{[^}]*fill: var\(--gilt\);/);
+
+  // its form says so, to those who keep the corpus, and only of a work
+  const form = await read(`/p/${founding}/edit`, "zan");
+  assert.match(form, /<input type="hidden" name="foundational_asked" value="1" \/>\s*<label class="check" title="[^"]+"\s*><input type="checkbox" name="foundational" value="1" checked \/> <span>Foundational<\/span><\/label\s*>/);
+  const written = await publish({ title: "Not a work", body: "Written here." });
+  assert.doesNotMatch(await read(`/p/${written}/edit`, "zan"), /name="foundational|Foundational/);
+  sentTo(await post(`/p/${written}/delete`, "zan"));
+
+  // what does not ask leaves it as it is kept: the panel a work is changed with on the corpus, and a form sent without the question
+  assert.equal((await post("/corpus/node", "zan", { id: String(founding), title: "On Beginnings", medium: "Essay", published: "1", body: "" })).status, 303);
+  assert.equal(posts.byId(founding).foundational, 1);
+  assert.equal(sentTo(await post(`/p/${founding}/edit`, "zan", { title: "On Beginnings", creator: "Ada Lovelace", medium: "Essay", body: "", show_tell: "1" })), `/p/${founding}`);
+  assert.deepEqual([posts.byId(founding).foundational, posts.byId(founding).show_tell], [1, 1]);
+  // and the form that asks, with the box not ticked, takes it away; the work is then drawn as any other
+  assert.equal(sentTo(await post(`/p/${founding}/edit`, "zan", { title: "On Beginnings", creator: "Ada Lovelace", medium: "Essay", body: "", foundational_asked: "1" })), `/p/${founding}`);
+  assert.equal(posts.byId(founding).foundational, 0);
+  corpus = await read("/corpus", "mira");
+  assert.doesNotMatch(drawnIn(corpus, founding), /node__lightbox|node__lodestar|a founding text/);
+  assert.match(drawnIn(corpus, founding), /aria-label="On Beginnings — Ada Lovelace · Essay"/);
+  for (const id of [plain, founding]) sentTo(await post(`/p/${id}/delete`, "zan"));
 });
 
 test("a piece's title stands at the head of its text, and is not said twice where the text opens with it", async () => {

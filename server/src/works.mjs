@@ -126,7 +126,7 @@ export function readWork(get, { kept = () => true, all = (name) => [get(name)].f
  * { values, error }. Only what the form asks for is in `values`, and only that is saved: the
  * rest of what is kept of the piece stays as it is. `work` says the piece is one made elsewhere,
  * whose annotation is its text and is read with it, and of which the form asks whether it shows
- * and tells and whether it is for the wider public. One written here has a letter after its
+ * and tells, whether it is for the wider public, and whether it is one of the founding texts. One written here has a letter after its
  * title, and which of the two layers it is of, where the form asks. Nothing else is said of a
  * piece written here: the claims are the bullets of the Claims piece's own text (what was once
  * typed of them in a box of their own is kept as it was, and no form asks for it), and whether
@@ -134,7 +134,13 @@ export function readWork(get, { kept = () => true, all = (name) => [get(name)].f
  */
 export function readCuration(get, { work }) {
   const values = work
-    ? { showTell: get("show_tell") === "1", missionaria: get("missionaria") === "1" }
+    ? {
+        showTell: get("show_tell") === "1",
+        missionaria: get("missionaria") === "1",
+        // (a form that does not ask whether a work is foundational leaves it as it is kept: the form that asks says
+        // so, with a field that is sent whether or not the box is ticked)
+        ...(get("foundational_asked") === "1" && { foundational: get("foundational") === "1" }),
+      }
     : {
         hand: oneLine(get("hand")),
         // a form that does not ask which layer leaves the piece in the one it is of

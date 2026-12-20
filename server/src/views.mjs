@@ -1509,11 +1509,20 @@ export function editorField({ body = "", rows = 18, needed = true, remarks = nul
     </div>`;
 }
 
-/** the two things that are simply so or not so of a piece, each a box to tick with its name and nothing more */
-export const curationChecks = (v) =>
+/**
+ * The things that are simply so or not so of a piece, each a box to tick with its name and nothing more. The last is
+ * asked of a work alone: that it is one of the founding texts, which the drawing of the foundations then sets in a
+ * lit frame under a star.
+ */
+export const curationChecks = (v, { work = false } = {}) =>
   html`<div class="checks">
     <label class="check"><input type="checkbox" name="show_tell" value="1" ${v.showTell && raw("checked")} /> <span>Show and Tell</span></label>
     <label class="check"><input type="checkbox" name="missionaria" value="1" ${v.missionaria && raw("checked")} /> <span>Missionaria</span></label>
+    ${work &&
+    html`<input type="hidden" name="foundational_asked" value="1" />
+      <label class="check" title="One of the founding texts: on the Foundations its title stands in a lit frame, under a star"
+        ><input type="checkbox" name="foundational" value="1" ${v.foundational && raw("checked")} /> <span>Foundational</span></label
+      >`}
   </div>`;
 
 /** what a piece has had said of it on the corpus, as a form begins with it */
@@ -1522,6 +1531,7 @@ export const curationOf = (post) => ({
   layer: post?.layer || "apocrypha",
   showTell: Boolean(post?.show_tell),
   missionaria: Boolean(post?.missionaria),
+  foundational: Boolean(post?.foundational),
 });
 
 /* who made a comment, said as simply as can be: the first of their names, and its first letter in a round mark before it */

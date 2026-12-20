@@ -88,6 +88,19 @@ const coloured = (each) =>
 const lit = (each) =>
   each.layer === "foundations" ? raw('filter="url(#glow)"') : each.tone === "graft" ? raw('fill="url(#graft)"') : "";
 
+/* the lit frame about a founding text: how far it stands off the title's plate, and how round its corners are */
+const LIGHTBOX = { beside: 7, above: 8, round: 7 };
+/* the star on its upper edge: eight points, the four that stand upright and level long, the four between them short */
+const LODESTAR = (() => {
+  const points = [];
+  for (let k = 0; k < 16; k++) {
+    const far = k % 2 ? 2.2 : k % 4 === 0 ? 9.4 : 4.6;
+    const turn = (k * Math.PI) / 8 - Math.PI / 2;
+    points.push(`${round1(Math.cos(turn) * far)} ${round1(Math.sin(turn) * far)}`);
+  }
+  return `M${points.join("L")}Z`;
+})();
+
 /**
  * What a piece is drawn as, inside the link that it is: its title. Behind it is a plate, which is
  * what is pointed at and pressed: in a part of the corpus it is of the page's own paper, and the
@@ -101,6 +114,10 @@ export const drawnAs = (each, marked = false) =>
       ${each.book && html`<path class="node__book" transform="translate(0 ${round1(-each.up + BOOK.room / 2 + 1.5)})" d="${book(BOOK.width)}" />`}
       ${/* (or, where whole books are drawn as they once were, it is a territory: a soft, uneven border about its title, faintly filled) */ ""}
       ${each.territory && html`<path class="node__region" d="${region(each)}" />`}
+      ${/* one of the founding texts stands in a lit frame, a little larger than its title, with a star set on the middle of the frame's upper edge */ ""}
+      ${each.foundational &&
+      html`<rect class="node__lightbox" x="${round1(-each.hw - LIGHTBOX.beside)}" y="${round1(-each.up - LIGHTBOX.above)}" width="${round1(2 * each.hw + 2 * LIGHTBOX.beside)}" height="${round1(each.up + each.down + 2 * LIGHTBOX.above)}" rx="${LIGHTBOX.round}" />
+        <path class="node__lodestar" transform="translate(0 ${round1(-each.up - LIGHTBOX.above)})" d="${LODESTAR}" />`}
       ${/* the essay at the centre, while it waits for its title, is marked out with a dashed line as a place yet to be surveyed */ ""}
       ${each.placeholder &&
       html`<rect class="node__cartouche" x="${round1(-each.hw - 10)}" y="${round1(-each.up - 5)}" width="${round1(2 * each.hw + 20)}" height="${round1(each.up + each.down + 10)}" rx="${round1((each.up + each.down + 10) / 2)}" />`}
@@ -651,7 +668,7 @@ export function workPage({ session, post = null, creators = [], values, error })
         <label for="text">Text</label>
         ${editorField({ body: v.text, name: "text", rows: 14, needed: false })}
 
-        ${curationChecks(v)}
+        ${curationChecks(v, { work: true })}
 
         <div class="compose__actions">
           <button class="button button--small" type="submit">${post?.status === "published" ? "Save" : "Publish"}</button>
