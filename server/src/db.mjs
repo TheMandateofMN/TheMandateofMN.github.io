@@ -922,6 +922,15 @@ const MIGRATIONS = [
   -- comment loses nothing.
   ALTER TABLE post_comments ADD COLUMN said_before TEXT;
   `,
+
+  // 31: the works of the foundations that are founding texts
+  `
+  -- A work of the foundations can be said to be foundational: one of the texts the rest stand
+  -- on. Where the foundations are drawn, such a work's title stands in a lit frame with a star
+  -- over it. Those who keep the corpus say it, where a work is changed; no work is, until it
+  -- is said of it.
+  ALTER TABLE posts ADD COLUMN foundational INTEGER NOT NULL DEFAULT 0 CHECK (foundational IN (0, 1));
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -1280,17 +1289,19 @@ export const posts = {
   /**
    * What those who keep the corpus say of a piece, which is theirs alone to say: the few words
    * that open under its title on the corpus, whether it shows and tells, whether it is for the
-   * wider public, and for a piece written here the letter set after its title. Only what is
+   * wider public, whether a work is one of the founding texts, and for a piece written here the
+   * letter set after its title. Only what is
    * given is changed: whatever a form does not ask for stays as it was kept, so that a field
    * taken off a form takes nothing with it. How a title is coloured is not said: one that shows
    * and tells is the lighter green, by that alone. `layer` is which of the two layers a piece
    * written here is of; a work made elsewhere is of the foundations whatever is said.
    */
-  curate(id, { annotation, showTell, missionaria, hand, layer } = {}) {
+  curate(id, { annotation, showTell, missionaria, foundational, hand, layer } = {}) {
     const said = [
       annotation !== undefined && ["annotation", annotation || null],
       showTell !== undefined && ["show_tell", showTell ? 1 : 0],
       missionaria !== undefined && ["missionaria", missionaria ? 1 : 0],
+      foundational !== undefined && ["foundational", foundational ? 1 : 0],
       hand !== undefined && ["hand", hand || null],
     ].filter(Boolean);
     if (said.length > 0)
@@ -1663,7 +1674,7 @@ export const activity = {
                 posts.kind, posts.layer, posts.status, posts.creator, posts.medium, posts.position, posts.corpus_x, posts.corpus_y, posts.corpus_w,
                 -- what opens under a title on the corpus: of a work, its annotations, which are its text
                 CASE WHEN posts.kind = 'work' THEN posts.body ELSE posts.annotation END AS annotation,
-                posts.show_tell, posts.tone, posts.hand,
+                posts.show_tell, posts.tone, posts.hand, posts.foundational,
                 CASE WHEN parent.status = 'published' THEN posts.parent_id END AS parent_id,
                 (SELECT COUNT(*) FROM notes WHERE notes.post_id = posts.id AND notes.removed_at IS NULL)
                   AS said
