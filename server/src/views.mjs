@@ -1150,7 +1150,9 @@ const linkSaid = (href) =>
  * type of thing, and under those the way to where it stands on the corpus and, for those who
  * may, the way to change it; and its annotation, which stands straight under the title. Where
  * the work is to be found in more places than one, they are listed under that. Under them is
- * the work itself, where it is kept here: its text, or a PDF of it. Where neither is, a faint
+ * the work itself, where it is kept here: its text, or where it has none a PDF of it. A work
+ * that has both is read as its text, which is the PDF set again, and its title still leads to
+ * the PDF. The pictures of a text stand with no captions under them. Where neither is, a faint
  * box of no great height holds the place a PDF would have.
  */
 function workArticle({ post, mayEdit, numbers }) {
@@ -1184,8 +1186,10 @@ function workArticle({ post, mayEdit, numbers }) {
       </ul>`}
     </header>
     ${/* the work itself, where it is kept here whole: read as a piece is */ ""}
-    ${kept && html`<div class="prose work__text" data-article>${raw(renderPost(post.work_text))}</div>`}
+    ${kept && html`<div class="prose work__text" data-article>${raw(renderPost(post.work_text, { captions: false }))}</div>`}
+    ${/* a PDF is set out only where the work has no text here: under a text it would be the same thing twice */ ""}
     ${paper &&
+    !kept &&
     html`<div class="paper">
       ${/* (it opens at the width of its box, with the list of its pages put away: a browser's own reader is asked for that in the address) */ ""}
       <iframe class="paper__sheet" src="${paper.href}#navpanes=0&amp;pagemode=none&amp;view=FitH" title="${post.title} (PDF)" loading="lazy"></iframe>

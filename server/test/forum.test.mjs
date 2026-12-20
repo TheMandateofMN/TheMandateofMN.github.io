@@ -4696,15 +4696,18 @@ test("a work can be kept here whole: a PDF sent up in place of its link, and its
   const work = posts.byId(id);
   assert.deepEqual([work.link, work.work_text, work.body], [url, "The whole of it, **typed out**.\n\nIn two paragraphs.", "Said of it."]);
 
-  // its page shows the text, read as a piece is, and under it the paper itself with a way to open it alone. The paper is
-  // reached by an address that ends in what it is called, which until it is given a name is the title of its work; it is
-  // shown with no pane of its pages beside it
+  // its page shows the text, read as a piece is, and the paper is not set out under it: that would be the same thing
+  // twice. The title leads to the paper, which is reached by an address that ends in what it is called, and until it is
+  // given a name that is the title of its work
   const called = `${url.replace(/\.pdf$/, "")}/A%20paper%20kept%20here.pdf`;
+  const leadsTo = (address) => new RegExp(`<h1 class="post__title post__title--text post__title--work">\\s*<a href="${address}" rel="noopener noreferrer" title="Where it is to be found">A paper kept here</a>`);
+  // (set out, it has no pane of its pages beside it, and a way to open it alone)
+  const setOut = (address) => new RegExp(`<div class="paper">\\s*<iframe class="paper__sheet" src="${address}#navpanes=0&amp;pagemode=none&amp;view=FitH" title="A paper kept here \\(PDF\\)" loading="lazy"></iframe>\\s*<p class="paper__open"><a href="${address}" target="_blank" rel="noopener">Open the PDF</a></p>\\s*</div>`);
   const page = await read(`/p/${id}`, "tomas");
-  assert.match(page, new RegExp(`<h1 class="post__title post__title--text post__title--work">\\s*<a href="${called}" rel="noopener noreferrer" title="Where it is to be found">A paper kept here</a>`));
+  assert.match(page, leadsTo(called));
   assert.doesNotMatch(page, /paper-place|No PDF yet|Add a PDF/, "nothing holds the place of a paper that is there");
   assert.match(page, /<div class="prose work__text" data-article><p>The whole of it, <strong>typed out<\/strong>\.<\/p>\s*<p>In two paragraphs\.<\/p>\s*<\/div>/);
-  assert.match(page, new RegExp(`<div class="paper">\\s*<iframe class="paper__sheet" src="${called}#navpanes=0&amp;pagemode=none&amp;view=FitH" title="A paper kept here \\(PDF\\)" loading="lazy"></iframe>\\s*<p class="paper__open"><a href="${called}" target="_blank" rel="noopener">Open the PDF</a></p>\\s*</div>`));
+  assert.doesNotMatch(page, /class="paper"|<iframe|Open the PDF/, "a work that is read here as a text does not show its paper as well");
   assert.doesNotMatch(page, /a paper \(final\)/);
   // by that address it is the same paper, for a member and for nobody signed out, and is saved under the name it ends in
   assert.equal(sentTo(await get(called)), `/login?next=${encodeURIComponent(called)}`);
@@ -4733,7 +4736,7 @@ test("a work can be kept here whole: a PDF sent up in place of its link, and its
   sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, paper_name: "  On Growth:  a study.pdf ", body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." }));
   assert.equal(db.prepare("SELECT title FROM documents").get().title, "On Growth: a study");
   const renamed = `${url.replace(/\.pdf$/, "")}/On%20Growth%3A%20a%20study.pdf`;
-  assert.match(await read(`/p/${id}`, "tomas"), new RegExp(`<a href="${renamed}" target="_blank" rel="noopener">Open the PDF</a>`));
+  assert.match(await read(`/p/${id}`, "tomas"), leadsTo(renamed));
   assert.match(await read(`/p/${id}/edit`, "zan"), /name="paper_name"\s+value="On Growth: a study"/);
   assert.equal((await get(renamed, "tomas")).headers.get("content-disposition"), `inline; filename="On Growth a study.pdf"; filename*=UTF-8''On%20Growth%3A%20a%20study.pdf`);
   // (the address it was first reached by still leads to it, whatever it ends in)
@@ -4743,13 +4746,17 @@ test("a work can be kept here whole: a PDF sent up in place of its link, and its
   assert.equal(db.prepare("SELECT title FROM documents").get().title, "On Growth: a study");
   sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, paper_name: "", body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." }));
   assert.equal(db.prepare("SELECT title FROM documents").get().title, null);
-  assert.match(await read(`/p/${id}`, "tomas"), new RegExp(`<a href="${called}" target="_blank" rel="noopener">Open the PDF</a>`));
+  assert.match(await read(`/p/${id}`, "tomas"), leadsTo(called));
   // saved by a form that has no such box, the text stays as it was; saved with the box emptied, it is gone
   sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, body: "Said of it, again." }));
   assert.deepEqual([posts.byId(id).work_text, posts.byId(id).body], ["The whole of it, **typed out**.\n\nIn two paragraphs.", "Said of it, again."]);
   sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", medium: "Paper", link: url, body: "", text: "" }));
   assert.equal(posts.byId(id).work_text, null);
-  assert.doesNotMatch(await read(`/p/${id}`, "tomas"), /work__text/);
+  // and the paper, which is then all of the work that is kept here, is set out where the text was
+  const bare = await read(`/p/${id}`, "tomas");
+  assert.doesNotMatch(bare, /work__text/);
+  assert.match(bare, setOut(called));
+  assert.match(bare, leadsTo(called));
 
   // a piece that is written here has no such text, whatever is sent with it
   const piece = await publish({ title: "Not a work", body: "Its own text.", text: "Not kept." });
@@ -4760,6 +4767,24 @@ test("a work can be kept here whole: a PDF sent up in place of its link, and its
   assert.equal(sentTo(await post(`/p/${plain}/delete`, "zan")), "/");
   assert.equal(count(), 1);
   assert.equal((await get(url, "tomas")).status, 200);
+});
+
+test("the pictures of a work that is kept here whole have no captions under them", async () => {
+  const { url } = await (await upload("zan", DOT)).json();
+  const text = `It begins.\n\n![A dot, drawn in pencil](${url}#w=40 "After a dot, much enlarged")\n\nAnd goes on.`;
+  const id = await addWork({ title: "A work with a picture in it", medium: "Essay", text });
+  const page = await read(`/p/${id}`, "mira");
+  // the picture is there, as wide as it was made and saying what it shows to whoever cannot see it
+  assert.match(page, new RegExp(`<figure class="figure"><img src="${url}" alt="A dot, drawn in pencil" style="width:40%"[^>]*></figure>`));
+  assert.doesNotMatch(page, /figcaption|After a dot/);
+  // nothing was taken out of the text for that: the caption is kept as it was written, and is in the box where the text is changed
+  assert.equal(posts.byId(id).work_text, text);
+  assert.match(await read(`/p/${id}/edit`, "zan"), /After a dot, much enlarged/);
+  // a piece written here shows the caption of the same picture, as it always has
+  const piece = await publish({ title: "A piece with the same picture", body: text });
+  assert.match(await read(`/p/${piece}`, "mira"), /<figcaption>After a dot, much enlarged<\/figcaption>/);
+  sentTo(await post(`/p/${id}/delete`, "zan"));
+  sentTo(await post(`/p/${piece}/delete`, "zan"));
 });
 
 test("a picture that was sized in the editor is as wide on the page as it was made", async () => {
