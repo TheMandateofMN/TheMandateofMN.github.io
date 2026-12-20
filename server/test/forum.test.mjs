@@ -4839,7 +4839,23 @@ test("a piece's page brings what makes its contents, unless that is switched off
   // the form it is changed with has the mark as it was typed, and the editor keeps it where a picture is sized or put to a side
   assert.match(await read(`/p/${cut}/edit`, "zan"), /\/media\/abcdefgh1234\.jpg#grid=8x7\)/);
   assert.match(await (await get("/static/editor.js", "zan")).text(), /\[width && `w=\$\{width\}`, side, placedOf\(src\)\.grid\]/);
-  for (const each of [titled, piece, cut]) sentTo(await post(`/p/${each}/delete`, "zan"));
+  // a picture that is said to be the net of a solid brings what folds it, and no other page does
+  assert.doesNotMatch(squares, /fold\.js/);
+  const net = await addWork({ title: "A work with a map that folds", text: "![The world, laid flat](/media/abcdefgh5678.webp#fold=dymaxion)\n\nUnder it." });
+  const folds = await read(`/p/${net}`, "mira");
+  assert.match(folds, /<script src="\/static\/fold\.js\?v=[^"]+" defer><\/script>/);
+  assert.doesNotMatch(folds, /mosaic\.js/);
+  assert.match(folds, /<figure class="figure figure--fold" data-fold="dymaxion"><img src="\/media\/abcdefgh5678\.webp"/);
+  const fold = await (await get("/static/fold.js", "mira")).text();
+  assert.match(fold, /figure\.figure--fold\[data-fold\]/);
+  assert.match(fold, /prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(fold, /fetch\(|XMLHttpRequest|localStorage|sessionStorage/);
+  // the net it knows is whole: every piece but the first hangs from one that comes before it, by an edge
+  const pieces = [...fold.matchAll(/\{ at: \[(.+?)\], from: (-?\d+), by: (null|\[.+?\]) \}/g)];
+  assert.equal(pieces.length, 22);
+  assert.ok(pieces.every((piece, i) => (i === 0 ? piece[2] === "-1" && piece[3] === "null" : Number(piece[2]) >= 0 && Number(piece[2]) < i && piece[3] !== "null")));
+  assert.match(await read(`/p/${net}/edit`, "zan"), /\/media\/abcdefgh5678\.webp#fold=dymaxion\)/);
+  for (const each of [titled, piece, cut, net]) sentTo(await post(`/p/${each}/delete`, "zan"));
   const pointed = await addWork({ title: "A work that is only pointed to", link: "https://example.org/elsewhere" });
   assert.doesNotMatch(await read(`/p/${pointed}`, "mira"), /contents\.js/);
   // what a section begins with is let in as it is come down to, and what it ends with as it is come back up to,

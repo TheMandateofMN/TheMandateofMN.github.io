@@ -1780,6 +1780,35 @@ code {
   }
 }
 
+/* A picture that is the net of a solid ({#fold=dymaxion} after its address): fold.js draws the net's faces over it, each a
+   part of the same picture, folds them up into the solid and lays them flat again. Without it the picture is as it was sent. */
+.prose .figure--fold {
+  position: relative;
+}
+
+.prose .figure--fold img {
+  transition: opacity 0.9s ease;
+}
+
+.prose .figure--fold.is-moved img {
+  opacity: 0;
+}
+
+.fold {
+  position: absolute;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .fold {
+    display: none;
+  }
+
+  .prose .figure--fold.is-moved img {
+    opacity: 1;
+  }
+}
+
 /* a heading that asked not to be shown ({.unseen}): it is there for the contents, and for a page that is read aloud */
 .prose :is(h2, h3, h4).unseen {
   position: absolute;

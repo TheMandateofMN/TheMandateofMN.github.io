@@ -1570,9 +1570,10 @@
    * How a picture was left, said at the end of its address: how wide it was drawn out to, as so many hundredths
    * of the column ("#w=60"), and which side of the column it was put to where it is not at the middle ("#left",
    * "#right"), or both ("#w=60,left"). The address may stand in angle brackets. After those it may say that the
-   * picture is made of squares ("#grid=8x7"): that is not changed here, and is kept as it was typed.
+   * picture is made of squares ("#grid=8x7"), or is a net that folds ("#fold=dymaxion"): that is not changed here, and
+   * is kept as it was typed.
    */
-  const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?,?(grid=\d{1,2}x\d{1,2})?(>?)$/;
+  const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?,?(grid=\d{1,2}x\d{1,2}|fold=[a-z]{2,24})?(>?)$/;
   const placedOf = (src) => {
     const said = PLACED.exec(src);
     if (!said || (!said[1] && !said[2] && !said[3])) return { width: null, side: null, grid: null };
