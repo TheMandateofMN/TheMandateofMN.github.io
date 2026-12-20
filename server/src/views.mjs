@@ -1098,9 +1098,13 @@ const plainWords = (text) =>
  * Whether a piece's text already opens with its own title, on a line to itself (in bold, as a
  * heading, or plain). Where it does, the title is not set over the text a second time.
  */
-/** what the page of a text brings besides the forum's own script: what makes its contents, and what moves a picture made of squares */
+/** what the page of a text brings besides the forum's own script: what makes its contents, what moves a picture made of squares, and what folds one that is a net */
 const scriptsFor = (text) =>
-  [config.contents && Boolean(text?.trim()) && "contents", /\]\(<?\/media\/[^)\s]*[#,]grid=\d/.test(text || "") && "mosaic"].filter(Boolean);
+  [
+    config.contents && Boolean(text?.trim()) && "contents",
+    /\]\(<?\/media\/[^)\s]*[#,]grid=\d/.test(text || "") && "mosaic",
+    /\]\(<?\/media\/[^)\s]*[#,]fold=[a-z]/i.test(text || "") && "fold",
+  ].filter(Boolean);
 
 export const opensWithTitle = (post) => {
   const title = plainWords(post.title);

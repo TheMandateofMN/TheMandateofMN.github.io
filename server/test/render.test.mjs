@@ -148,6 +148,18 @@ test("a picture kept here may say that it is made of squares", () => {
   assert.doesNotMatch(renderPost("![Cut up](https://example.org/abc.jpg#grid=8x7)"), /data-grid/);
 });
 
+test("a picture kept here may say that it is the net of a solid, which the page may fold", () => {
+  const figure = (said) => renderPost(`![The world, laid flat](/media/abc.webp${said})`);
+  assert.equal(figure("#fold=dymaxion"), '<figure class="figure figure--fold" data-fold="dymaxion"><img src="/media/abc.webp" alt="The world, laid flat" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>\n');
+  assert.match(figure("#w=80,fold=dymaxion"), /^<figure class="figure figure--fold" data-fold="dymaxion"><img src="\/media\/abc\.webp" alt="The world, laid flat" style="width:80%"/);
+  assert.match(figure("#left,fold=Dymaxion"), /^<figure class="figure figure--left figure--fold" data-fold="dymaxion">/);
+  // a net the page does not know is a picture like any other; so is a picture that says both things, or one from elsewhere
+  assert.equal(figure("#fold=cube"), figure(""));
+  assert.doesNotMatch(figure("#grid=8x7,fold=dymaxion"), /<figure|<img/);
+  assert.doesNotMatch(figure("#fold=dymaxion,left"), /<figure|<img/);
+  assert.doesNotMatch(renderPost("![The world](https://example.org/abc.webp#fold=dymaxion)"), /data-fold/);
+});
+
 test("the asking for a drop capital is left out of an excerpt and kept as typed where a piece is edited", () => {
   assert.equal(excerpt("## Of Gardens {.dropcap}\n\nFirstly, they are made."), "Of Gardens Firstly, they are made.");
   const { blocks } = editable("## Of Gardens {.dropcap}\n\nFirstly, they are made.");

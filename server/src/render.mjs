@@ -46,14 +46,17 @@ export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c)
 const SAFE_LINK = /^(https?:\/\/|mailto:|\/(?!\/)|#)/i;
 /* a picture is one from elsewhere on the web, or one uploaded here; one uploaded here may say after a # how it is to be set */
 const SAFE_IMAGE =
-  /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+(#((w=\d{1,3}|left|right|w=\d{1,3},(left|right))(,grid=\d{1,2}x\d{1,2})?|grid=\d{1,2}x\d{1,2}))?$)/i;
+  /^(https?:\/\/|\/media\/[A-Za-z0-9._-]+(#((w=\d{1,3}|left|right|w=\d{1,3},(left|right))(,(grid=\d{1,2}x\d{1,2}|fold=[a-z]{2,24}))?|grid=\d{1,2}x\d{1,2}|fold=[a-z]{2,24}))?$)/i;
 /*
  * How a picture was left in the editor, said at the end of its address: how wide it was drawn out to, as so many
  * hundredths of the column ("#w=60"), and which side of the column it was put to, where it is not at the middle
  * ("#left", "#right"), or both ("#w=60,left"). And, last, that it is made of squares, so many across and so many
- * down ("#grid=8x7"), which the page may then move about (see public/mosaic.js).
+ * down ("#grid=8x7"), which the page may then move about (see public/mosaic.js); or that it is the net of a solid,
+ * by the net's name ("#fold=dymaxion"), which the page may then fold up and lay flat again (see public/fold.js).
  */
-const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?,?(?:grid=(\d{1,2})x(\d{1,2}))?$/i;
+const PLACED = /#(?:w=(\d{1,3}))?,?(left|right)?,?(?:grid=(\d{1,2})x(\d{1,2})|fold=([a-z]{2,24}))?$/i;
+/* the nets a picture can be said to be: those public/fold.js knows how to fold */
+const NETS = new Set(["dymaxion"]);
 /* the fewest squares a picture can be said to be made of either way, and the most */
 const SQUARES = [2, 24];
 const isExternal = (href) => /^https?:\/\//i.test(href);
@@ -157,16 +160,17 @@ function diagram(source, words) {
   return `<figure class="figure figure--undrawn"><pre><code>${escapeHtml(source)}</code></pre>${caption(matter)}</figure>\n`;
 }
 
-/** what a picture's address says of how it was left: its address without that, how wide, which side, and the squares it is made of */
+/** what a picture's address says of how it was left: its address without that, how wide, which side, and the squares it is made of or the net it is */
 function placed(href) {
   const said = SAFE_IMAGE.test(href) && /^\/media\//i.test(href) ? PLACED.exec(href) : null;
-  if (!said || said[0] === "") return { src: href, width: null, side: null, grid: null };
+  if (!said || said[0] === "") return { src: href, width: null, side: null, grid: null, fold: null };
   const squares = [said[3], said[4]].map(Number);
   return {
     src: href.slice(0, said.index),
     width: said[1] ? Math.min(100, Math.max(5, Number(said[1]))) : null,
     side: said[2] ? said[2].toLowerCase() : null,
     grid: said[3] && squares.every((n) => n >= SQUARES[0] && n <= SQUARES[1]) ? squares.join("x") : null,
+    fold: said[5] && NETS.has(said[5].toLowerCase()) ? said[5].toLowerCase() : null,
   };
 }
 
@@ -289,8 +293,8 @@ marked.use({
       if (!only || !SAFE_IMAGE.test(only.href || "")) return false;
       if (plain) return "";
       // (it stands at the middle of the column unless it was put to one side of it)
-      const { side, grid } = placed(only.href);
-      const said = `class="figure${side ? ` figure--${side}` : ""}${grid ? " figure--grid" : ""}"${grid ? ` data-grid="${grid}"` : ""}`;
+      const { side, grid, fold } = placed(only.href);
+      const said = `class="figure${side ? ` figure--${side}` : ""}${grid ? " figure--grid" : ""}${fold ? " figure--fold" : ""}"${grid ? ` data-grid="${grid}"` : ""}${fold ? ` data-fold="${fold}"` : ""}`;
       return held(only.raw, `<figure ${said}>${picture(only)}${caption(only.title)}</figure>\n`, "picture", { block: true });
     },
     code({ text, lang, raw }) {
