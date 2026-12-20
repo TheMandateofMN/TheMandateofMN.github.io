@@ -11,7 +11,7 @@ import { wordCount } from "./diff.mjs";
 import { markAddress } from "./mark.mjs";
 import { paperFor } from "./papers.mjs";
 import { can, held, isSubAdmin, PERMISSIONS, scribes } from "./permissions.mjs";
-import { clip, escapeHtml, excerpt, renderNote, renderPost, timeTag, titledIn, typeset } from "./render.mjs";
+import { clip, escapeHtml, excerpt, firstSentence, renderNote, renderPost, timeTag, titledIn, typeset } from "./render.mjs";
 import { isPublished, MOST_NOTE, MOST_REVIEWER, REVIEW, stageName, stageOf, STAGES } from "./status.mjs";
 import { byline, moreLinksOf, outwardLink, typeOf } from "./works.mjs";
 
@@ -1112,12 +1112,12 @@ export const opensWithTitle = (post) => {
 };
 
 /**
- * How a piece opens, as plain words: the beginning of its text, which where the text opens with
- * the piece's own title begins after that. It is what is read under the title in a list.
+ * How a piece opens, as plain words: the first sentence of its text, and (…) after it where the text goes on.
+ * Where the text opens with the piece's own title, it begins after that. It is what is read under the title in a list.
  */
-export const openingOf = (post, length = 240) => {
+export const openingOf = (post, length = 200) => {
   const body = String(post.body || "");
-  return excerpt(opensWithTitle(post) ? body.trimStart().split("\n").slice(1).join("\n") : body, length);
+  return firstSentence(opensWithTitle(post) ? body.trimStart().split("\n").slice(1).join("\n") : body, length);
 };
 
 /**

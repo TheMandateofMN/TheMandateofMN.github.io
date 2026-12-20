@@ -433,6 +433,53 @@ export function excerpt(body, length = 280) {
   return clip(text, length);
 }
 
+/* what a full stop may follow without ending a sentence: a title before a name, and the short words of a citation */
+const ABBREVIATED = /(?:^|[\s(“‘"'])(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Prof|Rev|Hon|Gen|Col|Capt|Lt|Sgt|vs|cf|etc|ca|No|Vol|Fig|Ch|pp?|ed|eds|trans|[A-Z])$/;
+/* where a sentence may end: its stop, and whatever closes a quotation or a bracket after it, before a space or the end of the text */
+const STOP = /[.!?…]+[”’"')\]]*(?=\s|$)/g;
+/* what is set after a piece's first sentence to say that the piece goes on */
+export const GOES_ON = "(…)";
+
+/**
+ * How a text opens, for a list of pieces: its first sentence as plain words, and after it (…) where the text
+ * goes on. The sentence is looked for in the first thing that is read (a paragraph, the first point of a list,
+ * a quotation: not a heading, a picture or a table), and ends at its first stop that a new sentence follows: a
+ * capital, a figure or a quotation after it, or nothing. One longer than `length` is cut at a word.
+ */
+export function firstSentence(body, length = 200) {
+  plain = true;
+  let html;
+  try {
+    html = renderPost(body);
+  } finally {
+    plain = false;
+  }
+  const blocks = html
+    .replace(/<(pre|table|figure|h[1-6])\b[\s\S]*?<\/\1>/g, "\n")
+    .replace(/<\/?(?:em|strong|del|a|span|code|sup|sub)\b[^>]*>/g, "")
+    .replace(/<br\s*\/?>/g, " ")
+    .replace(/<[^>]+>/g, "\n")
+    .replace(/&(amp|lt|gt|quot|#39);/g, (entity) => UNESCAPES[entity])
+    .split("\n")
+    .map((block) => block.replace(/\s+/g, " ").trim())
+    .filter((block) => /[\p{L}\p{N}]/u.test(block));
+  if (blocks.length === 0) return "";
+  const first = blocks[0];
+  let end = first.length;
+  for (const stop of first.matchAll(STOP)) {
+    const after = first.slice(stop.index + stop[0].length).trimStart();
+    // a stop within the sentence: after an abbreviation or an initial, or before a word that goes on in small letters
+    if (stop[0].startsWith(".") && stop[0].length === 1 && ABBREVIATED.test(first.slice(0, stop.index))) continue;
+    if (after && !/^[\p{Lu}\p{N}“‘"'(\[—–-]/u.test(after)) continue;
+    end = stop.index + stop[0].length;
+    break;
+  }
+  const sentence = first.slice(0, end);
+  const more = end < first.length || blocks.length > 1;
+  if (sentence.length > length) return `${clip(sentence, length).replace(/…$/, "")} ${GOES_ON}`;
+  return more ? `${sentence} ${GOES_ON}` : sentence;
+}
+
 /* ------------------------------------------------------------ typography */
 
 /* what is shown exactly as it was typed: code, the text in a box being edited, a formula's source */

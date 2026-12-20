@@ -146,8 +146,9 @@ const SHADES = 5;
  * while its title stands in brackets for one it has not been given; for a
  * work `extent`, the type of
  * thing it is, `by`, whose it is and that type together, `caps`, that it is
- * a book and its title is set in capitals, and `territory`, that it is a
- * whole book and is drawn as a region; and for either `showTell`,
+ * a book and its title is set in capitals, and `book`, that it is a whole
+ * book and has a small open book drawn over its title (or `territory`, where
+ * whole books are drawn as regions instead: config.books); and for either `showTell`,
  * `annotation`, what opens where its title is chosen, which only a work has
  * and, as its claims, the essay at the centre; `order`, where its
  * keeper lists it, `place`, where its keeper has set it on the corpus,
@@ -257,7 +258,8 @@ export function graphData({ people = false, apocrypha = true, foundations = true
         draft: work.status !== "published",
         extent: typeOf(work.medium),
         caps: /^Book\b/.test(work.medium || ""),
-        territory: work.medium === "Book (whole)",
+        book: work.medium === "Book (whole)" && config.books === "mark",
+        territory: work.medium === "Book (whole)" && config.books === "territory",
         showTell: Boolean(work.show_tell),
         annotation: work.annotation || "",
         order: work.position,

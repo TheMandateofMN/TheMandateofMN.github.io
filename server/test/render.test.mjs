@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { diagrams, editable, excerpt, references, renderNote, renderPost, taggedIn, titledIn, typeset, useLookup } from "../src/render.mjs";
+import { diagrams, editable, excerpt, firstSentence, references, renderNote, renderPost, taggedIn, titledIn, typeset, useLookup } from "../src/render.mjs";
 
 test("plain text keeps its paragraphs and line breaks", () => {
   assert.equal(renderPost("one\ntwo\n\nthree"), "<p>one<br>two</p>\n<p>three</p>\n");
@@ -367,6 +367,32 @@ test("an excerpt keeps formulas as typed and leaves pictures and diagrams out", 
     `Since $e^{i\\pi} = -1$ we have:\n\n$$\nx^2\n$$\n\n![A tree](/media/abc123.png "An oak")\n\n\`\`\`tikz\n${SQUARE}\n\`\`\`\n\nAnd so on.`
   );
   assert.equal(text, "Since e^{i\\pi} = -1 we have: x^2 And so on.");
+});
+
+test("how a text opens in a list is its first sentence, with (…) after it where the text goes on", () => {
+  // the sentence ends at its first stop that another sentence follows, whichever stop it is
+  assert.equal(firstSentence("Life is inefficient, and that is the point of it. What the market calls waste is slack."), "Life is inefficient, and that is the point of it. (…)");
+  assert.equal(firstSentence("A school is a way of choosing ancestors! The rest follows."), "A school is a way of choosing ancestors! (…)");
+  assert.equal(firstSentence("Is a tame animal still the animal it was? Nobody asks."), "Is a tame animal still the animal it was? (…)");
+  assert.equal(firstSentence("“All men must die,” she said. “But we are not men.”"), "“All men must die,” she said. (…)");
+  // a stop within it does not end it: after a title or an initial, in a figure, before a word in small letters
+  assert.equal(firstSentence("Dr. Belyaev bred foxes for forty years. They changed."), "Dr. Belyaev bred foxes for forty years. (…)");
+  assert.equal(firstSentence("She read Octavia E. Butler at 3.5 times the speed. Then slept."), "She read Octavia E. Butler at 3.5 times the speed. (…)");
+  assert.equal(firstSentence("It is bred as much as taught... and that can be steered, e.g. by a school. What follows."), "It is bred as much as taught... and that can be steered, e.g. by a school. (…)");
+  // a text that is one sentence and no more says nothing of going on
+  assert.equal(firstSentence("The soul can be starved through the eye."), "The soul can be starved through the eye.");
+  assert.equal(firstSentence(""), "");
+  // it is looked for in the first thing that is read: not in a heading, a picture, a table or what is set as it was typed
+  assert.equal(firstSentence("# A heading\n\n![a picture](/media/abc.jpg)\n\n*Emphasis* opens it, with a [link](/p/2). And on."), "Emphasis opens it, with a link. (…)");
+  assert.equal(firstSentence("```\ncode. Here.\n```\n\nAfter the code. More."), "After the code. (…)");
+  // a paragraph without a stop is the whole of it, and so is the first point of a list
+  assert.equal(firstSentence("A line with no stop\n\nAnother paragraph."), "A line with no stop (…)");
+  assert.equal(firstSentence("- a first point\n- a second point"), "a first point (…)");
+  // one too long for a list is cut at a word, and the mark says what it always does
+  const long = firstSentence(`A sentence ${"that goes on and on ".repeat(14)}to its end. Next.`);
+  assert.ok(long.length <= 206 && /^A sentence that goes on and on .*\w \(…\)$/.test(long) && !/to its end|… \(…\)/.test(long), long);
+  // nothing that was typed as markup comes through
+  assert.equal(firstSentence("<b>Bold</b> & plain. More."), "<b>Bold</b> & plain. (…)");
 });
 
 test("without anything to resolve names against, they stay as typed", () => {
