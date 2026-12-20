@@ -160,6 +160,15 @@ test("a picture kept here may say that it is the net of a solid, which the page 
   assert.doesNotMatch(renderPost("![The world](https://example.org/abc.webp#fold=dymaxion)"), /data-fold/);
 });
 
+test("a picture kept here may say that space is to be folded over it", () => {
+  const figure = (said) => renderPost(`![A sheet of points and lines, half folded over](/media/abc.webp${said})`);
+  assert.equal(figure("#fold=space"), '<figure class="figure figure--fold" data-fold="space"><img src="/media/abc.webp" alt="A sheet of points and lines, half folded over" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>\n');
+  assert.match(figure("#w=90,fold=space"), /^<figure class="figure figure--fold" data-fold="space"><img src="\/media\/abc\.webp" alt="[^"]+" style="width:90%"/);
+  // and its caption stands under it, as under any picture
+  assert.match(renderPost('![A sheet](/media/abc.webp#fold=space "The long way, and the short")'), /data-fold="space"><img [^>]+><figcaption>The long way, and the short<\/figcaption><\/figure>/);
+  assert.doesNotMatch(renderPost("![A sheet](https://example.org/abc.webp#fold=space)"), /data-fold/);
+});
+
 test("the asking for a drop capital is left out of an excerpt and kept as typed where a piece is edited", () => {
   assert.equal(excerpt("## Of Gardens {.dropcap}\n\nFirstly, they are made."), "Of Gardens Firstly, they are made.");
   const { blocks } = editable("## Of Gardens {.dropcap}\n\nFirstly, they are made.");

@@ -7,6 +7,13 @@
  * solid it was cut from, which turns once about and opens out flat again; and after a rest the
  * faces draw apart, and are pieced together again.
  *
+ * And space that folds ("#fold=space"), which is drawn and not cut from the picture: a sheet of
+ * points joined by lines, lying flat and seen from a little above. A way is traced along its
+ * lines from one point to another far from it, the long way; then the far half of the sheet is
+ * turned up and over, about a line that lies midway between the two, until the one point hangs
+ * over the other with almost nothing between them; what was to travel crosses there; and the sheet is laid flat again, with the
+ * traveller at the far end of the way it did not go. Then again, between another two.
+ *
  * The picture itself stays where it is, for its size and for what it is said to show. Nothing
  * is fetched but the picture that is there already, and nothing is kept. It rests while it is
  * out of the window or the page is out of sight, and is not done at all where stillness is
@@ -80,6 +87,34 @@
   /* how long, of the time the faces take to part or gather, the last of them waits before it begins (as a part of it) */
   const STAGGER = 0.38;
 
+  /* ---- and for space that folds ---- */
+  /* the sheet: how many points across and down, how far each strays from its place in the rows (as a part of the
+     space between two), and how far the sheet reaches either way from its middle (across being one) */
+  const ACROSS = 17;
+  const DOWN = 10;
+  const STRAY = 0.34;
+  const REACH = 0.6;
+  /* how tight the bend is: the two halves of a folded sheet stand twice this apart */
+  const BEND = 0.085;
+  /* from how far above the sheet it is seen (an angle), from how far off, and how far it swings to either side */
+  const ABOVE = 0.56;
+  const OFF = 4.4;
+  const SWING = 0.3;
+  /* the graphite the sheet is drawn in, the gold of the way, and the red chalk of what travels */
+  const LEAD = "120 112 102";
+  const GOLD = "170 126 24";
+  const CHALK = "172 76 48";
+  const TRAVEL = [
+    { does: "trace", lasts: 3000 },
+    { does: "rest", lasts: 900 },
+    { does: "fold", lasts: 5600 },
+    { does: "rest", lasts: 500 },
+    { does: "cross", lasts: 1200 },
+    { does: "rest", lasts: 800 },
+    { does: "open", lasts: 5600 },
+    { does: "rest", lasts: 1800 },
+  ];
+
   /* ---- what moves a point in space: sixteen numbers, a column at a time ---- */
   const same = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const after = (a, b) => {
@@ -111,10 +146,11 @@
   for (const figure of document.querySelectorAll(".prose figure.figure--fold[data-fold]")) {
     const picture = figure.querySelector("img");
     const net = NETS[figure.dataset.fold];
-    if (!picture || !net) continue;
+    const space = figure.dataset.fold === "space";
+    if (!picture || (!net && !space)) continue;
     // (a picture low on the page is fetched when it is come to; this one is wanted whole, now)
     picture.loading = "eager";
-    const begin = () => lay(figure, picture, net);
+    const begin = () => (space ? laySpace(figure, picture) : lay(figure, picture, net));
     if (picture.complete && picture.naturalWidth > 0) begin();
     else picture.addEventListener("load", begin, { once: true });
   }
@@ -307,7 +343,11 @@
       }
     }
 
-    /* it goes on for as long as it is to be seen */
+    whileSeen(figure, step);
+  }
+
+  /** has `step` called with the time that has passed, again and again, for as long as the figure is to be seen */
+  function whileSeen(figure, step) {
     let seen = typeof IntersectionObserver !== "function";
     let going = 0;
     let last = 0;
@@ -321,7 +361,7 @@
     };
     const wake = () => {
       if (going || !seen || document.hidden) return;
-      // (only now is the picture given over to its faces: until it is first seen it is as it was sent)
+      // (only now is the picture given over to what is drawn over it: until it is first seen it is as it was sent)
       figure.classList.add("is-moved");
       last = 0;
       going = requestAnimationFrame(frame);
@@ -334,5 +374,285 @@
     }
     document.addEventListener("visibilitychange", wake);
     wake();
+  }
+
+  /* ------------------------------------------------------------------ space that folds */
+
+  function laySpace(figure, picture) {
+    const sheet = document.createElement("canvas");
+    sheet.className = "fold";
+    sheet.setAttribute("aria-hidden", "true");
+    const pen = sheet.getContext("2d");
+    if (!pen) return;
+
+    // (chance that falls out the same each time, so that the sheet is the one the still picture shows)
+    let seed = 20261219;
+    const chance = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+    /* the points, row by row, and the lines between them: each to the next across and the next down, and one line
+       aslant through every square of four, now one way and now the other */
+    const points = [];
+    const gap = 2 / (ACROSS - 1);
+    for (let j = 0; j < DOWN; j++)
+      for (let i = 0; i < ACROSS; i++) {
+        const inner = i > 0 && i < ACROSS - 1 && j > 0 && j < DOWN - 1;
+        points.push({
+          u: -1 + i * gap + (inner ? (chance() - 0.5) * STRAY * gap : 0),
+          v: -REACH + (j * 2 * REACH) / (DOWN - 1) + (inner ? (chance() - 0.5) * STRAY * gap : 0),
+          inner,
+          star: chance() < 0.16,
+          joins: [],
+        });
+      }
+    const lines = [];
+    const join = (a, b) => {
+      lines.push([a, b]);
+      points[a].joins.push(b);
+      points[b].joins.push(a);
+    };
+    for (let j = 0; j < DOWN; j++)
+      for (let i = 0; i < ACROSS; i++) {
+        const at = j * ACROSS + i;
+        if (i < ACROSS - 1) join(at, at + 1);
+        if (j < DOWN - 1) join(at, at + ACROSS);
+        if (i < ACROSS - 1 && j < DOWN - 1) chance() < 0.5 ? join(at, at + ACROSS + 1) : join(at + 1, at + ACROSS);
+      }
+    const apart = (a, b) => Math.hypot(points[a].u - points[b].u, points[a].v - points[b].v);
+
+    /** the shortest way along the lines from one point to another: the points it passes, the first and the last among them */
+    function wayBetween(from, to) {
+      const far = points.map(() => Infinity);
+      const by = points.map(() => -1);
+      const left = new Set(points.keys());
+      far[from] = 0;
+      while (left.size) {
+        let near = -1;
+        for (const each of left) if (near < 0 || far[each] < far[near]) near = each;
+        left.delete(near);
+        if (near === to) break;
+        for (const next of points[near].joins) {
+          const reach = far[near] + apart(near, next);
+          if (reach < far[next]) {
+            far[next] = reach;
+            by[next] = near;
+          }
+        }
+      }
+      const way = [to];
+      while (way[0] !== from) way.unshift(by[way[0]]);
+      return way;
+    }
+
+    /* between which two it is folded now: where each is, the way between them along the lines, and the line it bends
+       about (through `mid`, across `along`) */
+    const now = { from: -1, to: -1, way: [], folded: 0, traced: 0, crossed: 0, faded: 0, clear: 0, swung: 0 };
+    function choose() {
+      // the next is far from where the traveller stands, with the middle between them near the middle of the sheet
+      const inner = points.map((point, index) => (point.inner ? index : -1)).filter((index) => index >= 0);
+      const from = now.to >= 0 ? now.to : inner.find((index) => points[index].u < -0.62 && Math.abs(points[index].v) < 0.2);
+      let to = -1;
+      for (let tries = 0; tries < 400 && to < 0; tries++) {
+        const each = inner[Math.floor(chance() * inner.length)];
+        const mid = [(points[from].u + points[each].u) / 2, (points[from].v + points[each].v) / 2];
+        if (apart(from, each) > 1.05 && Math.hypot(mid[0], mid[1] * 1.6) < 0.3) to = each;
+      }
+      if (to < 0) to = inner.reduce((best, each) => (apart(from, each) > apart(from, best) ? each : best), inner[0]);
+      const long = apart(from, to);
+      Object.assign(now, {
+        from,
+        to,
+        way: wayBetween(from, to),
+        mid: [(points[from].u + points[to].u) / 2, (points[from].v + points[to].v) / 2],
+        along: [(points[to].u - points[from].u) / long, (points[to].v - points[from].v) / long],
+      });
+    }
+    choose();
+
+    /**
+     * Where a point of the sheet is in space, the sheet being bent so far (0 flat, 1 shut): across, away, and up.
+     * The half the traveller stands on lies still. The other is turned up and over it, round a bend of its own
+     * width, until it lies above the first and face down; and the line it bends about is so placed that the point
+     * that is made for then hangs straight over the traveller.
+     */
+    function bent(u, v, folded) {
+      const [mx, my] = now.mid;
+      const [nx, ny] = now.along;
+      const d = (u - mx) * nx + (v - my) * ny + (Math.PI * BEND) / 2;
+      const s = -(u - mx) * ny + (v - my) * nx;
+      const turn = folded * Math.PI;
+      const round = BEND * turn;
+      let [x, z] = [d, 0];
+      if (d > 0 && turn > 0) {
+        if (d <= round) [x, z] = [BEND * Math.sin(d / BEND), BEND * (1 - Math.cos(d / BEND))];
+        else [x, z] = [BEND * Math.sin(turn) + (d - round) * Math.cos(turn), BEND * (1 - Math.cos(turn)) + (d - round) * Math.sin(turn)];
+      }
+      const e = x - (Math.PI * BEND) / 2;
+      return [mx + nx * e - ny * s, my + ny * e + nx * s, z];
+    }
+    /** and where that is seen, before it is fitted to the picture: across, down, and how far off */
+    function seenAt([x, y, z], swung) {
+      const [c, s] = [Math.cos(swung), Math.sin(swung)];
+      const across = x * c - y * s;
+      const away = x * s + y * c;
+      const up = z * Math.cos(ABOVE) + away * Math.sin(ABOVE);
+      const off = away * Math.cos(ABOVE) - z * Math.sin(ABOVE);
+      const near = OFF / (OFF + off);
+      return [across * near, -up * near, off];
+    }
+
+    let wide = 0;
+    let high = 0;
+    let fine = 1;
+    /* how what is seen is fitted to the picture, the sheet flat, half turned over and shut: how much larger, and where its middle goes */
+    let fits = [];
+    function fitFor(folded) {
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const swung of [-SWING, 0, SWING])
+        for (const point of points) {
+          const [x, y] = seenAt(bent(point.u, point.v, folded), swung);
+          [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+        }
+      const grown = Math.min((wide * 0.94) / (x1 - x0), (high * 0.9) / (y1 - y0));
+      return { grown, x: wide / 2 - (grown * (x0 + x1)) / 2, y: high / 2 - (grown * (y0 + y1)) / 2 };
+    }
+    function fit() {
+      wide = picture.offsetWidth;
+      high = picture.offsetHeight;
+      if (wide < 40 || high < 20) return false;
+      fine = Math.min(2, devicePixelRatio || 1);
+      sheet.width = Math.round(wide * fine);
+      sheet.height = Math.round(high * fine);
+      Object.assign(sheet.style, { width: `${wide}px`, height: `${high}px`, left: `${picture.offsetLeft}px`, top: `${picture.offsetTop}px` });
+      fits = [fitFor(0), fitFor(0.5), fitFor(1)];
+      return true;
+    }
+    if (!fit()) return;
+
+    function draw() {
+      pen.setTransform(1, 0, 0, 1, 0, 0);
+      pen.clearRect(0, 0, sheet.width, sheet.height);
+      if (now.clear <= 0) return;
+      pen.setTransform(fine, 0, 0, fine, 0, 0);
+      const e = now.folded;
+      // (fitted as for the nearest two of the three, going smoothly from the one to the other)
+      const [one, other] = e < 0.5 ? [fits[0], fits[1]] : [fits[1], fits[2]];
+      const between = eased(e < 0.5 ? e * 2 : e * 2 - 1);
+      const fitted = { grown: one.grown + (other.grown - one.grown) * between, x: one.x + (other.x - one.x) * between, y: one.y + (other.y - one.y) * between };
+      const place = (where) => {
+        const [x, y, off] = seenAt(where, now.swung);
+        return [fitted.x + x * fitted.grown, fitted.y + y * fitted.grown, off];
+      };
+      const at = points.map((point) => place(bent(point.u, point.v, e)));
+      // what is nearer is drawn more firmly
+      const firm = (off) => Math.max(0.3, Math.min(1, 0.7 - off * 0.42));
+      const size = Math.max(0.7, wide / 760);
+      pen.lineCap = "round";
+      pen.lineJoin = "round";
+      pen.lineWidth = 0.9 * size;
+      for (const [a, b] of lines) {
+        pen.strokeStyle = `rgb(${LEAD} / ${(now.clear * 0.9 * firm((at[a][2] + at[b][2]) / 2)).toFixed(3)})`;
+        pen.beginPath();
+        pen.moveTo(at[a][0], at[a][1]);
+        pen.lineTo(at[b][0], at[b][1]);
+        pen.stroke();
+      }
+      points.forEach((point, index) => {
+        pen.fillStyle = `rgb(${LEAD} / ${(now.clear * firm(at[index][2])).toFixed(3)})`;
+        pen.beginPath();
+        pen.arc(at[index][0], at[index][1], (point.star ? 2.3 : 1.15) * size, 0, Math.PI * 2);
+        pen.fill();
+      });
+      // the way along the lines, as far as it has been traced, going out as the traveller no longer needs it
+      const way = now.way.map((index) => at[index]);
+      const whole = way.slice(1).reduce((sum, [x, y], index) => sum + Math.hypot(x - way[index][0], y - way[index][1]), 0);
+      const shown = now.clear * (1 - now.faded);
+      if (shown > 0 && now.traced > 0) {
+        let left = whole * now.traced;
+        pen.strokeStyle = `rgb(${GOLD} / ${(0.95 * shown).toFixed(3)})`;
+        pen.lineWidth = 1.9 * size;
+        pen.beginPath();
+        pen.moveTo(way[0][0], way[0][1]);
+        for (let k = 1; k < way.length && left > 0; k++) {
+          const long = Math.hypot(way[k][0] - way[k - 1][0], way[k][1] - way[k - 1][1]);
+          const part = Math.min(1, left / (long || 1));
+          pen.lineTo(way[k - 1][0] + (way[k][0] - way[k - 1][0]) * part, way[k - 1][1] + (way[k][1] - way[k - 1][1]) * part);
+          left -= long;
+        }
+        pen.stroke();
+      }
+      // the two it is folded between, each in its ring
+      const [from, to] = [at[now.from], at[now.to]];
+      pen.lineWidth = 1.3 * size;
+      for (const [x, y] of [from, to]) {
+        pen.strokeStyle = `rgb(${GOLD} / ${now.clear.toFixed(3)})`;
+        pen.beginPath();
+        pen.arc(x, y, 6.5 * size, 0, Math.PI * 2);
+        pen.stroke();
+      }
+      // the crossing: a short line straight from the one to the other, and what travels, which is at one or the other or between
+      const c = now.crossed;
+      const ship = [from[0] + (to[0] - from[0]) * c, from[1] + (to[1] - from[1]) * c];
+      if (c > 0 && c < 1) {
+        pen.strokeStyle = `rgb(${CHALK} / ${(0.9 * now.clear).toFixed(3)})`;
+        pen.beginPath();
+        pen.moveTo(from[0], from[1]);
+        pen.lineTo(ship[0], ship[1]);
+        pen.stroke();
+      }
+      pen.fillStyle = `rgb(${CHALK} / ${now.clear.toFixed(3)})`;
+      pen.beginPath();
+      pen.arc(ship[0], ship[1], 3.6 * size, 0, Math.PI * 2);
+      pen.fill();
+      // arrived, a ring goes out from where it stands
+      if (now.rung > 0 && now.rung < 1) {
+        pen.strokeStyle = `rgb(${CHALK} / ${((1 - now.rung) * 0.8 * now.clear).toFixed(3)})`;
+        pen.beginPath();
+        pen.arc(to[0], to[1], (6.5 + 26 * now.rung) * size, 0, Math.PI * 2);
+        pen.stroke();
+      }
+    }
+
+    draw();
+    figure.append(sheet);
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => fit() && draw()).observe(picture);
+    addEventListener("resize", () => fit() && draw());
+
+    let next = 0;
+    let doing = TRAVEL[0];
+    let spent = 0;
+    let lived = 0;
+    function step(passed) {
+      spent += passed;
+      lived += passed;
+      const x = Math.min(1, spent / doing.lasts);
+      if (doing.does === "trace") now.traced = eased(x);
+      else if (doing.does === "fold") now.folded = eased(x);
+      else if (doing.does === "cross") now.crossed = eased(x);
+      else if (doing.does === "open") {
+        now.folded = 1 - eased(x);
+        now.faded = Math.min(1, x * 2.2);
+      }
+      // (after the crossing, for a little while, the ring)
+      now.rung = now.crossed >= 1 && !now.faded ? Math.min(1, (now.rung || 0) + passed / 900) : now.crossed >= 1 ? 1 : 0;
+      now.clear = Math.min(1, lived / 1600);
+      now.swung = SWING * Math.sin(lived / 7000);
+      draw();
+      if (x >= 1) {
+        next = (next + 1) % TRAVEL.length;
+        doing = TRAVEL[next];
+        spent = 0;
+        if (next === 0) {
+          // the traveller stands where it came to, and another far point is chosen
+          choose();
+          Object.assign(now, { traced: 0, crossed: 0, faded: 0, rung: 0 });
+          fits = [fitFor(0), fitFor(0.5), fitFor(1)];
+        }
+      }
+    }
+    whileSeen(figure, step);
   }
 })();
