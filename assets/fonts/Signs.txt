@@ -1,0 +1,27 @@
+Signs-hieroglyphs.woff2, Signs-han.woff2, Signs-runic.woff2, Signs-symbols.woff2, Signs-greek.woff2
+
+The signs set over some steps of the landing page's manifesto (assets/fonts/signs.css). Each file
+is a handful of glyphs cut from an open-licensed face, with the face's own copyright and licence
+notices kept inside it, and nothing else changed:
+
+  Signs-hieroglyphs.woff2   U+13079 U+13124 U+131FC U+132F9 U+133DE
+      from Noto Sans Egyptian Hieroglyphs. Copyright 2022 The Noto Project Authors
+      (https://github.com/notofonts/egyptian-hieroglyphs). SIL Open Font License 1.1.
+  Signs-han.woff2           U+5973 U+611B U+6B32, at weight 500
+      from Noto Serif SC. (c) 2017-2024 Adobe (http://www.adobe.com/). SIL Open Font License 1.1.
+  Signs-runic.woff2         U+16B1 U+16D2
+      from Noto Sans Runic. Copyright 2022 The Noto Project Authors
+      (https://github.com/notofonts/runic). SIL Open Font License 1.1.
+  Signs-symbols.woff2       U+2640 U+2694 U+262F U+1F702, at weight 400
+      from Noto Sans Symbols. Copyright 2022 The Noto Project Authors
+      (https://github.com/notofonts/symbols). SIL Open Font License 1.1.
+  Signs-greek.woff2         U+03A8, at weight 500
+      from EB Garamond (EBGaramond-Roman-greek.woff2, beside this file). Copyright 2017 The EB
+      Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12). SIL Open Font
+      License 1.1.
+
+The licence's text is in OFL-Noto.txt (and, for EB Garamond, OFL.txt).
+
+To add a sign: cut it with fontTools from a face that has it (pyftsubset <face> --unicodes=U+XXXX
+--flavor=woff2 --layout-features= --no-hinting, with the signs already in that file), and add its
+number to the unicode-range of that file in signs.css.

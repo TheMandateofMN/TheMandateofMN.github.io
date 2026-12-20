@@ -186,7 +186,10 @@
       const el = make("div", `layer peel layer--${kind}`);
       // a short passage is not set as a paragraph but as a line in the middle of the page, larger the shorter it is;
       // and so is what the page says is to be read a line at a time, however long
-      const length = from.textContent.trim().replace(/\s+/g, " ").length;
+      // (a sign over the step is not part of what it says)
+      const said = from.cloneNode(true);
+      for (const sign of said.querySelectorAll(".sign")) sign.remove();
+      const length = said.textContent.trim().replace(/\s+/g, " ").length;
       const brief = kind === "lines" || (kind === "text" && length <= BRIEF);
       if (brief) el.classList.add("layer--brief");
       if (brief && length <= LINE) el.classList.add("layer--line");
@@ -204,18 +207,20 @@
 
     /** takes the first letter of a layer's first word out of it, to be set as a large capital */
     function versal(layer) {
-      const first = layer.words[0];
+      // (the first of what is said: a sign over the step is not a word of it)
+      const first = layer.words.find((word) => !word.closest(".sign"));
       const text = first ? first.textContent : "";
       if (!/^[A-Za-zÀ-ÖØ-öø-ÿ]/.test(text)) return;
       const capital = make("span", "w versal");
       capital.textContent = text[0];
       first.before(capital);
+      const at = layer.words.indexOf(first);
       if (text.length > 1) {
         first.textContent = text.slice(1);
-        layer.words.unshift(capital);
+        layer.words.splice(at, 0, capital);
       } else {
         first.remove();
-        layer.words[0] = capital;
+        layer.words[at] = capital;
       }
     }
 
@@ -266,11 +271,13 @@
         const box = w.getBoundingClientRect();
         if (!box.width) continue;
         const slots = [];
-        for (let at = 0; at < text.length; at++) {
+        // (a letter is one sign, which is not always one unit of the text: a hieroglyph is two, and is not to be halved)
+        for (let at = 0, units = 1; at < text.length; at += units) {
+          units = text.data.codePointAt(at) > 0xffff ? 2 : 1;
           range.setStart(text, at);
-          range.setEnd(text, at + 1);
+          range.setEnd(text, at + units);
           const rect = range.getBoundingClientRect();
-          slots.push({ real: text.data[at], left: rect.left - box.left, width: rect.width, x: rect.left - frame.left, y: rect.top - frame.top });
+          slots.push({ real: text.data.slice(at, at + units), left: rect.left - box.left, width: rect.width, x: rect.left - frame.left, y: rect.top - frame.top });
         }
         pieces.push({ w, text: text.data, slots });
       }
