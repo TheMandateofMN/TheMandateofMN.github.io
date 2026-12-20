@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { diagrams, editable, excerpt, references, renderNote, renderPost, taggedIn, typeset, useLookup } from "../src/render.mjs";
+import { diagrams, editable, excerpt, references, renderNote, renderPost, taggedIn, titledIn, typeset, useLookup } from "../src/render.mjs";
 
 test("plain text keeps its paragraphs and line breaks", () => {
   assert.equal(renderPost("one\ntwo\n\nthree"), "<p>one<br>two</p>\n<p>three</p>\n");
@@ -115,6 +115,37 @@ test("a heading that ends in {.unseen} is kept for the contents and not shown", 
   // anything else in braces is only what was typed
   assert.equal(renderPost("# Sets {.hidden}"), "<h2>Sets {.hidden}</h2>\n");
   assert.equal(renderPost("# {.unseen} first"), "<h2>{.unseen} first</h2>\n");
+});
+
+test("a heading that ends in {.title} is the text's own title, set large", () => {
+  assert.equal(renderPost("# Of Gardens {.title}\n\nThey are made."), '<h2 class="title">Of Gardens</h2>\n<p>They are made.</p>\n');
+  assert.ok(titledIn("\n# Of Gardens {.title}\n\nThey are made."));
+  // only at the head of the text, and only where that is what is asked
+  assert.ok(!titledIn("They are made.\n\n# Of Gardens {.title}"));
+  assert.ok(!titledIn("# Of Gardens {.dropcap}\n\nThey are made."));
+  assert.ok(!titledIn("# Of Gardens\n\nThey are made {.title}"));
+  // the text under it may open on a drop capital, a picture between them or not
+  assert.equal(
+    renderPost("# Of Gardens {.title .dropcap}\n\n![A garden](/media/abc.jpg)\n\nThey are made."),
+    '<h2 class="title">Of Gardens</h2>\n<figure class="figure"><img src="/media/abc.jpg" alt="A garden" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>\n' +
+      '<p class="opens opens--section"><span class="dropcap">T</span>hey are made.</p>\n'
+  );
+  assert.ok(titledIn("# Of Gardens {.title .dropcap}\n\nThey are made."));
+  // it is not of what the text says, where only the words are wanted, and is as it was typed where it is edited
+  assert.equal(excerpt("# Of Gardens {.title}\n\nThey are made."), "They are made.");
+  assert.equal(editable("# Of Gardens {.title}").blocks[0].html, "<h2>Of Gardens {.title}</h2>\n");
+});
+
+test("a picture kept here may say that it is made of squares", () => {
+  const figure = (said) => renderPost(`![Cut up](/media/abc.jpg${said})`);
+  assert.equal(figure("#grid=8x7"), '<figure class="figure figure--grid" data-grid="8x7"><img src="/media/abc.jpg" alt="Cut up" loading="lazy" decoding="async" referrerpolicy="no-referrer"></figure>\n');
+  assert.match(figure("#w=40,left,grid=3x12"), /^<figure class="figure figure--left figure--grid" data-grid="3x12"><img src="\/media\/abc\.jpg" alt="Cut up" style="width:40%"/);
+  assert.match(figure("#right,grid=2x2"), /^<figure class="figure figure--right figure--grid" data-grid="2x2">/);
+  // too few squares or too many is a picture like any other; said out of its place, or of a picture from elsewhere, it is no address the forum sets
+  assert.equal(figure("#grid=1x7"), figure(""));
+  assert.equal(figure("#grid=8x40"), figure(""));
+  assert.doesNotMatch(figure("#grid=8x7,left"), /<figure|<img/);
+  assert.doesNotMatch(renderPost("![Cut up](https://example.org/abc.jpg#grid=8x7)"), /data-grid/);
 });
 
 test("the asking for a drop capital is left out of an excerpt and kept as typed where a piece is edited", () => {
