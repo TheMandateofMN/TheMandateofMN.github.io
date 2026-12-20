@@ -13,9 +13,10 @@
  * would be taller than the window the paragraphs' ticks are left out, and
  * then the parts.
  *
- * Coming down into a section for the first time, what it begins with rises
- * a little into its place (forum.css draws that; here it is only said when),
- * unless the reader has asked for stillness.
+ * Coming down into a section, what it begins with rises a little into its
+ * place; coming back up into one, what it ends with comes down into its
+ * place: each time, whichever way the reader goes (forum.css draws that;
+ * here it is only said when), unless the reader has asked for stillness.
  *
  * It fetches nothing and keeps nothing, and changes nothing of the piece but
  * to give each heading a name to be gone to by (#section-2), which the
@@ -31,10 +32,13 @@
 
   /* how far down the window the line lies that a thing has been read to once it is above it */
   const READING = 0.36;
-  /* how far down the window a section's beginning has come when what it begins with is let in */
-  const ENTERING = 0.9;
-  /* how many of the things a section begins with come in so, one after another */
-  const FIRST = 4;
+  /* how far into the window, from its foot or from its head, an end of a section has come when it is let in */
+  const ENTERING = 0.92;
+  /* how many of the things a section begins with come in so, and how many of those it ends with */
+  const FIRST = 3;
+  const LAST = 2;
+  /* how long the reader has stopped for, in milliseconds, when whatever is in sight and still held is let in */
+  const REST = 160;
   /* how much of the window's height the contents may take */
   const ROOM = 0.84;
   /* what is left out of them, a thing at a time, for as long as they are taller than that (forum.css says what each leaves out) */
@@ -119,6 +123,7 @@
   let tops = [];
   function measure() {
     tops = stops.map(({ el, at }) => topOf(at || el));
+    place();
     // what is left out when the window is short: first the paragraphs' ticks, then the parts, and then the sections are set closer
     toc.classList.remove(...SPARER);
     for (const sparer of SPARER) {
@@ -165,61 +170,84 @@
     }
   }
 
-  /* ---- coming into a section: what it begins with waits below the window, and is let in as it is come to ---- */
+  /* ---- coming into a section, from above it or from below: what is met first waits out of sight, and is let in ---- */
 
-  /* each section, with what it begins with: `held`, while that waits below the window; `come`, once the reader has been there */
-  const entries = stops
-    .map((stop, i) => ({ stop, i, held: false, come: false, first: [] }))
-    .filter(({ stop }) => stop.kind === "chapter");
-  for (const entry of entries) {
-    for (let el = entry.stop.at; el && entry.first.length < FIRST; el = el.nextElementSibling) {
-      if (el !== entry.stop.at && headings.includes(el) && Number(el.tagName[1]) === top) break;
-      if (!el.classList.contains("unseen")) entry.first.push(el);
+  /*
+   * Each section (and what stands before the first) has two ends: what it begins with, which is met coming down
+   * into it, and what it ends with, which is met coming back up into it. A thing at either end that lies wholly
+   * out of the window on its own side (below it, for a beginning; above it, for an ending) is held back, and is let
+   * in as it is come to, from the side it is come from: every time, for as often as the reader goes that way.
+   */
+  const ends = [];
+  {
+    const heads = stops.filter(({ kind }) => kind === "home" || kind === "chapter");
+    const seen = [...text.children].filter((el) => !el.classList.contains("unseen"));
+    heads.forEach((head, n) => {
+      const from = head.kind === "home" ? 0 : seen.indexOf(head.at);
+      const next = heads[n + 1];
+      const to = next ? seen.indexOf(next.at) : seen.length;
+      const blocks = from < 0 || to < 0 ? [] : seen.slice(from, to);
+      const first = Math.min(FIRST, Math.ceil(blocks.length / 2));
+      const last = Math.min(LAST, blocks.length - first);
+      // (the piece's own beginning is where the reader starts, and is never come down into)
+      if (head.kind !== "home") for (const el of blocks.slice(0, first)) ends.push({ el, below: true, held: false, y: 0 });
+      // (and its last ending is never come back up into: there is nothing under it to come from)
+      if (next && last > 0) for (const el of blocks.slice(-last)) ends.push({ el, below: false, held: false, y: 0 });
+    });
+  }
+
+  /** where each of those lies: the top of a thing a section begins with, the foot of one it ends with */
+  function place() {
+    for (const end of ends) end.y = topOf(end.el) + (end.below ? 0 : end.el.offsetHeight);
+  }
+
+  const ENTERED = ["entered", "entered--below", "entered--above"];
+  function letIn(end) {
+    end.held = false;
+    end.el.classList.remove("enters");
+    end.el.classList.add("entered", end.below ? "entered--below" : "entered--above");
+  }
+
+  /**
+   * Holds back every such thing that is wholly out of the window on its own side, and lets in every one that has
+   * been come to; with `all`, every one of which anything is in the window, however little.
+   */
+  function enter(all = false) {
+    if (still.matches) {
+      for (const end of ends) if (end.held) letIn(end);
+      return;
+    }
+    const head = scrollY;
+    const foot = scrollY + innerHeight;
+    const margin = all ? 0 : innerHeight * (1 - ENTERING);
+    for (const end of ends) {
+      if (end.held) {
+        if (end.below ? end.y < foot - margin : end.y > head + margin) letIn(end);
+      } else if (end.below ? end.y >= foot : end.y <= head) {
+        end.held = true;
+        end.el.classList.remove(...ENTERED);
+        end.el.classList.add("enters");
+      }
     }
   }
 
-  /** holds back what begins every section that lies below the window and has not been come to (the page grows as its pictures arrive) */
-  function hold() {
-    if (still.matches) return;
-    for (const entry of entries) {
-      if (entry.held || entry.come || tops[entry.i] < scrollY + innerHeight) continue;
-      entry.held = true;
-      entry.first.forEach((el) => el.classList.add("enters"));
-    }
-  }
-
-  /** lets in what begins each section that has been come to; `read`, when it is the reader's scrolling that brought it */
-  function enter(read) {
-    const line = scrollY + innerHeight * ENTERING;
-    for (const entry of entries) {
-      if (entry.come || tops[entry.i] >= line) continue;
-      if (read || entry.held) entry.come = true;
-      if (!entry.held) continue;
-      entry.held = false;
-      entry.first.forEach((el, nth) => {
-        el.style.setProperty("--nth", nth);
-        el.classList.replace("enters", "entered");
-        el.addEventListener("animationend", () => (el.classList.remove("entered"), el.style.removeProperty("--nth")), { once: true });
-      });
-    }
-  }
+  // once a thing has come in it is as it was before it was held
+  text.addEventListener("animationend", ({ target }) => target.classList?.contains("entered") && target.classList.remove(...ENTERED));
 
   let asked = false;
-  let read = false;
+  let resting = 0;
   const follow = () => {
     asked = false;
-    enter(read);
-    read = false;
+    enter();
     reflect(where());
+    // where the reader stops with an end only just in the window, it is let in all the same: nothing in sight stays unseen
+    clearTimeout(resting);
+    resting = setTimeout(() => enter(true), REST);
   };
-  const later = () => {
+  const scrolled = () => {
     if (asked) return;
     asked = true;
     requestAnimationFrame(follow);
-  };
-  const scrolled = () => {
-    read = true;
-    later();
   };
 
   /** goes to a stop: the page is scrolled to it, and the rest follows from the scrolling */
@@ -249,14 +277,13 @@
     const y = Math.max(0, tops[named] - Math.min(innerHeight * 0.12, 96));
     scrollTo({ top: y, left: 0, behavior: "instant" });
   }
-  hold();
+  enter();
   reflect(where());
 
   addEventListener("scroll", scrolled, { passive: true });
   const again = () => {
     measure();
-    hold();
-    later();
+    scrolled();
   };
   addEventListener("resize", again);
   // pictures and diagrams take their room as they arrive, and what is below them moves

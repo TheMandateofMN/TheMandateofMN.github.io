@@ -1677,23 +1677,36 @@ code {
   border: 0;
 }
 
-/* Coming down into a section, what it begins with rises a little into its place, one thing after another, the
-   first time it is come to. contents.js says which (.enters: still below the window; .entered: come to). */
+/* Coming down into a section, what it begins with rises a little into its place; coming
+   back up into one, what it ends with comes down into its place. Each time, whichever way the reader goes.
+   contents.js says which (.enters: held out of sight; .entered: come to, --below from under it or --above). */
 .prose .enters {
   opacity: 0;
 }
 
 .prose .entered {
-  /* which of the things its section begins with it is, from nought: contents.js says, on the thing itself */
-  --nth: 0;
-  animation: section-entered 720ms cubic-bezier(0.22, 0.7, 0.2, 1) both;
-  animation-delay: calc(var(--nth) * 90ms);
+  animation: 720ms cubic-bezier(0.22, 0.7, 0.2, 1) both;
 }
 
-@keyframes section-entered {
+.prose .entered--below {
+  animation-name: section-entered-below;
+}
+
+.prose .entered--above {
+  animation-name: section-entered-above;
+}
+
+@keyframes section-entered-below {
   from {
     opacity: 0;
     translate: 0 1.5rem;
+  }
+}
+
+@keyframes section-entered-above {
+  from {
+    opacity: 0;
+    translate: 0 -1.5rem;
   }
 }
 
