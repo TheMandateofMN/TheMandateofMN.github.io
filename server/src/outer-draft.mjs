@@ -1,0 +1,799 @@
+/*
+ * The outer site as it is drafted in the forum.
+ *
+ * The landing page says its manifesto on a first page and in sections, and
+ * each thing it says is of a kind: a paragraph, lines, a quotation, a tenet,
+ * terms, a refrain. Here that is a document: the first page and the sections,
+ * each a list of blocks in the order they are said in, each block its kind
+ * and its words as plain text. Those who edit put the blocks in order and
+ * word them; every member can say something of a block, or suggest other
+ * words for it (src/routes-outer.mjs). Every change is kept as a version,
+ * whole, so that any of them can be read again, compared and gone back to.
+ *
+ * Nothing here knows of HTML: src/outer-page.mjs writes a document as the
+ * landing page's own markup and reads one back from it. Nothing here knows
+ * of the database either: a change is worked out from one document to the
+ * next, with what it was in a sentence, and src/db.mjs keeps it.
+ *
+ * THE DOCUMENT
+ *
+ *   { format: 1, next: 41,
+ *     opening:  { blocks: [Block] },                        the first page, under the word
+ *     sections: [{ key: "s3", name: "Hestia", note, blocks: [Block] }] }
+ *   Block = { key: "b12", kind, text, note }
+ *
+ * A key is given once and never again to anything else (`next` is the number
+ * the next one takes), so that what was said of a block is still about that
+ * block after it has been moved or reworded, and a version can be compared
+ * with another block by block. `note` is a comment that stands over the block
+ * in the page's source, where there is one: it is carried, and not shown on
+ * the page.
+ *
+ * THE WORDS OF A BLOCK, by its kind (`text` is always plain text):
+ *
+ *   passage  paragraphs, with an empty line between. One that begins "> " is
+ *            the one the passage turns on (a verdict, a question), set apart.
+ *   lines    what is said a line at a time: each line a line, and an empty
+ *            line between one group of them and the next.
+ *   quote    the quotation, in paragraphs; whose it is on a last line that
+ *            begins with a dash ("— Paul Atreides").
+ *   tenet    its numeral and name on the first line ("I. HESTIA!"), then the
+ *            lines of its charge.
+ *   lexicon  terms: for each, the term and in brackets what it is glossed as
+ *            ("Biopolitics (population-level regulation):"), what it means on
+ *            the lines under it, and an empty line before the next.
+ *   refrain  a line said over and over: each saying on a line.
+ *   raw      something of the page this has no kind for, kept as the HTML it
+ *            is. It can be moved, and is not made or reworded here.
+ *
+ * Within the words: *so* is emphasis, **so** is strong, and _so_ is a term
+ * where it is first said what it means. A backslash before any of those
+ * three marks, or before another backslash, says it is meant as itself.
+ */
+
+import { createHash } from "node:crypto";
+
+export const FORMAT = 1;
+
+/** what could not be done, said so that it can be shown to whoever asked */
+export class DraftError extends Error {}
+
+/* the kinds a block can be given here, each with what it is called; "raw" is not among them, being only ever found */
+export const KINDS = [
+  ["passage", "Paragraph"],
+  ["lines", "Lines"],
+  ["quote", "Quote"],
+  ["tenet", "Tenet"],
+  ["lexicon", "Terms"],
+  ["refrain", "Refrain"],
+];
+
+export const kindName = (kind) => KINDS.find(([key]) => key === kind)?.[1] ?? (kind === "raw" ? "As written" : kind);
+
+/* what each kind's words are to look like, said under the box they are typed in */
+export const HINTS = {
+  passage: "Paragraphs, with an empty line between. Begin one with > to set it apart as the turn of the passage.",
+  lines: "One line to a line. An empty line begins another group.",
+  quote: "The quotation, then whose it is on a last line that begins with a dash: — Paul Atreides",
+  tenet: "Its numeral and name on the first line (I. HESTIA!), then the lines of its charge.",
+  lexicon: "For each term: the term and its gloss in brackets on one line, what it means under it, and an empty line before the next.",
+  refrain: "Each saying of the line on a line of its own.",
+};
+
+/* the first page is read without scrolling, and holds only what it has a place for */
+export const OPENING = "opening";
+export const OPENING_KINDS = ["quote", "lines"];
+
+export const MOST = { text: 6000, name: 80, note: 400, blocks: 300, sections: 30, summary: 300 };
+
+/* ------------------------------------------------------ marks in the words */
+
+/*
+ * The words of a block as what they are: runs of text, and what is emphasised, strong or a term,
+ * each with the same inside it. What cannot be read as a mark is text.
+ */
+const MARKS = /\\([\\*_])|\*\*(?=\S)([\s\S]*?\S)\*\*|\*(?=\S)([^*]*?\S)\*|(?<![\w\\])_(?=\S)([^_]*?\S)_(?!\w)/g;
+
+export function inline(text) {
+  const nodes = [];
+  const say = (value) => {
+    if (!value) return;
+    const last = nodes[nodes.length - 1];
+    if (last?.type === "text") last.value += value;
+    else nodes.push({ type: "text", value });
+  };
+  let at = 0;
+  for (const found of String(text).matchAll(MARKS)) {
+    say(text.slice(at, found.index));
+    at = found.index + found[0].length;
+    if (found[1] !== undefined) say(found[1]);
+    else if (found[2] !== undefined) nodes.push({ type: "strong", children: inline(found[2]) });
+    else if (found[3] !== undefined) nodes.push({ type: "em", children: inline(found[3]) });
+    else nodes.push({ type: "dfn", children: inline(found[4]) });
+  }
+  say(text.slice(at));
+  return nodes;
+}
+
+const WRAP = { em: "*", strong: "**", dfn: "_" };
+
+/** those words as they are typed, every mark that is meant as itself said to be */
+export const inlineText = (nodes) =>
+  nodes.map((node) => (node.type === "text" ? node.value.replace(/[\\*_]/g, "\\$&") : `${WRAP[node.type]}${inlineText(node.children)}${WRAP[node.type]}`)).join("");
+
+/** and as they are read, with no marks at all */
+export const inlinePlain = (nodes) => nodes.map((node) => (node.type === "text" ? node.value : inlinePlain(node.children))).join("");
+
+/** one line of a block's words as it is kept: no space at its ends or doubled within, and its marks said one way */
+const line = (text) => inlineText(inline(String(text).replace(/[ \t]+/g, " ").trim()));
+
+/** a block's words with their marks taken off: what they say, for naming the block and for telling what changed */
+export const plain = (text) => inlinePlain(inline(String(text ?? "")));
+
+/* ------------------------------------------------------- a block's words */
+
+const lines = (text) =>
+  String(text ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((each) => each.replace(/[ \t]+/g, " ").trim());
+
+/** the runs of lines that have an empty line between them */
+function groups(text) {
+  const out = [[]];
+  for (const each of lines(text)) {
+    if (each) out[out.length - 1].push(each);
+    else if (out[out.length - 1].length) out.push([]);
+  }
+  if (!out[out.length - 1].length) out.pop();
+  return out;
+}
+
+const DASH = /^(?:—|–|--)\s*/;
+const NUMERAL = /^([IVXLCDM]+\.)\s+(.+)$/;
+const GLOSS = /^(.*?\S)\s+(\(.*\):?)$/;
+
+/**
+ * What a block says, taken apart according to its kind:
+ *
+ *   passage  [{ text, turn }]                    its paragraphs
+ *   lines    [[line]]                            its groups of lines
+ *   quote    { paragraphs: [text], whose }       whose is "" where it is not said
+ *   tenet    { numeral, name, charge: [line] }   numeral is "" where it has none
+ *   lexicon  [{ term, gloss, meaning }]          gloss is "" where it has none
+ *   refrain  [line]
+ *   raw      the HTML as it is
+ */
+export function parts(kind, text) {
+  if (kind === "raw") return String(text ?? "");
+  const runs = groups(text);
+  if (kind === "passage")
+    return runs.map((run) => {
+      const joined = run.join(" ");
+      const turn = /^>\s*/.test(joined);
+      return { text: line(joined.replace(/^>\s*/, "")), turn };
+    });
+  if (kind === "lines") return runs.map((run) => run.map(line));
+  if (kind === "refrain") return runs.flat().map(line);
+  if (kind === "quote") {
+    const last = runs[runs.length - 1];
+    let whose = "";
+    // whose it is stands on the last line of all, after a dash, when there is something before it to be whose
+    if (last && DASH.test(last[last.length - 1]) && runs.flat().length > 1) {
+      whose = line(last.pop().replace(DASH, ""));
+      if (!last.length) runs.pop();
+    }
+    return { paragraphs: runs.map((run) => line(run.join(" "))), whose };
+  }
+  if (kind === "tenet") {
+    const [first = "", ...rest] = runs.flat();
+    const found = NUMERAL.exec(first);
+    return { numeral: found ? found[1] : "", name: line(found ? found[2] : first), charge: rest.map(line) };
+  }
+  if (kind === "lexicon")
+    return runs.map(([first, ...rest]) => {
+      const found = GLOSS.exec(first);
+      return { term: line(found ? found[1] : first), gloss: found ? line(found[2]) : "", meaning: line(rest.join(" ")) };
+    });
+  throw new DraftError(`There is no kind of block called "${kind}".`);
+}
+
+/** a block's words written out again from what they were taken apart into: the one way each is kept */
+export function textOf(kind, taken) {
+  if (kind === "raw") return String(taken).replace(/\s+$/, "");
+  if (kind === "passage") return taken.map((each) => (each.turn ? `> ${each.text}` : each.text)).join("\n\n");
+  if (kind === "lines") return taken.map((run) => run.join("\n")).join("\n\n");
+  if (kind === "refrain") return taken.join("\n");
+  if (kind === "quote") return [...taken.paragraphs, ...(taken.whose ? [`— ${taken.whose}`] : [])].join("\n\n");
+  if (kind === "tenet") return [[taken.numeral, taken.name].filter(Boolean).join(" "), ...taken.charge].join("\n");
+  if (kind === "lexicon") return taken.map((each) => [[each.term, each.gloss].filter(Boolean).join(" "), each.meaning].filter(Boolean).join("\n")).join("\n\n");
+  throw new DraftError(`There is no kind of block called "${kind}".`);
+}
+
+/** a block's words as they are kept, whatever way they were typed */
+export const tidy = (kind, text) => textOf(kind, parts(kind, text));
+
+/** a comment of the page's source as it is kept: on one line, and with nothing in it that would end the comment early */
+export const tidyNote = (note) =>
+  String(note ?? "")
+    .replace(/\s+/g, " ")
+    .replace(/-{2,}/g, "—")
+    .trim();
+
+/** why a block cannot be of this kind with these words, or null if it can; `where` is the key of what it is to stand in */
+export function problem(kind, text, where = "") {
+  if (kind === "raw") return String(text ?? "").trim() ? null : "There is nothing in it.";
+  if (!KINDS.some(([key]) => key === kind)) return "Choose what kind of thing it is.";
+  if (where === OPENING && !OPENING_KINDS.includes(kind)) return "The first page holds a quotation or a line, and nothing else.";
+  const kept = tidy(kind, text);
+  if (!plain(kept).trim()) return "Say what it is to say.";
+  if (kept.length > MOST.text) return `Keep it under ${MOST.text} characters.`;
+  const taken = parts(kind, kept);
+  if (kind === "quote" && !taken.paragraphs.length) return "A quotation needs what is quoted as well as whose it is.";
+  if (kind === "tenet" && !taken.name) return "A tenet needs its name on the first line.";
+  if (kind === "lexicon" && taken.some((each) => !each.meaning)) return "Each term needs what it means on the line under it.";
+  return null;
+}
+
+/* ---------------------------------------------------------- the document */
+
+export const emptyDraft = () => ({ format: FORMAT, next: 1, opening: { blocks: [] }, sections: [] });
+
+const copy = (value) => JSON.parse(JSON.stringify(value));
+
+/** every list of blocks there is, the first page's first: { key, name, number, blocks } */
+export const shelves = (doc) => [
+  { key: OPENING, name: "First page", number: 0, blocks: doc.opening.blocks },
+  ...doc.sections.map((section, i) => ({ key: section.key, name: section.name, number: i + 1, blocks: section.blocks })),
+];
+
+/** what a section or the first page is called where it is spoken of */
+export const shelfName = (shelf) => (shelf.key === OPENING ? "the first page" : `section ${shelf.number}${shelf.name ? ` (${shelf.name})` : ""}`);
+
+/** where a block is: { shelf, index, block }, or undefined */
+export function place(doc, key) {
+  for (const shelf of shelves(doc)) {
+    const index = shelf.blocks.findIndex((block) => block.key === key);
+    if (index !== -1) return { shelf, index, block: shelf.blocks[index] };
+  }
+}
+
+/** every block, in the order the page says them */
+export const blocksOf = (doc) => shelves(doc).flatMap((shelf) => shelf.blocks);
+
+/** how a block is named where it is spoken of: how it opens, in quotation marks */
+export function called(block, length = 48) {
+  const words = (block.kind === "raw" ? block.text.replace(/<[^>]*>/g, " ") : plain(block.text)).replace(/^>\s*/, "").replace(/\s+/g, " ").trim();
+  const short = words.length > length ? `${words.slice(0, length).replace(/\s+\S*$/, "")}…` : words;
+  // it is said inside quotation marks: its own are made the inner kind, and those at its ends left out
+  const inner = short.replace(/^[“"]+|[”"]+$/g, "").replace(/“/g, "‘").replace(/”/g, "’").replace(/"/g, "'");
+  return `“${inner}”`;
+}
+
+const has = (value) => value !== undefined && value !== null;
+
+/**
+ * A document as it is kept, from one that was handed in (typed into a file, written by a program,
+ * read off the page): every block's words tidied, every block and section given a key if it has
+ * none, and `next` past every key there is. It refuses what is not a document at all, two things
+ * with one key, and a block that cannot be what it says it is.
+ */
+export function sound(given) {
+  if (!given || typeof given !== "object" || !Array.isArray(given.sections)) throw new DraftError("That is not a draft: it has no sections.");
+  if (has(given.format) && given.format !== FORMAT) throw new DraftError(`That draft is of format ${given.format}; this forum reads format ${FORMAT}.`);
+  if (given.sections.length > MOST.sections) throw new DraftError(`A draft has at most ${MOST.sections} sections.`);
+  const seen = new Set();
+  let next = Number.isInteger(given.next) && given.next > 0 ? given.next : 1;
+  // what has no key yet is given one at the end, past every key there is
+  const wanting = [];
+  const claim = (from, letter, into) => {
+    if (!has(from.key) || from.key === "") return void wanting.push([into, letter]);
+    const key = String(from.key);
+    if (!new RegExp(`^${letter}[1-9]\\d{0,8}$`).test(key)) throw new DraftError(`"${key}" cannot be a key: one is ${letter} and a number.`);
+    if (seen.has(key)) throw new DraftError(`Two things have the key ${key}.`);
+    seen.add(key);
+    next = Math.max(next, Number(key.slice(1)) + 1);
+    into.key = key;
+  };
+  const block = (each, where) => {
+    if (!each || typeof each !== "object") throw new DraftError("A block is missing.");
+    const kind = String(each.kind ?? "");
+    const known = kind === "raw" || KINDS.some(([key]) => key === kind);
+    const out = { key: null, kind, text: known ? tidyFor(kind, each.text) : String(each.text ?? "") };
+    const wrong = problem(kind, out.text, where);
+    if (wrong) throw new DraftError(`${called({ kind: "passage", text: String(each.text ?? "") })} cannot be kept as it is. ${wrong}`);
+    claim(each, "b", out);
+    const note = tidyNote(each.note);
+    if (note) out.note = note.slice(0, MOST.note);
+    return out;
+  };
+  const out = { format: FORMAT, next: 1, opening: { blocks: [] }, sections: [] };
+  out.opening.blocks = (given.opening?.blocks ?? []).map((each) => block(each, OPENING));
+  for (const each of given.sections) {
+    if (!each || typeof each !== "object" || !Array.isArray(each.blocks)) throw new DraftError("A section is missing its blocks.");
+    const section = { key: null, name: String(each.name ?? "").replace(/\s+/g, " ").trim().slice(0, MOST.name) };
+    claim(each, "s", section);
+    const note = tidyNote(each.note);
+    if (note) section.note = note.slice(0, MOST.note);
+    section.blocks = each.blocks.map((one) => block(one, "section"));
+    out.sections.push(section);
+  }
+  if (blocksOf(out).length > MOST.blocks) throw new DraftError(`A draft has at most ${MOST.blocks} blocks.`);
+  for (const [thing, letter] of wanting) thing.key = `${letter}${next++}`;
+  out.next = next;
+  return out;
+}
+
+/**
+ * Gives the blocks and sections of a document that have no key yet the keys they had in an
+ * earlier one, wherever they can be told to be the same: a block by its kind and its words, a
+ * section by its name, each taken once and in order. A document read off the page again is in
+ * this way the same blocks as before, with what was said of each still about it, and only what
+ * is new in it is new. The comments that stood over a block in the source are kept where the
+ * page no longer has them.
+ */
+export function rekey(given, earlier) {
+  const doc = copy(given);
+  if (!earlier) return sound(doc);
+  const was = new Map();
+  const put = (key, thing) => (was.get(key) ?? was.set(key, []).get(key)).push(thing);
+  for (const shelf of shelves(earlier)) for (const block of shelf.blocks) put(`b\n${block.kind}\n${block.text}`, block);
+  for (const section of earlier.sections) put(`s\n${section.name}`, section);
+  const taken = new Set(blocksOf(doc).concat(doc.sections).map((thing) => thing.key).filter(has));
+  const same = (thing, id) => {
+    if (has(thing.key)) return;
+    const found = (was.get(id) ?? []).find((each) => !taken.has(each.key));
+    if (!found) return;
+    thing.key = found.key;
+    taken.add(found.key);
+    if (!thing.note && found.note) thing.note = found.note;
+  };
+  for (const each of doc.opening?.blocks ?? []) same(each, `b\n${each.kind}\n${each.kind === "raw" ? String(each.text).replace(/\s+$/, "") : tidy(each.kind, each.text)}`);
+  for (const section of doc.sections) {
+    same(section, `s\n${String(section.name ?? "").replace(/\s+/g, " ").trim()}`);
+    for (const each of section.blocks) same(each, `b\n${each.kind}\n${each.kind === "raw" ? String(each.text).replace(/\s+$/, "") : tidy(each.kind, each.text)}`);
+  }
+  reworded(doc, earlier, taken);
+  doc.next = Math.max(doc.next ?? 1, earlier.next ?? 1);
+  return sound(doc);
+}
+
+/* the words two blocks have in common, as a part of all the words either has: 1 when they use the same words, 0 when none */
+const wordsOf = (block) => new Set((block.kind === "raw" ? String(block.text).replace(/<[^>]*>/g, " ") : plain(block.text)).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+function alike(one, other) {
+  const [a, b] = [wordsOf(one), wordsOf(other)];
+  const shared = [...a].filter((word) => b.has(word)).length;
+  return shared / (a.size + b.size - shared || 1);
+}
+
+/**
+ * The second look of `rekey`, at what the first left without a key. Blocks that stand where as
+ * many blocks stood that have gone (after the same block, or before the same one, or as the
+ * whole of the same section) and say much of what those said are those blocks in other words,
+ * and keep their keys: what was said of a line is still about it when the line was reworded on
+ * the page. A section with another name between the same sections is that section renamed.
+ */
+function reworded(doc, earlier, taken) {
+  const claim = (thing, found) => {
+    thing.key = found.key;
+    taken.add(found.key);
+    if (!thing.note && found.note) thing.note = found.note;
+  };
+  /* the run of things with no key from `from` on, and the run that went from between the same neighbours in `old` */
+  const runs = (list, old, from) => {
+    let to = from;
+    while (to < list.length && !has(list[to].key)) to++;
+    const gone = (start, step) => {
+      const out = [];
+      for (let i = start; i >= 0 && i < old.length && !taken.has(old[i].key); i += step) step > 0 ? out.push(old[i]) : out.unshift(old[i]);
+      return out;
+    };
+    const before = from > 0 ? old.findIndex((each) => each.key === list[from - 1].key) : -1;
+    const after = to < list.length ? old.findIndex((each) => each.key === list[to].key) : -1;
+    const went = from > 0 && before !== -1 ? gone(before + 1, 1) : to < list.length && after !== -1 ? gone(after - 1, -1) : from === 0 && to === list.length ? gone(0, 1) : [];
+    return { run: list.slice(from, to), went, to };
+  };
+
+  for (let i = 0; i < doc.sections.length; ) {
+    if (has(doc.sections[i].key)) {
+      i++;
+      continue;
+    }
+    const { run, went, to } = runs(doc.sections, earlier.sections, i);
+    if (run.length === went.length) run.forEach((section, at) => claim(section, went[at]));
+    i = to;
+  }
+
+  const old = new Map([[OPENING, earlier.opening?.blocks ?? []], ...earlier.sections.map((section) => [section.key, section.blocks])]);
+  const stood = new Map(); // the blocks each block of the earlier document stood among
+  for (const blocks of old.values()) for (const block of blocks) stood.set(block.key, blocks);
+  for (const [key, blocks] of [[OPENING, doc.opening?.blocks ?? []], ...doc.sections.map((section) => [section.key, section.blocks])]) {
+    for (let i = 0; i < blocks.length; ) {
+      if (has(blocks[i].key)) {
+        i++;
+        continue;
+      }
+      // among the blocks its neighbour stood among; with no neighbour that was there before, among those of its own section
+      const beside = blocks[i - 1] ?? blocks.slice(i).find((each) => has(each.key));
+      const { run, went, to } = runs(blocks, (beside && stood.get(beside.key)) ?? old.get(key) ?? [], i);
+      if (run.length === went.length && run.every((block, at) => alike(block, went[at]) >= 0.3)) run.forEach((block, at) => claim(block, went[at]));
+      i = to;
+    }
+  }
+}
+
+/**
+ * A document's words and order, as a short string that is another for any other document. What
+ * is handed out with a version's number carries it (`exported`), so that what comes back can be
+ * told to be that version still, or one that has been revised since.
+ */
+export const digest = (doc) => createHash("sha256").update(JSON.stringify({ ...doc, next: 0 })).digest("hex").slice(0, 16);
+
+/** whether two documents say the same, in the same order, with the same keys */
+export const same = (one, other) => JSON.stringify({ ...one, next: 0 }) === JSON.stringify({ ...other, next: 0 });
+
+/* ------------------------------------------------------------- changes */
+
+/*
+ * Each of these takes a document and what is to be done to it, and returns { doc, summary }: the
+ * document afterwards, which is a new one, and what was done in a sentence. What cannot be done
+ * is refused with a DraftError that says why.
+ */
+
+const shelfOf = (doc, key) => {
+  const shelf = shelves(doc).find((each) => each.key === key);
+  if (!shelf) throw new DraftError("That section is not in the draft any more.");
+  return shelf;
+};
+
+/** where in a list of blocks something is to go: after the block with this key, or at the head if none is named */
+function slot(shelf, after) {
+  if (!after) return 0;
+  const index = shelf.blocks.findIndex((block) => block.key === after);
+  if (index === -1) throw new DraftError("The block it was to follow is not there any more.");
+  return index + 1;
+}
+
+const whereSaid = (shelf, index) => `${shelf.key === OPENING ? "on" : "in"} ${shelfName(shelf)}${index > 0 ? `, after ${called(shelf.blocks[index - 1])}` : shelf.blocks.length > 1 ? ", first" : ""}`;
+
+/** a sentence about a block, which names it by its own words: where those end a sentence, the stop after them is not said twice */
+const sentence = (said) => said.replace(/([.!?]”)\.(?= |$)/g, "$1");
+
+const because = (why) => {
+  const said = String(why ?? "").replace(/\s+/g, " ").trim().slice(0, MOST.summary);
+  return said ? ` Why: ${said}` : "";
+};
+
+/** a new block, of `kind` and saying `text`, in the section `section` after the block `after` */
+export function addBlock(before, { kind, text, section, after = "", why = "" }) {
+  const doc = copy(before);
+  const shelf = shelfOf(doc, section);
+  if (blocksOf(doc).length >= MOST.blocks) throw new DraftError(`A draft has at most ${MOST.blocks} blocks.`);
+  if (kind === "raw") throw new DraftError("Choose what kind of thing it is.");
+  const wrong = problem(kind, text, shelf.key);
+  if (wrong) throw new DraftError(wrong);
+  const block = { key: `b${doc.next++}`, kind, text: tidy(kind, text) };
+  const index = slot(shelf, after);
+  shelf.blocks.splice(index, 0, block);
+  return { doc, key: block.key, summary: sentence(`Added ${kindName(kind).toLowerCase()} ${called(block)} ${whereSaid(shelf, index)}.${because(why)}`) };
+}
+
+/**
+ * Says a block in other words, or as another kind of thing. `was` is what it said when whoever
+ * is changing it began: if it says something else by now, someone has changed it since, and it
+ * is left as they left it.
+ */
+export function editBlock(before, key, { kind, text, was, why = "" }) {
+  const doc = copy(before);
+  const found = place(doc, key);
+  if (!found) throw new DraftError("That block is not in the draft any more.");
+  const { block, shelf } = found;
+  if (has(was) && tidyFor(block.kind, was) !== block.text)
+    throw new DraftError("Someone changed this block while you were writing. What you wrote is below; look at what it says now and save again if yours should replace it.");
+  if (block.kind === "raw") throw new DraftError("This is kept as it is written on the page, and is not reworded here.");
+  const to = kind || block.kind;
+  if (to === "raw") throw new DraftError("Choose what kind of thing it is.");
+  const wrong = problem(to, text, shelf.key);
+  if (wrong) throw new DraftError(wrong);
+  const kept = tidy(to, text);
+  if (to === block.kind && kept === block.text) return { doc: before, summary: "" };
+  const name = called(block);
+  const summary =
+    to !== block.kind && kept === block.text
+      ? `Made ${name} ${aKind(to)} (it was ${aKind(block.kind)}).`
+      : `Reworded ${name}${to !== block.kind ? `, now ${aKind(to)}` : ""}.`;
+  block.kind = to;
+  block.text = kept;
+  return { doc, summary: sentence(summary) + because(why) };
+}
+
+/** a kind as it is said in a sentence: "a refrain", "a quote", and of those named in the plural, "lines", "terms" */
+const aKind = (kind) => {
+  const name = kindName(kind).toLowerCase();
+  return /s$/.test(name) ? name : `${/^[aeiou]/.test(name) ? "an" : "a"} ${name}`;
+};
+const tidyFor = (kind, text) => (kind === "raw" ? String(text ?? "").replace(/\r\n?/g, "\n").replace(/\s+$/, "") : tidy(kind, text));
+
+/** puts a block somewhere else: in the section `section`, after the block `after` (or at its head) */
+export function moveBlock(before, key, { section, after = "" }) {
+  const doc = copy(before);
+  const found = place(doc, key);
+  if (!found) throw new DraftError("That block is not in the draft any more.");
+  if (after === key) return { doc: before, summary: "" };
+  const to = shelfOf(doc, section);
+  if (to.key === OPENING && !OPENING_KINDS.includes(found.block.kind)) throw new DraftError("The first page holds a quotation or a line, and nothing else.");
+  found.shelf.blocks.splice(found.index, 1);
+  const index = slot(to, after);
+  to.blocks.splice(index, 0, found.block);
+  if (same(doc, before)) return { doc: before, summary: "" };
+  return { doc, summary: sentence(`Moved ${called(found.block)} ${whereSaid(to, index).replace(/^(in|on) /, "to ")}.`) };
+}
+
+/** moves a block one place up or down, into the next section where it is at the end of its own */
+export function nudgeBlock(before, key, way) {
+  const found = place(before, key);
+  if (!found) throw new DraftError("That block is not in the draft any more.");
+  const all = shelves(before);
+  const at = all.indexOf(all.find((shelf) => shelf.key === found.shelf.key));
+  const fits = (shelf) => shelf && (shelf.key !== OPENING || OPENING_KINDS.includes(found.block.kind));
+  if (way < 0) {
+    if (found.index > 0) return moveBlock(before, key, { section: found.shelf.key, after: found.index > 1 ? found.shelf.blocks[found.index - 2].key : "" });
+    const above = all[at - 1];
+    if (!fits(above)) return { doc: before, summary: "" };
+    return moveBlock(before, key, { section: above.key, after: above.blocks[above.blocks.length - 1]?.key ?? "" });
+  }
+  if (found.index < found.shelf.blocks.length - 1) return moveBlock(before, key, { section: found.shelf.key, after: found.shelf.blocks[found.index + 1].key });
+  const below = all[at + 1];
+  if (!fits(below)) return { doc: before, summary: "" };
+  return moveBlock(before, key, { section: below.key, after: "" });
+}
+
+/** takes a block out of the draft. The versions before this one still have it */
+export function removeBlock(before, key, { why = "" } = {}) {
+  const doc = copy(before);
+  const found = place(doc, key);
+  if (!found) throw new DraftError("That block is not in the draft any more.");
+  found.shelf.blocks.splice(found.index, 1);
+  return { doc, summary: sentence(`Took out ${called(found.block)} from ${shelfName(found.shelf)}.${because(why)}`) };
+}
+
+const nameOf = (name) => {
+  const said = String(name ?? "").replace(/\s+/g, " ").trim();
+  if (said.length > MOST.name) throw new DraftError(`Keep a section's name under ${MOST.name} characters.`);
+  return said;
+};
+
+/** a new section, with nothing in it yet, after the section `after` (or last of all) */
+export function addSection(before, { name = "", after = null } = {}) {
+  const doc = copy(before);
+  if (doc.sections.length >= MOST.sections) throw new DraftError(`A draft has at most ${MOST.sections} sections.`);
+  const section = { key: `s${doc.next++}`, name: nameOf(name), blocks: [] };
+  const index = after === null ? doc.sections.length : after === OPENING || after === "" ? 0 : doc.sections.findIndex((each) => each.key === after) + 1;
+  if (index === 0 && after !== OPENING && after !== "" && after !== null) throw new DraftError("The section it was to follow is not there any more.");
+  doc.sections.splice(index, 0, section);
+  return { doc, key: section.key, summary: `Added section ${index + 1}${section.name ? ` (${section.name})` : ""}.` };
+}
+
+/** gives a section another name, or none */
+export function renameSection(before, key, name) {
+  const doc = copy(before);
+  const index = doc.sections.findIndex((each) => each.key === key);
+  if (index === -1) throw new DraftError("That section is not in the draft any more.");
+  const to = nameOf(name);
+  const was = doc.sections[index].name;
+  if (to === was) return { doc: before, summary: "" };
+  doc.sections[index].name = to;
+  return { doc, summary: to ? `Named section ${index + 1} “${to}”${was ? ` (it was “${was}”)` : ""}.` : `Took the name “${was}” off section ${index + 1}.` };
+}
+
+/** moves a section, with all that is in it, one place up or down */
+export function nudgeSection(before, key, way) {
+  const doc = copy(before);
+  const index = doc.sections.findIndex((each) => each.key === key);
+  if (index === -1) throw new DraftError("That section is not in the draft any more.");
+  const to = index + (way < 0 ? -1 : 1);
+  if (to < 0 || to >= doc.sections.length) return { doc: before, summary: "" };
+  const [section] = doc.sections.splice(index, 1);
+  doc.sections.splice(to, 0, section);
+  return { doc, summary: `Moved section ${index + 1}${section.name ? ` (${section.name})` : ""} ${way < 0 ? "up" : "down"}: it is now section ${to + 1}.` };
+}
+
+/** takes a section out, which is done only to one with nothing in it: what it holds is moved or taken out first, a block at a time */
+export function removeSection(before, key) {
+  const doc = copy(before);
+  const index = doc.sections.findIndex((each) => each.key === key);
+  if (index === -1) throw new DraftError("That section is not in the draft any more.");
+  const [section] = doc.sections.splice(index, 1);
+  if (section.blocks.length) throw new DraftError("Only a section with nothing in it is taken out. Move what it holds, or take that out, first.");
+  return { doc, summary: `Took out section ${index + 1}${section.name ? ` (${section.name})` : ""}, which was empty.` };
+}
+
+/* ------------------------------------------- what changed between two versions */
+
+/** the longest run of keys that two lists have in the same order, as a set */
+function inOrder(one, other) {
+  const rows = one.length + 1;
+  const cols = other.length + 1;
+  const table = Array.from({ length: rows }, () => new Uint16Array(cols));
+  for (let i = one.length - 1; i >= 0; i--)
+    for (let j = other.length - 1; j >= 0; j--) table[i][j] = one[i] === other[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+  const kept = new Set();
+  for (let i = 0, j = 0; i < one.length && j < other.length; ) {
+    if (one[i] === other[j]) kept.add(one[i]), i++, j++;
+    else if (table[i + 1][j] >= table[i][j + 1]) i++;
+    else j++;
+  }
+  return kept;
+}
+
+/**
+ * What is different in `after` from `before`, block by block and section by section, each as
+ * { type, key, ... } with `says`, the change in a sentence:
+ *
+ *   added, removed, reworded (`was`, `now`), kind (`was`, `now`), moved (`from`, `to`)
+ *   section-added, section-removed, section-renamed, section-moved
+ *
+ * A block that was both moved and reworded is listed for each. Nothing, for two that say the same.
+ */
+export function changes(before, after) {
+  const out = [];
+  const was = new Map(shelves(before).flatMap((shelf) => shelf.blocks.map((block, index) => [block.key, { block, shelf, index }])));
+  const now = new Map(shelves(after).flatMap((shelf) => shelf.blocks.map((block, index) => [block.key, { block, shelf, index }])));
+  const stays = inOrder(
+    [...was.keys()].filter((key) => now.has(key)),
+    [...now.keys()].filter((key) => was.has(key))
+  );
+  const sectionsWere = new Map(before.sections.map((section, index) => [section.key, { section, index }]));
+  const sectionsAre = new Map(after.sections.map((section, index) => [section.key, { section, index }]));
+  const sectionStays = inOrder(
+    before.sections.map((each) => each.key).filter((key) => sectionsAre.has(key)),
+    after.sections.map((each) => each.key).filter((key) => sectionsWere.has(key))
+  );
+  for (const [key, { section, index }] of sectionsAre) {
+    const old = sectionsWere.get(key);
+    const label = `section ${index + 1}${section.name ? ` (${section.name})` : ""}`;
+    if (!old) out.push({ type: "section-added", key, says: sentence(`Added ${label}.`) });
+    else {
+      if (old.section.name !== section.name)
+        out.push({ type: "section-renamed", key, was: old.section.name, now: section.name, says: sentence(`Section ${index + 1} is named “${section.name}”; it was “${old.section.name}”.`) });
+      if (!sectionStays.has(key)) out.push({ type: "section-moved", key, from: old.index + 1, to: index + 1, says: `What was section ${old.index + 1}${section.name ? ` (${section.name})` : ""} is now section ${index + 1}.` });
+    }
+  }
+  for (const [key, { section, index }] of sectionsWere)
+    if (!sectionsAre.has(key)) out.push({ type: "section-removed", key, says: `Took out section ${index + 1}${section.name ? ` (${section.name})` : ""}.` });
+  for (const [key, { block, shelf, index }] of now) {
+    const old = was.get(key);
+    if (!old) {
+      out.push({ type: "added", key, kind: block.kind, now: block.text, says: sentence(`Added ${kindName(block.kind).toLowerCase()} ${called(block)} ${whereSaid(shelf, index)}.`) });
+      continue;
+    }
+    if (old.block.kind !== block.kind)
+      out.push({ type: "kind", key, was: old.block.kind, now: block.kind, says: sentence(`${called(block)} is ${aKind(block.kind)}; it was ${aKind(old.block.kind)}.`) });
+    if (old.block.text !== block.text) out.push({ type: "reworded", key, was: old.block.text, now: block.text, says: sentence(`Reworded ${called(old.block)}.`) });
+    // a block is moved if it is in another section than it was, or in another order among those that stayed
+    if (old.shelf.key !== shelf.key || !stays.has(key))
+      out.push({ type: "moved", key, from: old.shelf.key, to: shelf.key, says: sentence(`Moved ${called(block)} ${whereSaid(shelf, index).replace(/^(in|on) /, "to ")}.`) });
+  }
+  for (const [key, { block, shelf }] of was)
+    if (!now.has(key)) out.push({ type: "removed", key, kind: block.kind, was: block.text, says: sentence(`Took out ${called(block)} from ${shelfName(shelf)}.`) });
+  return out;
+}
+
+/* ----------------------------------------------- the draft, for whoever revises it */
+
+const indent = (text, by) =>
+  String(text)
+    .split("\n")
+    .map((each) => (each ? by + each : each))
+    .join("\n");
+
+const dayOf = (when) => String(when ?? "").slice(0, 10);
+
+/**
+ * Everything of the draft that someone revising it needs, as one thing that can be written out
+ * as JSON: the version it is, the document, what has been said of it and is not yet dealt with,
+ * which version the landing page shows and what has changed since, and the versions there have
+ * been. `who` says how each of those who wrote is named, from the number the forum knows them by
+ * and their name; unless it is given each is "member 4", by that number, so that what is written
+ * out can be handed on without naming anyone.
+ *
+ *   version    { n, at, by, summary, digest }    the latest, which `doc` is (`digest` is of that document)
+ *   published  { n, at } | null                  the version said to be what the landing page shows
+ *   notes      [{ id, on, kind, body, proposed, proposed_kind, quoted, version, by, at }]
+ *              `on` is the key of the block or section it is about, or null for the whole
+ *   history    [{ n, at, by, summary }]          newest first
+ */
+export function exported({ latest, notes = [], published = null, history = [], who = (id) => (id ? `member ${id}` : "a former member") }) {
+  const doc = latest?.doc ?? null;
+  const publishedDoc = published?.doc ?? null;
+  return {
+    format: FORMAT,
+    version: latest ? { n: latest.n, at: latest.created_at, by: latest.made_by || who(latest.user_id, latest.author_name), summary: latest.summary, digest: digest(doc) } : null,
+    published: published ? { n: published.n, at: published.published_at } : null,
+    doc,
+    notes: notes.map((note) => ({
+      id: note.id,
+      on: note.block_key,
+      kind: note.kind,
+      body: note.body,
+      ...(note.kind === "suggestion" && { action: note.action, proposed: note.proposed, proposed_kind: note.proposed_kind }),
+      quoted: note.quoted,
+      version: note.version,
+      by: who(note.user_id, note.author_name),
+      at: note.created_at,
+    })),
+    changes: publishedDoc && doc ? changes(publishedDoc, doc) : null,
+    history: history.map((each) => ({ n: each.n, at: each.created_at, by: each.made_by || who(each.user_id, each.author_name), summary: each.summary })),
+  };
+}
+
+/** what a note says, as it is set down in the brief under what it is about */
+function noteSaid(note) {
+  const head = `${note.kind === "suggestion" ? "Suggestion" : "Comment"} ${note.id} (${note.by}, ${dayOf(note.at)}, on version ${note.version})`;
+  if (note.kind !== "suggestion") return `- ${head}:\n${indent(note.body, "      ")}`;
+  const what = note.action === "add" ? `add ${aKind(note.proposed_kind)} after this` : "reword this to";
+  return `- ${head}: ${what}\n${indent(note.proposed, "      ")}${note.body ? `\n    because:\n${indent(note.body, "      ")}` : ""}`;
+}
+
+/**
+ * The same as words: the draft set out for someone, or some program, that is to revise the
+ * landing page from it. It says what the draft is, how its words are written, every block with
+ * its key and what has been said of it, what has changed since the version the landing page
+ * shows, and the versions there have been.
+ */
+export function brief(out) {
+  if (!out.doc) return "# The outer site, as drafted in the forum\n\nNothing has been drafted yet: the landing page has not been brought into the forum.\n";
+  const about = new Map();
+  for (const note of out.notes) (about.get(note.on) ?? about.set(note.on, []).get(note.on)).push(note);
+  const here = new Set([null, OPENING, ...out.doc.sections.map((each) => each.key), ...blocksOf(out.doc).map((each) => each.key)]);
+  const said = (key, by = "  ") => (about.get(key) ?? []).map((note) => indent(noteSaid(note), by)).join("\n");
+  const block = (each) =>
+    [`- [${each.key}] ${each.kind}${each.note ? `  (in the page's source: ${each.note})` : ""}`, indent(each.text, "      "), said(each.key, "    ")].filter(Boolean).join("\n");
+  const shelf = (each) =>
+    [
+      each.key === OPENING ? `### First page (key: ${OPENING})` : `### ${each.number}. ${each.name || "(no name)"} (key: ${each.key})`,
+      said(each.key, ""),
+      each.blocks.length ? each.blocks.map(block).join("\n\n") : "(nothing in it)",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  const gone = out.notes.filter((note) => !here.has(note.on));
+  const lines = [
+    "# The outer site, as drafted in the forum",
+    "",
+    `This is version ${out.version.n} of the draft, saved ${dayOf(out.version.at)} by ${out.version.by}: ${out.version.summary}`,
+    out.published
+      ? out.published.n === out.version.n
+        ? "It is the version the landing page is said to show."
+        : `The landing page is said to show version ${out.published.n}; what has changed since is listed below.`
+      : "No version has been said to be what the landing page shows.",
+    "",
+    "## How to read it",
+    "",
+    "The landing page is a first page and numbered sections. Each holds blocks, in the order they are said in.",
+    "A block is written here as `- [key] kind` with its words indented under it. Its key never changes, and is",
+    "what a comment, a suggestion or a later version knows it by. The kinds, and how the words of each are written:",
+    "",
+    "- passage: paragraphs, with an empty line between. One that begins `> ` is the turn of the passage, set apart.",
+    "- lines: one line to a line; an empty line begins another group of lines.",
+    "- quote: the quotation, then whose it is on a last line that begins with a dash.",
+    "- tenet: numeral and name on the first line, then the lines of its charge.",
+    "- lexicon: for each term, the term with its gloss in brackets, what it means on the next line, an empty line between terms.",
+    "- refrain: each saying of the line on a line.",
+    "- raw: HTML kept as it is on the page.",
+    "",
+    "In the words, `*so*` is emphasis, `**so**` is strong and `_so_` marks a term where it is defined.",
+    "The first page holds quotes and lines only, and is meant to be read without scrolling.",
+    "",
+    "## The draft",
+    "",
+    shelves(out.doc).map(shelf).join("\n\n"),
+    "",
+  ];
+  if (about.get(null)?.length) lines.push("## Said of the whole", "", said(null, ""), "");
+  if (gone.length) lines.push("## Said of what is no longer in the draft", "", gone.map((note) => `${noteSaid(note)}\n    it was about: ${note.quoted ?? note.on}`).join("\n"), "");
+  if (out.changes?.length) lines.push(`## Changed since version ${out.published.n}, which the landing page shows`, "", out.changes.map((each) => `- ${each.says} [${each.key}]`).join("\n"), "");
+  if (out.history.length)
+    lines.push("## Versions, newest first", "", out.history.map((each) => `- ${each.n}. ${dayOf(each.at)}, ${each.by}: ${each.summary}`).join("\n"), "");
+  return lines.join("\n");
+}

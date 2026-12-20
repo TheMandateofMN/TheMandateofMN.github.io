@@ -40,7 +40,7 @@ export function html(strings, ...values) {
 }
 
 /* the stylesheet and scripts are cached hard, so their address changes with them */
-const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "log.js", "remarks.js", "house.js", "work.js", "icon-192.png", "figure.webp", "gayumars.webp", "parchment.webp", "sigil.webp", "grain.png"]
+const VERSION = ["forum.css", "forum.js", "markdown.js", "editor.js", "corpus.js", "scribe.js", "chat.js", "notify.js", "relay.js", "log.js", "remarks.js", "house.js", "work.js", "outer.js", "icon-192.png", "figure.webp", "gayumars.webp", "parchment.webp", "sigil.webp", "grain.png"]
   .reduce((hash, file) => hash.update(readFileSync(join(SERVER_ROOT, "public", file))), createHash("sha1"))
   .digest("hex")
   .slice(0, 10);
@@ -172,6 +172,8 @@ const PLACE = {
   "house-tasks": "house",
   invite: "invitations",
   members: "invitations",
+  outer: "outer",
+  "outer-versions": "outer",
   account: "preferences",
 };
 
@@ -186,8 +188,8 @@ const vine = (side) =>
  * of the menu it stands under: Editorial, for those who keep the corpus;
  * Corpus; the Member Log, for those who keep the members; House
  * Management, for the admins; Stream, which
- * the main admin writes and everyone reads; and, as a wheel at the end of it,
- * Preferences. `width` is "wide" for tables, "full" for the widest of those,
+ * the main admin writes and everyone reads; the Outer Site, where the landing
+ * page is drafted; and, as a wheel at the end of it, Preferences. `width` is "wide" for tables, "full" for the widest of those,
  * "log" for the member log, "house" for the house, "ledger" for the list of every piece, "piece" for a
  * piece's own page, "desk" for the page a piece is written on, and "sheet"
  * for the corpus. The formula stylesheet comes with any page that has a formula
@@ -230,6 +232,8 @@ export function page({ title, session, main, width = "", current = "", scripts =
           ${/* the house is the admins' to keep, and to nobody else is it there */ ""}
           ${config.house && user.role === "admin" && item("house", "house", "/house", "House Management")}
           ${item("stream", "stream", "/stream", "Stream")}
+          ${/* where the landing page is drafted: every member's, or theirs who keep the corpus, or put away (OUTER_DESIGN) */ ""}
+          ${(config.outerDesign === "members" || (config.outerDesign === "keepers" && keeps)) && item("outer", "outer", "/outer", "Outer Site")}
         </nav>
         <div class="masthead__you">
           ${messages}

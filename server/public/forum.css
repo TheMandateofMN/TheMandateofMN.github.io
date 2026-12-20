@@ -10651,3 +10651,483 @@ textarea.sheet-form__notes {
 .reckoning__sums .is-met {
   color: var(--well);
 }
+
+/*
+ * The outer site's draft (src/views-outer.mjs): the landing page's words, block by block, each
+ * set as the kind of thing it is, with what is said of it under it and what can be done with it
+ * under that. It is a page to work on, so it is set plainly: a column of blocks ruled off from
+ * one another, the kind of each named at its right.
+ */
+.outer-state {
+  margin: -0.9rem 0 1.6rem;
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.outer {
+  max-width: 46rem;
+  transition: opacity 140ms ease;
+}
+
+/* while a move is being kept the page waits to be read again */
+.outer.is-saving {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.outer-shelf {
+  margin: 0 0 2.8rem;
+}
+
+.outer-shelf__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1.1rem;
+  margin: 0;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.outer-shelf__name {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.outer-shelf__numeral {
+  color: var(--accent);
+}
+
+.outer-shelf__unnamed {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.outer-shelf__empty {
+  margin: 0.8rem 0 0;
+}
+
+.outer-shelf__tools {
+  margin-top: 0.7rem;
+}
+
+.outer-blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outer-block {
+  padding: 0.95rem 0 0.7rem;
+  border-bottom: 1px solid var(--rule);
+  scroll-margin-top: 1rem;
+}
+
+.outer-block__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.outer-block__said {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.outer-block__kind {
+  flex: none;
+  padding-top: 0.28rem;
+  font-size: 0.74rem;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+/* the handle a block is moved by: shown by the page's script, for those who edit */
+.outer-block__grip {
+  flex: none;
+  margin: 0.05rem 0 0 -0.35rem;
+  padding: 0.1rem 0.3rem;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  line-height: 1.2;
+  color: var(--ink-soft);
+  cursor: grab;
+  touch-action: none;
+}
+
+.outer-block__grip:hover,
+.outer-block__grip:focus-visible {
+  color: var(--accent);
+}
+
+.outer-block__grip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.outer-block.is-dragging {
+  opacity: 0.4;
+}
+
+.is-dragging-block,
+.is-dragging-block .outer-block__grip {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* where a block that is held would go */
+.outer-drop {
+  height: 0;
+  margin: -1.5px 0;
+  border-top: 3px solid var(--focus);
+  list-style: none;
+}
+
+.outer-block__source {
+  margin: 0.45rem 0 0;
+  font-style: italic;
+}
+
+/* a block as it is read */
+.outer-said {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.outer-said p {
+  margin: 0 0 0.55rem;
+}
+
+.outer-said > :last-child,
+.outer-said p:last-child {
+  margin-bottom: 0;
+}
+
+.outer-said__turn {
+  margin-left: 2rem;
+}
+
+.outer-said--lines,
+.outer-said--refrain,
+.outer-said--tenet {
+  text-align: center;
+}
+
+.outer-said--lines,
+.outer-said--refrain {
+  font-size: 1.12em;
+}
+
+.outer-said--refrain {
+  letter-spacing: 0.06em;
+}
+
+.outer-said--quote {
+  padding: 0 1.4rem;
+  border: 0;
+  font-style: italic;
+  text-align: center;
+}
+
+.outer-said--quote footer {
+  margin-top: 0.3rem;
+  font-size: 0.78em;
+  font-style: normal;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.outer-said__tenet {
+  font-size: 1.3em;
+  letter-spacing: 0.06em;
+}
+
+.outer-said__tenet span {
+  color: var(--accent);
+}
+
+.outer-said--lexicon dt {
+  font-weight: 600;
+}
+
+.outer-said--lexicon dd {
+  margin: 0 0 0.55rem 1.4rem;
+}
+
+.outer-said--raw {
+  overflow: auto;
+  max-height: 14rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 2px;
+  background: var(--paper-deep);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.outer-said--raw code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* what can be done with a block, each behind the word that names it; one is open at a time */
+.outer-block__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.2rem;
+  margin-top: 0.5rem;
+}
+
+.outer-tool {
+  font-size: var(--text-small);
+}
+
+.outer-tool[open] {
+  flex-basis: 100%;
+  order: 1;
+}
+
+.outer-tool > summary {
+  list-style: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.outer-tool > summary::-webkit-details-marker {
+  display: none;
+}
+
+.outer-tool > summary:hover,
+.outer-tool[open] > summary {
+  color: var(--accent);
+}
+
+.outer-form {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 40rem;
+  margin: 0.55rem 0 0.35rem;
+}
+
+.outer-form label {
+  margin-top: 0.3rem;
+  font-size: 0.74rem;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.outer-form textarea {
+  min-height: 0;
+}
+
+.outer-form .button {
+  justify-self: start;
+  margin-top: 0.45rem;
+}
+
+.outer-form--section {
+  margin: 0 0 2.8rem;
+}
+
+.outer-hints {
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.outer-hints > summary {
+  cursor: pointer;
+}
+
+.outer-hints ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.outer-tool__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.3rem;
+  margin: 0.6rem 0 0.3rem;
+}
+
+.outer-tool__more form {
+  display: flex;
+  gap: 1.3rem;
+}
+
+/* what is said of a block: a comment ruled in copper, a suggestion in gold with the words it proposes */
+.outer-notes {
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outer-note {
+  margin: 0 0 0.5rem;
+  padding: 0.55rem 0.85rem 0.5rem;
+  border-left: 2px solid var(--line);
+  background: var(--paper-light);
+  font-size: var(--text-small);
+  line-height: 1.45;
+  scroll-margin-top: 1rem;
+}
+
+.outer-note--suggestion {
+  border-left-color: var(--gilt);
+}
+
+.outer-note--settled {
+  opacity: 0.75;
+}
+
+.outer-note__who {
+  margin: 0 0 0.3rem;
+  color: var(--ink-soft);
+}
+
+.outer-note__who strong {
+  color: var(--ink);
+}
+
+.outer-note__outcome {
+  margin-left: 0.6rem;
+  font-size: 0.74rem;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+}
+
+.outer-note__proposed {
+  margin: 0.35rem 0 0.45rem;
+  padding: 0.55rem 0.8rem;
+  background: var(--gilt-wash);
+  font-size: 1.05rem;
+}
+
+.outer-note__words p {
+  margin: 0 0 0.35rem;
+}
+
+.outer-note__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
+}
+
+.outer-settled {
+  margin-top: 0.55rem;
+  font-size: var(--text-small);
+}
+
+.outer-settled > summary {
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.outer-retake {
+  margin-top: 1rem;
+}
+
+.outer-revise {
+  margin-top: 0.6rem;
+}
+
+.outer-revise > summary {
+  cursor: pointer;
+}
+
+.outer-revise textarea {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.outer-check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+}
+
+/* the versions there have been, and what one of them changed */
+.outer-versions {
+  margin: 0;
+  padding-left: 2.4rem;
+}
+
+.outer-version {
+  margin-bottom: 0.8rem;
+}
+
+.outer-version .hint {
+  display: block;
+}
+
+.outer-version__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 0 0 1.6rem;
+}
+
+.outer-version__acts .button {
+  margin-top: 0;
+}
+
+.outer-changes {
+  max-width: 46rem;
+  margin: 0 0 2.4rem;
+}
+
+.outer-changes .section-title {
+  margin-top: 0;
+}
+
+.outer-changes li {
+  margin-bottom: 0.45rem;
+}
+
+.outer-change {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+  margin: 0.4rem 0 0.9rem;
+  font-size: var(--text-small);
+}
+
+.outer-change__was,
+.outer-change__now {
+  padding: 0.5rem 0.7rem;
+  border-radius: 2px;
+}
+
+.outer-change__was {
+  background: var(--alarm-wash);
+}
+
+.outer-change__now {
+  background: var(--grown-wash);
+}
+
+@media (max-width: 40rem) {
+  .outer-change {
+    grid-template-columns: 1fr;
+  }
+
+  .outer-block__kind {
+    display: none;
+  }
+}

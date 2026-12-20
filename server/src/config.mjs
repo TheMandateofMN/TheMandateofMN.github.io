@@ -56,6 +56,14 @@
  *                foundations in Editorial, where a few words
  *                were typed of each. What was typed is kept;
  *                what is said of a piece is said in comments  (default off)
+ *   OUTER_DESIGN who has the page the landing page is drafted
+ *                on: "members" (everyone reads it, comments and
+ *                suggests; those who edit change it), "keepers"
+ *                (only those who keep the corpus), or "off" to
+ *                put it away. What it holds is kept     (default members)
+ *   OUTER_PAGE   where the landing page is read from when it is
+ *                brought into the draft: a file or an https
+ *                address    (default ../index.html, else LANDING_URL)
  *   TEXTS        "on" to bring back the texts the forum
  *                sends from a number of its own: the page
  *                they are written and sent from, and the
@@ -185,6 +193,15 @@ export const config = {
   // The house: the calendar of what happens there, the board beside it and the map of its rooms, which the
   // admins keep. It is there unless it is switched off (HOUSE=off), when what was kept in it stays as it is.
   house: (process.env.HOUSE || "").toLowerCase() !== "off",
+  // The page the landing page is drafted on (src/routes-outer.mjs): its words put in order and reworded by those
+  // who edit, with what is said and suggested of them. It is every member's to read, comment on and suggest for
+  // ("members"), or only theirs who keep the corpus (OUTER_DESIGN=keepers), or put away (OUTER_DESIGN=off), when
+  // every version and everything said of the draft stays as it is.
+  outerDesign: ["keepers", "off"].includes((process.env.OUTER_DESIGN || "").toLowerCase()) ? (process.env.OUTER_DESIGN || "").toLowerCase() : "members",
+  // Where the landing page is read from when it is brought into the draft: a file, or an address. Unless it is
+  // said (OUTER_PAGE), that is index.html beside the forum where the whole repository is there, as it is on a
+  // machine of one's own, and otherwise the landing page itself, as anyone is sent it.
+  outerPage: (process.env.OUTER_PAGE || "").trim(),
   // where the house is, for what day it is there: the name of a time zone, as "Europe/London" is one
   houseZone: process.env.HOUSE_TZ || "America/Los_Angeles",
   // what the numbers of those who are invited are sealed with; and the account that texts them

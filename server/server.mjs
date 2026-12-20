@@ -98,6 +98,7 @@ import { projectRoutes } from "./src/routes-projects.mjs";
 import { invitationsView, keepMemberNumber, memberNumber, numberRoutes, textsOf } from "./src/routes-numbers.mjs";
 import { pushRoutes } from "./src/routes-push.mjs";
 import { houseRoutes } from "./src/routes-house.mjs";
+import { outerRoutes } from "./src/routes-outer.mjs";
 import { relayRoutes } from "./src/routes-relay.mjs";
 import * as relay from "./src/relay.mjs";
 import { markNamed, markNote, markSvg, markWords } from "./src/mark.mjs";
@@ -1185,6 +1186,7 @@ pushRoutes(router);
 numberRoutes(router);
 relayRoutes(router);
 houseRoutes(router);
+outerRoutes(router);
 // the projects have a conversation each, which is there when the conversations are
 if (config.messages) chatRoutes(router);
 if (config.projects) projectRoutes(router);

@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=45" />
+    <link rel="stylesheet" href="styles.css?v=46" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       section at a time over the cover instead; without it the page is read by scrolling.
@@ -55,16 +55,18 @@
             <span class="visually-hidden">Gesserit</span>
           </h1>
 
+          <!-- draft:opening -->
           <blockquote class="epigraph">
             <p>
-              “Alas, the time is coming when man will no longer give birth to a star… ‘What is love? What is creation? What
-              is longing? What is a star?’—thus asks the last man, and he blinks.&nbsp;… ‘We have invented
+              “Alas, the time is coming when man will no longer give birth to a star… ‘What is love? What is creation?
+              What is longing? What is a star?’—thus asks the last man, and he blinks.&nbsp;… ‘We have invented
               happiness’—say the last men, and they blink.”
             </p>
             <footer>— Friedrich Nietzsche</footer>
           </blockquote>
 
           <p class="retort">But we are not men.</p>
+          <!-- /draft:opening -->
         </div>
       </header>
     </div>
@@ -95,13 +97,19 @@
       A page is words and nothing else. The signs that stood over some steps (.sign: a hieroglyph,
       a character, a rune) are put away: the stylesheet still sets one, and their face is still in
       assets/fonts (signs.css, which this page would have to load again).
-      A term is in <dfn> where it is first said what it means. To change the text, change it here:
-      the script reads it from this page.
+      A term is in <dfn> where it is first said what it means. The script reads the text from
+      this page.
+      What stands between the draft: marks (the quotation and the line on the first page, and the
+      sections here) is also kept as a draft in the forum, on its Outer Site page, where it is put
+      in order, reworded and commented on. server/bin/outer-site.mjs writes a version of that
+      draft between the marks, and takes into the draft what was changed here by hand; so the
+      text can be changed in either place (README.md, "Drafting the landing page in the forum").
     -->
     <main class="manifesto" id="manifesto">
       <!-- where the script runs, the first page's own stop: the window's height of scrolling that it is shown for -->
       <div class="step--cover" aria-hidden="true"></div>
 
+      <!-- draft:sections -->
       <section class="chapter" id="section-1">
         <h2 class="chapter__head"><span class="chapter__number">1.</span></h2>
 
@@ -149,8 +157,8 @@
 
         <blockquote class="step step--quote">
           <p>
-            “I see possible futures all at once, and in so many futures, our enemies prevail, but I do see a way. There is
-            a narrow way through.”
+            “I see possible futures all at once, and in so many futures, our enemies prevail, but I do see a way. There
+            is a narrow way through.”
           </p>
           <footer>— Paul Atreides</footer>
         </blockquote>
@@ -207,8 +215,8 @@
           <div class="entry">
             <dt><dfn>Anatomo-politics</dfn> <span class="entry__gloss">(disciplinary power):</span></dt>
             <dd>
-              Shapes and disciplines individual bodies through institutions like schools, hospitals, militaries, and prisons
-              to make them productive and compliant.
+              Shapes and disciplines individual bodies through institutions like schools, hospitals, militaries, and
+              prisons to make them productive and compliant.
             </dd>
           </div>
           <div class="entry">
@@ -226,8 +234,8 @@
         </p>
 
         <p class="step">
-          As I ask around me what people think the purpose or nature of art, beauty, and the like is, I realize many have
-          forgotten.
+          As I ask around me what people think the purpose or nature of art, beauty, and the like is, I realize many
+          have forgotten.
         </p>
 
         <p class="step">
@@ -290,8 +298,8 @@
         </div>
 
         <p class="step">
-          Spiritual, social, cultural, and theological methods can move much faster than legal ones, though they are more
-          unwieldy.
+          Spiritual, social, cultural, and theological methods can move much faster than legal ones, though they are
+          more unwieldy.
         </p>
 
         <p class="step step--lines">We must rewrite our history and compose our future.</p>
@@ -302,9 +310,7 @@
 
         <div class="step">
           <p>The concept of the feminine was once tied to the animal.</p>
-          <p>
-            Now it is defined both by technologically overcoming the body and by returning to the body, embodying.
-          </p>
+          <p>Now it is defined both by technologically overcoming the body and by returning to the body, embodying.</p>
         </div>
 
         <p class="step step--lines">
@@ -325,9 +331,11 @@
           as active agents shaping the course this species takes. There is no ambition more exhilarating, more noble,
           than that of steering the composition of the future population, whether directly through the development of
           technologies of human augmentation and the cultivation of younger generations, or indirectly, through the
-          sexual selection of traits judged worthy in men. <em>This is female futurism; This is Bene Gesserit thought.</em>
+          sexual selection of traits judged worthy in men. <em>This is female futurism; This is Bene Gesserit
+          thought.</em>
         </p>
       </section>
+      <!-- /draft:sections -->
     </main>
   </body>
 </html>
