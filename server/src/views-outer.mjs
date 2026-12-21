@@ -10,7 +10,7 @@
  * script (public/outer.js) adds dragging a block to where it belongs.
  */
 
-import { blocksOf, BREAK, called, HINTS, isBreak, kindName, KINDS, MOST, OPENING, OPENING_KINDS, parts, shelves } from "./outer-draft.mjs";
+import { blocksOf, BREAK, called, FOLD, HINTS, kindName, KINDS, MOST, OPENING, OPENING_KINDS, parts, shelves, silent } from "./outer-draft.mjs";
 import { inlineHtml } from "./outer-page.mjs";
 import { escapeHtml, timeTag } from "./render.mjs";
 import { csrfField, html, may, notice, page, plural, raw } from "./views.mjs";
@@ -25,12 +25,13 @@ const rows = (list) => raw(list.map((row) => inlineHtml(row)).join("<br>"));
 
 /** a block as it is read: set as the kind of thing it is */
 export function shown(given, text) {
-  // (a separation that an earlier forum kept as the page writes it is shown as the separation it is)
-  const kind = isBreak({ kind: given, text }) ? BREAK : given;
+  // (a separation or a fold that an earlier forum kept as the page writes it is shown as what it is)
+  const kind = silent({ kind: given, text }) || given;
   const taken = parts(kind, text);
   if (kind === "raw") return html`<pre class="outer-said outer-said--raw"><code>${taken}</code></pre>`;
-  // a separation says nothing: it is shown as the rule it is, with what it does
+  // a separation says nothing, nor does a fold: each is shown as a rule, with what it does
   if (kind === BREAK) return html`<p class="outer-said outer-said--break"><span>What follows is a scroll of its own</span></p>`;
+  if (kind === FOLD) return html`<p class="outer-said outer-said--break outer-said--fold"><span>What follows on this scroll waits to be asked for</span></p>`;
   if (kind === "passage")
     return html`<div class="outer-said outer-said--passage">${taken.map((each) => html`<p ${each.turn && raw('class="outer-said__turn"')}>${words(each.text)}</p>`)}</div>`;
   if (kind === "lines") return html`<div class="outer-said outer-said--lines">${taken.map((group) => html`<p>${rows(group)}</p>`)}</div>`;
@@ -142,24 +143,25 @@ const sayForm = (session, on, id) => html`<form class="outer-form" method="post"
  * can be done. Everyone can comment on it and suggest other words for it. Those who edit can
  * reword it or say it is another kind of thing, move it a place up or down (or drag it, by the
  * handle the page's script shows), take it out, and put a separation after it, so that what
- * follows it in its section is a scroll of its own. A separation is a block too, which says
+ * follows it in its section is a scroll of its own, or a fold, so that what follows it on its
+ * scroll waits to be asked for. A separation is a block too, and so is a fold, which says
  * nothing: it is moved and taken out, and no words are suggested for it. `typed` is what was
  * typed for this block and could not be kept, to be shown again in the form it was typed in.
  */
 function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
   const name = called(block, 40);
   const mine = typed?.key === block.key ? typed : null;
-  const apart = isBreak(block);
-  const fixed = block.kind === "raw" || apart;
+  const apart = silent(block);
+  const fixed = block.kind === "raw" || Boolean(apart);
   const tools = `tools-${block.key}`;
-  // a separation goes after what says something, in a section, where there is none already
+  // a separation goes after what says something, in a section, where what follows says something too; and so does a fold
   const next = shelf.blocks[shelf.blocks.indexOf(block) + 1];
-  const separable = edits && !apart && shelf.key !== OPENING && next && !isBreak(next);
+  const separable = edits && !apart && shelf.key !== OPENING && next && !silent(next);
   return html`<li class="outer-block outer-block--${block.kind}" id="block-${block.key}" data-key="${block.key}" data-kind="${block.kind}">
     <div class="outer-block__row">
       ${edits && html`<button class="outer-block__grip" type="button" data-grip aria-label="Move ${name}: drag it, or use the arrow keys" hidden><span aria-hidden="true">⠿</span></button>`}
       <div class="outer-block__said" data-typed>${shown(block.kind, block.text)}</div>
-      <span class="outer-block__kind">${kindName(apart ? BREAK : block.kind)}</span>
+      <span class="outer-block__kind">${kindName(apart || block.kind)}</span>
     </div>
     ${block.note && html`<p class="outer-block__source hint">In the page’s source: ${block.note}</p>`}
     ${notesOf({ session, notes, doc, edits })}
@@ -185,8 +187,10 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
       ${edits &&
       html`<details class="outer-tool" name="${tools}" ${mine?.form === "edit" && raw("open")}>
         <summary>Edit</summary>
-        ${apart
+        ${apart === BREAK
           ? html`<p class="hint">A separation: the landing page shows a section a scroll at a time, and what follows this, as far as the next separation, is a scroll of its own. Move it to where one scroll should end, or take it out to join the two.</p>`
+          : apart === FOLD
+          ? html`<p class="hint">A fold: on the landing page, what follows this on its scroll is not shown until the reader points at what stands above it, or touches it. Move it to under what is to be seen first, or take it out to show the whole scroll at once.</p>`
           : fixed
           ? html`<p class="hint">This is kept as it is written on the landing page, which the draft has no kind for. It can be moved or taken out, and is reworded in the page itself.</p>`
           : html`<form class="outer-form" method="post" action="/outer/blocks/${block.key}/edit">
@@ -211,6 +215,12 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
             ${csrfField(session)}<input type="hidden" name="section" value="${shelf.key}" /><input type="hidden" name="kind" value="${BREAK}" />
             <input type="hidden" name="after" value="${block.key}" />
             <button class="link link--quiet" type="submit" title="What follows this in its section becomes a scroll of its own">Separate after this</button>
+          </form>`}
+          ${separable &&
+          html`<form method="post" action="/outer/blocks">
+            ${csrfField(session)}<input type="hidden" name="section" value="${shelf.key}" /><input type="hidden" name="kind" value="${FOLD}" />
+            <input type="hidden" name="after" value="${block.key}" />
+            <button class="link link--quiet" type="submit" title="What follows this on its scroll is held back until the reader points at this, or touches it">Fold after this</button>
           </form>`}
           <form method="post" action="/outer/blocks/${block.key}/remove">
             ${csrfField(session)}
@@ -498,7 +508,7 @@ export function outerVersionPage({ session, version, latest, published, changed,
                     html`<li class="outer-block outer-block--${block.kind}">
                       <div class="outer-block__row">
                         <div class="outer-block__said" data-typed>${shown(block.kind, block.text)}</div>
-                        <span class="outer-block__kind">${kindName(isBreak(block) ? BREAK : block.kind)}</span>
+                        <span class="outer-block__kind">${kindName(silent(block) || block.kind)}</span>
                       </div>
                     </li>`
                 )}

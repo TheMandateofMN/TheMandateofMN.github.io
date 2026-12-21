@@ -31,7 +31,7 @@
  * that was known.
  */
 
-import { BREAK, DraftError, inline, parts, sound } from "./outer-draft.mjs";
+import { BREAK, DraftError, FOLD, inline, parts, SILENT_KINDS, sound } from "./outer-draft.mjs";
 
 const WIDTH = 120;
 const MARK = { opening: "draft:opening", sections: "draft:sections" };
@@ -76,6 +76,8 @@ function step(block, pad, tenet) {
   if (block.kind === "raw") return raw(pad, taken);
   // a separation: where one scroll of the section ends and the next begins
   if (block.kind === BREAK) return [`${pad}<hr class="step step--break" />`];
+  // a fold: what follows it on its scroll is held back until the reader asks for it
+  if (block.kind === FOLD) return [`${pad}<hr class="step step--fold" />`];
   if (block.kind === "passage") {
     if (taken.length === 1 && !taken[0].turn) return element(pad, '<p class="step">', inlineHtml(taken[0].text), "</p>");
     return [`${pad}<div class="step">`, ...taken.flatMap((each) => element(`${pad}  `, each.turn ? '<p class="turn">' : "<p>", inlineHtml(each.text), "</p>")), `${pad}</div>`];
@@ -300,6 +302,7 @@ function block(node) {
     return { kind: "lines", text: kids(node).map((each) => rowsOf(plainly(each.tag === "p" ? each : unfit())).join("\n")).join("\n\n") };
   }
   if (kind === "step--break" && node.tag === "hr") return { kind: BREAK, text: "" };
+  if (kind === "step--fold" && node.tag === "hr") return { kind: FOLD, text: "" };
   if (kind === "step--refrain" && node.tag === "p") return { kind: "refrain", text: kids(node).map((each) => words(plainly(each.tag === "span" ? each : unfit()))).join("\n") };
   if (kind === "step--quote" && node.tag === "blockquote") return { kind: "quote", text: QUOTED(node) };
   if (kind === "step--tenet" && node.tag === "section") {
@@ -373,8 +376,8 @@ function blocks(source, nodes, reader) {
     let made;
     try {
       made = reader(node);
-      // what would not be written back as it was read is kept as it stands instead (a separation says nothing, and is written back as one)
-      if (made.kind !== "raw" && made.kind !== BREAK && !made.text.trim()) unfit();
+      // what would not be written back as it was read is kept as it stands instead (a separation or a fold says nothing, and is written back as what it is)
+      if (made.kind !== "raw" && !SILENT_KINDS.includes(made.kind) && !made.text.trim()) unfit();
     } catch (error) {
       if (!(error instanceof Unfit) && !(error instanceof DraftError)) throw error;
       made = asItStands(node);

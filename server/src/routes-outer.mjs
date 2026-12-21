@@ -20,7 +20,7 @@ import { config } from "./config.mjs";
 import { outerDraft } from "./db.mjs";
 import { field, form, may, member, NOT_FOUND, numericId, text } from "./gate.mjs";
 import { HttpError, redirect, send, sendAs, sendJson, wantsJson } from "./http.mjs";
-import { addBlock, addSection, BREAK, brief, changes, DraftError, editBlock, KINDS, MOST, moveBlock, nudgeBlock, nudgeSection, OPENING, place, problem, removeBlock, removeSection, renameSection, shelves, tidy } from "./outer-draft.mjs";
+import { addBlock, addSection, aSilent, brief, changes, DraftError, editBlock, KINDS, MOST, moveBlock, nudgeBlock, nudgeSection, OPENING, place, problem, removeBlock, removeSection, renameSection, shelves, silent, SILENT_KINDS, tidy } from "./outer-draft.mjs";
 import { change, gathered, landingPage, restore, revise, take } from "./outer-keep.mjs";
 import { scribes } from "./permissions.mjs";
 import { MOST_SAID, outerHistoryPage, outerPage, outerVersionPage } from "./views-outer.mjs";
@@ -130,8 +130,8 @@ export function outerRoutes(router) {
 
   router.post("/outer/blocks", editors, form, (ctx) => {
     const typed = { key: field(ctx, "section"), form: "add", kind: field(ctx, "kind"), text: text(ctx, "text"), why: field(ctx, "why") };
-    // a separation is put after the block it was asked for at: it says nothing, and there is no form to show again
-    const apart = typed.kind === BREAK;
+    // a separation or a fold is put after the block it was asked for at: it says nothing, and there is no form to show again
+    const apart = SILENT_KINDS.includes(typed.kind);
     done(
       ctx,
       () =>
@@ -227,7 +227,7 @@ export function outerRoutes(router) {
     if (kind === "comment") {
       if (!body) return refuse("Say what you have to say of it.");
     } else if (action === "reword") {
-      if (block?.block.kind === BREAK) return refuse("A separation says nothing: there are no words to suggest for it.");
+      if (block && silent(block.block)) return refuse(`${aSilent(silent(block.block))} says nothing: there are no words to suggest for it.`);
       if (!block || block.block.kind === "raw") return refuse("Other words are suggested for a block, and not for one kept as it is written.");
       const wrong = problem(block.block.kind, proposed, block.shelf.key);
       if (wrong) return refuse(wrong);

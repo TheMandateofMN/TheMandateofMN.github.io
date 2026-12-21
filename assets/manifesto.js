@@ -12,6 +12,8 @@
  * section, its section's heading at the top and under it all the part says, as one page. A scroll
  * takes a window's height of scrolling to come to. A page that is taller than the window takes as
  * much more as it is taller, and is moved up under its heading by that scrolling, as any page is.
+ * A scroll may hold some of what it says back: what follows a fold (hr.step--fold) is not seen
+ * until the reader points at what stands above it, or touches it, or presses Enter.
  * So everything that scrolls a page still works (a wheel, a finger, the keyboard, a link to a
  * section), and the text is still in the page for whatever reads it aloud or searches it.
  *
@@ -210,14 +212,58 @@
       const el = make("div", `layer peel layer--page${stop.opening ? " layer--opening" : ""}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
       const flow = make("div", "layer__flow");
-      for (const said of stop.said) flow.append(said.cloneNode(true));
+      // what follows a fold is held back: the fold is shown as a small mark that there is more
+      let mark = null;
+      for (const said of stop.said) {
+        if (said.classList.contains("step--fold")) {
+          // (one with nothing above it, or a second on the same scroll, folds nothing)
+          if (!mark && flow.children.length) flow.append((mark = make("div", "fold")));
+          continue;
+        }
+        const copy = said.cloneNode(true);
+        if (mark) copy.classList.add("is-under");
+        flow.append(copy);
+      }
+      // (nor does one with nothing after it)
+      if (mark && mark === flow.lastElementChild) {
+        mark.remove();
+        mark = null;
+      }
       for (const named of flow.querySelectorAll("[id]")) named.removeAttribute("id");
       el.append(flow);
       const layer = layerOf(el, i);
+      if (mark) layer.fold = folded(flow, mark);
       // a section that opens on a paragraph begins with a large capital: its first letter, made a word of its own
       const first = flow.firstElementChild;
       if (stop.first && first && first.matches("p.step, div.step") && !/(?:^|\s)step--/.test(first.className)) versal(layer);
       return layer;
+    }
+
+    /**
+     * What a scroll holds back, and how it is asked for: { flow, mark, under }. Moving the pointer
+     * over what stands above the fold shows what is under it. A pointer that was lying there when
+     * the scroll came up has asked for nothing: it must move. Once shown, it stays while the scroll
+     * is read (if it went again when the pointer left, it would come and go under a pointer that
+     * had stopped, since what is pointed at moves up to make room). A finger has nothing to point
+     * with: a touch shows it, and another puts it away.
+     */
+    function folded(flow, mark) {
+      flow.classList.add("layer__flow--folded");
+      let lay = null; // where the pointer was first found over it
+      let pointed = false;
+      for (const above of flow.children) {
+        if (above.classList.contains("is-under")) continue;
+        above.addEventListener("pointermove", (event) => {
+          if (pointed || event.pointerType === "touch") return;
+          if (!lay) lay = [event.clientX, event.clientY];
+          else if (Math.hypot(event.clientX - lay[0], event.clientY - lay[1]) >= 3) {
+            pointed = true;
+            flow.classList.add("is-open");
+          }
+        });
+        above.addEventListener("click", () => flow.classList.toggle("is-open", pointed || !flow.classList.contains("is-open")));
+      }
+      return { flow, mark, under: -1 };
     }
 
     /** takes the first letter of a layer's first word out of it, to be set as a large capital */
@@ -270,6 +316,26 @@
       if (layer.index === null || layer === cover) return;
       layer.el.style.transformOrigin = `50% ${(bodyBox.clientHeight / 2).toFixed(1)}px`;
       layer.el.style.transform = `translateY(${-into(layer.index).toFixed(1)}px)`;
+      if (layer.fold) balance(layer);
+    }
+
+    /**
+     * Says how much room what a scroll holds back takes, so that styles.css can stand what is
+     * above the fold in the middle of the page until the rest is asked for, and let it move up
+     * then. (A page longer than the window begins at its head either way, and is not moved.)
+     */
+    function balance(layer) {
+      const { flow, mark } = layer.fold;
+      // (from the foot of the mark to the foot of the page, whichever of the two the mark is measured from)
+      const from = mark.offsetParent === flow ? 0 : flow.offsetTop;
+      const under = over[layer.index] > 0 ? 0 : Math.max(0, from + flow.offsetHeight - (mark.offsetTop + mark.offsetHeight));
+      if (under === layer.fold.under) return;
+      layer.fold.under = under;
+      // (said at once: it is where the page lies, and not something seen to happen)
+      flow.style.transition = "none";
+      flow.style.setProperty("--under", `${under}px`);
+      void flow.offsetWidth;
+      flow.style.transition = "";
     }
 
     /* ---- letters: taking a layer's words apart, and moving what they are made of ---- */
@@ -812,6 +878,10 @@
       } else if (key === "Home" || key === "End") {
         event.preventDefault();
         go(key === "Home" ? 0 : last);
+      } else if (key === "Enter" && live && live.fold && !(event.target instanceof Element && event.target.closest("a, button, input, select, textarea"))) {
+        // what a scroll holds back is asked for from the keyboard too
+        event.preventDefault();
+        live.fold.flow.classList.toggle("is-open");
       }
     });
 
