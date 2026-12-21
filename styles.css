@@ -32,18 +32,15 @@
   --focus: var(--peacock-teal);
   --night-rule: color-mix(in srgb, var(--chestnut) 62%, var(--night));
   --night-line: var(--terracotta);
-  /* by night two of the palette's jewels are lit, and used as a jewel is, small and saturated: its cinnabar,
-     the vermilion a seal is stamped in, for what a passage turns on and for the seal that numbers a section;
-     and its turquoise, for the phrase picked out of a statement, for what is quoted, and at the edge of a
-     numeral as it changes */
+  /* by night two colours are lit beside the gold, and used small: the palette's cinnabar, the vermilion
+     a seal is stamped in, only for the seal that numbers a section and the line that passes as one is
+     entered; and the pale green the figure was first painted in (her veil and mantle: a grey-green, here
+     let up so that it is read on black), for the phrase picked out of a statement, for what is quoted,
+     and at the edge of a numeral as it changes */
   --night-seal: color-mix(in srgb, var(--cinnabar-red) 78%, var(--night-bright));
   --night-seal-glow: color-mix(in srgb, var(--cinnabar-red) 42%, transparent);
-  --night-neon: var(--persian-turquoise);
-  --night-neon-lit: color-mix(in oklab, var(--persian-turquoise) 72%, white);
-  --night-neon-glow: color-mix(in srgb, var(--persian-turquoise) 70%, transparent);
-  /* (the plate a passage's turn is set on: the cinnabar itself, warmed a little, since a field of
-     colour reads duller than a line of it) */
-  --night-plate: color-mix(in oklab, var(--cinnabar-red) 86%, var(--saffron-gold));
+  --night-sage: #a9cfb8;
+  --night-sage-glow: color-mix(in srgb, var(--malachite-green) 55%, transparent);
   /* what a letter is lettered in while it is being taken apart or put together: the palette's
      greens, dark on paper and lit on black */
   --code: var(--malachite-green);
@@ -106,7 +103,7 @@ body {
   color: var(--ink);
   font-family: var(--serif);
   font-weight: var(--text-weight);
-  /* Cormorant's own figures are old-style, and its old-style 1 is the roman numeral I to the eye: the sections' numerals must not be */
+  /* Cormorant's own figures are old-style, and its old-style 1 is the roman numeral I to the eye: the sections are numbered in roman numerals, and a figure must not be read as one */
   font-variant-numeric: lining-nums;
   -webkit-font-smoothing: antialiased;
 }
@@ -1028,8 +1025,10 @@ html.is-opening .stage__head::after {
  * Which section is being read, said twice more for the eye (the script writes both, and says
  * with .has-section whether a section is being read at all).
  *
- * Its numeral, very large and in outline only, at the left of the window behind everything:
- * seen without being read, so that each section is a different place to be in.
+ * Its numeral, a roman one as in its heading, very large and in outline only, at the left of the
+ * window behind everything: seen without being read, so that each section is a different place
+ * to be in. One of several letters (III, IV) is set as large as the margin has room for and no
+ * larger (--span, which the script measures: how wide the numeral is for its height).
  *
  * And its seal: the section numbered as a chapter is in Japanese (第二章), small, in the
  * vermilion a seal is stamped in, written downwards beside the heading as a book's spine is.
@@ -1046,7 +1045,8 @@ html.is-opening .stage__head::after {
   top: 50%;
   right: calc(50% + var(--rail) / 2 + var(--wide) / 2 + 3rem);
   margin-top: -0.43em;
-  font-size: clamp(7rem, min(38vh, (100vw - var(--wide)) * 0.62), 21rem);
+  --span: 0.5;
+  font-size: min(clamp(7rem, min(38vh, (100vw - var(--wide)) * 0.62), 21rem), (50vw - var(--rail) / 2 - var(--wide) / 2 - 4.4rem) / var(--span));
   font-weight: 300;
   line-height: 0.78;
   color: transparent;
@@ -1128,7 +1128,7 @@ html.is-opening .stage__head::after {
     opacity: 1;
     translate: 0.06em 0;
     clip-path: inset(0 0 58% 0);
-    text-shadow: -0.035em 0 color-mix(in srgb, var(--night-neon) 55%, transparent);
+    text-shadow: -0.035em 0 color-mix(in srgb, var(--night-sage) 55%, transparent);
   }
 
   30% {
@@ -1140,7 +1140,7 @@ html.is-opening .stage__head::after {
   46% {
     translate: 0.025em 0;
     clip-path: inset(0 0 12% 0);
-    text-shadow: -0.02em 0 color-mix(in srgb, var(--night-neon) 40%, transparent), 0.02em 0 var(--night-seal-glow);
+    text-shadow: -0.02em 0 color-mix(in srgb, var(--night-sage) 40%, transparent), 0.02em 0 var(--night-seal-glow);
   }
 
   62% {
@@ -1313,7 +1313,7 @@ html.is-opening .stage__head::after {
 }
 
 .layer strong {
-  color: var(--night-neon-lit);
+  color: var(--night-sage);
 }
 
 /*
@@ -1330,6 +1330,11 @@ html.is-opening .stage__head::after {
 .layer--opening .epigraph {
   font-size: 1.28em;
   line-height: 1.46;
+  text-wrap: balance;
+}
+
+/* (its lines are of a length, with no word left alone on the last) */
+.layer--opening .epigraph p {
   text-wrap: balance;
 }
 
@@ -1508,19 +1513,18 @@ html.is-opening .stage__head::after {
  * measure, its lines of even length, with a clear breath between one statement and the next.
  * What matters in it is told apart by size and colour and by nothing drawn:
  *   a statement is in the ink of the night, a little quieter than the headline's;
- *   what a passage turns on (p.turn: a verdict, a question) is its punch: set on a plate of lit
- *     vermilion with two of its corners cut, the words in the night's black, a plate to each
- *     line of it, under the statement it answers and with more room after it; it comes on as a
- *     sign does, with a flicker;
- *   the phrase picked out of a statement (<strong>) is lit in turquoise, a weight up, with a
+ *   what a passage turns on (p.turn: a verdict, a question) is its punch: larger and a weight
+ *     up, in the brightest the night has, close under the statement it answers and with more
+ *     room after it; it comes on as a sign does, with a flicker;
+ *   the phrase picked out of a statement (<strong>) is lit in pale green, a weight up, with a
  *     little of its light about it: one to a statement, so that the eye has something to land on
  *     and a statement is read from its middle out, not as a paragraph is;
  *   a term where it is first said what it means is in gold;
- *   a quotation is in italic, and cool where the statements are warm: the turquoise let down
+ *   a quotation is in italic, and cool where the statements are warm: the green let down
  *     into the night's ink, with whose it is small and let out under it;
  *   the entries of the dictionary are each the term in small gold capitals between the brackets
  *     a Japanese dictionary sets a headword in (【 】), and what it means under it;
- *   the refrain's two sayings are in the two jewels, turn about;
+ *   the refrain's two sayings are in the green and the gold, turn about;
  *   a paragraph too long to be a statement is said a sentence at a time (.sentence, which the
  *     script makes of it).
  * As the scroll opens, each of these arrives in its turn, from a little below where it comes to
@@ -1569,30 +1573,12 @@ html.is-opening .stage__head::after {
 
 /* what a passage turns on */
 .layer .more__text p.turn {
-  margin-top: 0.7em;
+  margin-top: 0.5em;
   padding-left: 0;
-  font-size: 1.22em;
-  font-weight: 600;
-  /* (room between the plates of one that runs to a second line) */
-  line-height: 1.72;
-}
-
-/* the plate itself is the words' own box (the script puts them in one), so that it is as long as each
-   line of them and no longer, and a turn of two lines is two plates, each cut at its two corners */
-.layer .more__text .plate {
-  padding: 0.1em 0.7em 0.17em;
-  color: var(--night);
-  background:
-    linear-gradient(135deg, transparent 0.42em, var(--night-plate) 0) left / 51% 100% no-repeat,
-    linear-gradient(-45deg, transparent 0.42em, var(--night-plate) 0) right / 51% 100% no-repeat;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-
-/* (a letter of it that is still a cipher is dark on the plate, as the words will be) */
-.layer .more__text .plate .ch--code {
-  color: var(--night);
-  text-shadow: none;
+  font-size: 1.34em;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--night-bright);
 }
 
 .layer .more.is-open p.turn.said {
@@ -1637,8 +1623,8 @@ html.is-opening .stage__head::after {
   font-weight: 600;
   /* (a size up, on the line it is in: the lines keep their distance) */
   line-height: 1;
-  color: var(--night-neon-lit);
-  text-shadow: 0 0 0.8em var(--night-neon-glow);
+  color: var(--night-sage);
+  text-shadow: 0 0 0.8em var(--night-sage-glow);
 }
 
 .layer .more__text .step:has(> p.turn:last-child) {
@@ -1679,14 +1665,14 @@ html.is-opening .stage__head::after {
   margin-bottom: 1.9em;
   font-size: 1.1em;
   line-height: 1.4;
-  color: color-mix(in oklab, var(--night-neon-lit) 58%, var(--night-bright));
+  color: color-mix(in oklab, var(--night-sage) 58%, var(--night-bright));
 }
 
 .layer .more__text .step--quote footer {
   margin-top: 1em;
   font-size: 0.64em;
   letter-spacing: 0.2em;
-  color: var(--night-neon-lit);
+  color: var(--night-sage);
 }
 
 /* the dictionary: each entry the term on a line of its own, and what it means under it */
@@ -1729,7 +1715,7 @@ html.is-opening .stage__head::after {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif JP", "Songti SC", serif;
   font-weight: 400;
   letter-spacing: 0;
-  color: var(--night-neon-lit);
+  color: var(--night-sage);
 }
 
 .layer .more__text .entry dfn::before {
@@ -1755,11 +1741,11 @@ html.is-opening .stage__head::after {
   margin-bottom: 0.2em;
   font-size: 0.8em;
   line-height: 1.75;
-  color: var(--night-neon-lit);
+  color: var(--night-sage);
 }
 
 .layer .more__text .step--refrain > span:nth-child(even) {
-  color: var(--night-seal);
+  color: var(--night-gold);
 }
 
 /* the three tenets are read on one scroll: each a line of capitals with its numeral before it, and its charge close under */
@@ -2126,14 +2112,14 @@ html.is-reading .toc {
 }
 
 /*
- * A window with no margin to stand them in: the seal is written across, at the end of the heading's
+ * A window with no margin to stand them in: the seal is written across, over the end of the heading's
  * line, and the numeral stands low at the left, fainter, where a page that is shut leaves room.
  */
 @media (max-width: 1000px) {
   .stage__seal {
-    top: auto;
+    /* (over the end of the heading's line, clear of a name that runs as far as that) */
+    top: 0;
     right: 0;
-    bottom: 0.7rem;
     writing-mode: horizontal-tb;
     font-size: 0.74rem;
     letter-spacing: 0.34em;
@@ -2149,7 +2135,7 @@ html.is-reading .toc {
     bottom: 3.6rem;
     left: 0.06em;
     margin-top: 0;
-    font-size: min(34vh, 58vw);
+    font-size: min(34vh, 58vw, 50vw / var(--span));
     -webkit-text-stroke-color: color-mix(in srgb, var(--night-gold) 22%, transparent);
   }
 

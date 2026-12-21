@@ -29,7 +29,7 @@
  * there when it is scrolled to.)
  *
  * Which section is being read is also said apart from its heading, for the eye alone: its numeral
- * very large and in outline at the edge of the window, and beside the heading a small seal in
+ * (a roman one, as in the heading) very large and in outline at the edge of the window, and beside the heading a small seal in
  * vermilion that numbers it as a chapter is numbered in Japanese (第二章). When the reader comes
  * into another section the numeral is seen to change, and a line of light passes down the window
  * once. What a scroll holds back arrives a statement at a time as it opens.
@@ -162,8 +162,34 @@
     const KANJI = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
     const kanji = (n) => (n < 10 ? KANJI[n] : `${n >= 20 ? KANJI[Math.floor(n / 10)] : ""}十${KANJI[n % 10]}`);
     const chapters = [...track.querySelectorAll(":scope > .chapter")];
-    /** the number a section goes by: the one written in its heading, or else its place among the sections */
-    const numberOf = (chapter) => parseInt(chapter.querySelector(".chapter__number")?.textContent, 10) || chapters.indexOf(chapter) + 1;
+    /** a number in roman numerals, as the sections' are written (IV, XII), and one read back from them (0 where they are none) */
+    const ROMAN = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+    const roman = (n) => {
+      let said = "";
+      for (const [worth, sign] of ROMAN) for (; n >= worth; n -= worth) said += sign;
+      return said;
+    };
+    const fromRoman = (said) => {
+      let n = 0;
+      for (let at = 0; at < said.length; ) {
+        const found = ROMAN.find(([, sign]) => said.startsWith(sign, at));
+        if (!found) return 0;
+        n += found[0];
+        at += found[1].length;
+      }
+      return roman(n) === said ? n : 0;
+    };
+    /** the number a section goes by: the one written in its heading (in roman numerals, or in figures), or else its place among the sections */
+    const numberOf = (chapter) => {
+      const written = (chapter.querySelector(".chapter__number")?.textContent || "").trim().replace(/\.$/, "");
+      return fromRoman(written.toUpperCase()) || parseInt(written, 10) || chapters.indexOf(chapter) + 1;
+    };
+
+    /** how wide the numeral is for its height, III being three times what I is: styles.css sets it no larger than the margin has room for */
+    function span() {
+      const size = parseFloat(getComputedStyle(ghost).fontSize);
+      if (size && ghost.offsetWidth) ghost.style.setProperty("--span", (ghost.offsetWidth / size).toFixed(3));
+    }
 
     /**
      * Says which section is read, or that none is: the numeral and the seal. `entered` is whether
@@ -174,7 +200,8 @@
       stage.classList.toggle("has-section", n > 0 && n < 100);
       stage.classList.remove("is-entering");
       if (!(n > 0 && n < 100)) return;
-      ghost.textContent = String(n);
+      ghost.textContent = roman(n);
+      span();
       seal.textContent = `第${kanji(n)}章`;
       if (!entered || still.matches) return;
       // (looked at, so that what is seen to change begins again from its beginning)
@@ -296,12 +323,6 @@
           // what is held is read as statements, and a paragraph of an essay's length is not one
           if (!/(?:^|\s)step--/.test(copy.className)) for (const p of copy.matches("p") ? [copy] : copy.querySelectorAll(":scope > p")) sentences(p);
           text.append(copy);
-        }
-        // what a passage turns on is set on a plate, which is as long as its words are: a box of their own for them
-        for (const turn of text.querySelectorAll("p.turn")) {
-          const plate = make("span", "plate");
-          plate.append(...turn.childNodes);
-          turn.append(plate);
         }
         // each thing said there arrives in its turn as the scroll opens: a statement, a sentence of a long one, an entry, or whatever else is one thing
         let nth = 0;
@@ -1042,7 +1063,7 @@
     addEventListener("load", () => setTimeout(settled, 60), { once: true });
     setTimeout(settled, 1500);
     // a page is as tall as its letters make it, and they may only now have their own face
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => (span(), remeasure()));
   }
 
   const start = () => {

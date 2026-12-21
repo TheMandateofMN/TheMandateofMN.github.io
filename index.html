@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=53" />
+    <link rel="stylesheet" href="styles.css?v=54" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=14"></script>
+    <script src="assets/manifesto.js?v=15"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -71,12 +71,20 @@
     -->
     <section class="opening" id="opening" aria-label="Opening">
       <!-- draft:opening -->
+      <blockquote class="epigraph">
+        <p>
+          “Alas, the time is coming when man will no longer give birth to a star… ‘What is love? What is creation? What
+          is longing? What is a star?’—thus asks the last man, and he blinks.&nbsp;… ‘We have invented happiness’—say
+          the last men, and they blink.”
+        </p>
+      </blockquote>
+
       <p class="retort">But we are not men.</p>
       <!-- /draft:opening -->
     </section>
 
     <!--
-      The manifesto. Each .chapter is a section with an arabic numeral. A section is read a scroll
+      The manifesto. Each .chapter is a section with a roman numeral. A section is read a scroll
       at a time: a separation (hr.step--break) ends one scroll of it and begins the next, and what
       stands between two of them is one scroll. Where the script runs, a scroll shows its
       headline and little else: the first thing in it that is said a line at a time
@@ -104,7 +112,7 @@
       assets/fonts (signs.css, which this page would have to load again).
       A term is in <dfn> where it is first said what it means. The script reads the text from
       this page.
-      What stands between the draft: marks (the line under the first page, and the sections
+      What stands between the draft: marks (the quotation and the line under the first page, and the sections
       here, with their separations) is also kept as a draft in the forum, on its
       Outer Site page, where it is put in order, reworded and commented on.
       server/bin/outer-site.mjs writes a version of that draft between the marks, and takes into
@@ -114,7 +122,7 @@
     <main class="manifesto" id="manifesto">
       <!-- draft:sections -->
       <section class="chapter" id="section-1">
-        <h2 class="chapter__head"><span class="chapter__number">1.</span></h2>
+        <h2 class="chapter__head"><span class="chapter__number">I.</span></h2>
 
         <p class="step step--lines">
           <span>ALL life springs from us.</span>
@@ -197,7 +205,7 @@
       </section>
 
       <section class="chapter" id="section-2">
-        <h2 class="chapter__head"><span class="chapter__number">2.</span> <span class="chapter__name">Hestia</span></h2>
+        <h2 class="chapter__head"><span class="chapter__number">II.</span> <span class="chapter__name">Hestia</span></h2>
 
         <p class="step step--lines">Beautiful ideas always win.</p>
 
@@ -225,7 +233,7 @@
       </section>
 
       <section class="chapter" id="section-3">
-        <h2 class="chapter__head"><span class="chapter__number">3.</span> <span class="chapter__name">The Sleeper Must</span></h2>
+        <h2 class="chapter__head"><span class="chapter__number">III.</span> <span class="chapter__name">The Sleeper Must</span></h2>
 
         <dl class="step step--lexicon">
           <div class="entry">
@@ -283,7 +291,7 @@
       </section>
 
       <section class="chapter" id="section-4">
-        <h2 class="chapter__head"><span class="chapter__number">4.</span> <span class="chapter__name">Holy War</span></h2>
+        <h2 class="chapter__head"><span class="chapter__number">IV.</span> <span class="chapter__name">Holy War</span></h2>
 
         <div class="step">
           <p>
@@ -345,7 +353,7 @@
 
       <!-- the close: one paragraph, and the two lines it comes to -->
       <section class="chapter" id="section-5">
-        <h2 class="chapter__head"><span class="chapter__number">5.</span> <span class="chapter__name">Evo Agent</span></h2>
+        <h2 class="chapter__head"><span class="chapter__number">V.</span> <span class="chapter__name">Evo Agent</span></h2>
 
         <p class="step">
           Darwin’s favorite children have colonized the globe, but in his civilized solipsism man has forgotten
