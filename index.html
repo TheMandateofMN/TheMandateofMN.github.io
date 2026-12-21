@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=48" />
+    <link rel="stylesheet" href="styles.css?v=49" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=9"></script>
+    <script src="assets/manifesto.js?v=10"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -64,21 +64,13 @@
     <div class="step--cover" aria-hidden="true"></div>
 
     <!--
-      Under the first page, on a scroll of its own: what the manifesto answers (a quotation, with
-      whose it is) and its answer. They are the opening of what is read, and the first thing the
-      arrow leads to.
+      Under the first page, on a scroll of its own: the opening of what is read, and the first
+      thing the arrow leads to. It is one line. (It was the answer to a quotation that stood over
+      it, which has been taken out; a quotation can stand here again, as a blockquote.epigraph
+      with whose it is in its footer.)
     -->
     <section class="opening" id="opening" aria-label="Opening">
       <!-- draft:opening -->
-      <blockquote class="epigraph">
-        <p>
-          “Alas, the time is coming when man will no longer give birth to a star… ‘What is love? What is creation? What
-          is longing? What is a star?’—thus asks the last man, and he blinks.&nbsp;… ‘We have invented happiness’—say
-          the last men, and they blink.”
-        </p>
-        <footer>— Friedrich Nietzsche</footer>
-      </blockquote>
-
       <p class="retort">But we are not men.</p>
       <!-- /draft:opening -->
     </section>
@@ -86,17 +78,20 @@
     <!--
       The manifesto. Each .chapter is a section with an arabic numeral. A section is read a scroll
       at a time: a separation (hr.step--break) ends one scroll of it and begins the next, and what
-      stands between two of them is shown together, as one page, which is scrolled through only
-      where it is longer than the window. A scroll may hold some of what it says back: what
-      follows a fold (hr.step--fold) on its scroll is shown once the reader points at, or touches,
-      what stands above it. Each .step is one thing said, and is set according to what it is:
+      stands between two of them is one scroll. Where the script runs, a scroll shows its
+      headline and little else: the first thing in it that is said a line at a time
+      (.step--lines), set large, with a small box under it. Everything else the scroll says,
+      in the order it is written here, is in that box, which opens when it is pressed. A scroll
+      with nothing said a line at a time (the tenets) shows all it says; and there what follows a
+      fold (hr.step--fold), if it has one, is what the box holds. Without the script everything
+      is said, one thing under another. Each .step is one thing said, and is set according to
+      what it is:
         a paragraph (p.step), or a passage of several (a div.step with a p for each). The first of
           its section opens on a large capital. In a passage, a paragraph it turns on (a verdict,
           a question) is p.turn, and is set apart, stepped in from the rest;
         what is said a line at a time (.step--lines): each <span> in it is a line of its own, and
           each p a group of them. It stands in the middle of the page, larger than what is read
-          around it; and a single line that a scroll opens on is that scroll's headline, set
-          larger still;
+          around it; the first of a scroll is that scroll's headline;
         a quotation (.step--quote), with whose it is in its <footer>, and the three tenets with
           roman numerals (.step--tenet);
         terms and what they mean (.step--lexicon), set as the entries of a dictionary;
@@ -108,8 +103,8 @@
       assets/fonts (signs.css, which this page would have to load again).
       A term is in <dfn> where it is first said what it means. The script reads the text from
       this page.
-      What stands between the draft: marks (the quotation and the line under the first page, and
-      the sections here, with their separations) is also kept as a draft in the forum, on its
+      What stands between the draft: marks (the line under the first page, and the sections
+      here, with their separations) is also kept as a draft in the forum, on its
       Outer Site page, where it is put in order, reworded and commented on.
       server/bin/outer-site.mjs writes a version of that draft between the marks, and takes into
       the draft what was changed here by hand; so the text can be changed in either place
@@ -151,8 +146,6 @@
 
         <p class="step step--lines">Life creates value, markets capture it.</p>
 
-        <hr class="step step--break" />
-
         <p class="step">
           The concept of <dfn>Machinic Desire</dfn> (Moloch, the devil, and so forth) is a force that acts on and is
           enabled by humans, to ultimately serve capitalism and the machine God.
@@ -167,8 +160,6 @@
           So many of the social, spiritual, familial, and other structures that we used to have were specifically in
           service of nurturing the counterforce to Machinic Desire.
         </p>
-
-        <hr class="step step--break" />
 
         <blockquote class="step step--quote">
           <p>
@@ -188,8 +179,6 @@
           </p>
         </section>
 
-        <hr class="step step--break" />
-
         <section class="step step--tenet" id="tenet-2">
           <h3 class="tenet__title"><span class="tenet__number">II.</span> <span class="tenet__name">THE SLEEPER MUST</span></h3>
           <p class="tenet__charge">
@@ -197,8 +186,6 @@
             <span>(Enter the evolutionary loop as active agents.)</span>
           </p>
         </section>
-
-        <hr class="step step--break" />
 
         <section class="step step--tenet" id="tenet-3">
           <h3 class="tenet__title"><span class="tenet__number">III.</span> <span class="tenet__name">HOLY WAR.</span></h3>
@@ -218,8 +205,6 @@
         </p>
 
         <p class="step">Therefore, despite being less reasonable and efficient, it persists against all odds.</p>
-
-        <hr class="step step--break" />
 
         <div class="step">
           <p>Biological life existing at all seems at odds with the violent, desolate nature of the universe.</p>
@@ -251,8 +236,6 @@
           </div>
         </dl>
 
-        <hr class="step step--break" />
-
         <p class="step step--lines">
           <span>Nature and artifice is a false dichotomy.</span>
           <span>Consider Nature and Nurture.</span>
@@ -272,14 +255,10 @@
 
         <p class="step step--lines">Aesthetic oppression of the soul is real.</p>
 
-        <hr class="step step--fold" />
-
         <div class="step">
           <p>Economic incentives in art have hollowed out the artistic class, the priest caste.</p>
           <p>The keepers of the soul are at the mercy of technological gatekeepers.</p>
         </div>
-
-        <hr class="step step--break" />
 
         <!-- cultural affairs: how the sisterhood has always worked -->
         <div class="step">
@@ -319,8 +298,6 @@
           </p>
         </blockquote>
 
-        <hr class="step step--break" />
-
         <!-- a generation without a faith: why the war is a holy one -->
         <div class="step">
           <p>
@@ -334,8 +311,6 @@
           Spiritual, social, cultural, and theological methods can move much faster than legal ones, though they are
           more unwieldy.
         </p>
-
-        <hr class="step step--break" />
 
         <p class="step step--lines">We must rewrite our history and compose our future.</p>
 
@@ -356,7 +331,7 @@
         </p>
       </section>
 
-      <!-- the close: one paragraph -->
+      <!-- the close: one paragraph, and the two lines it comes to -->
       <section class="chapter" id="section-5">
         <h2 class="chapter__head"><span class="chapter__number">5.</span> <span class="chapter__name">Evo Agent</span></h2>
 
@@ -368,8 +343,12 @@
           as active agents shaping the course this species takes. There is no ambition more exhilarating, more noble,
           than that of steering the composition of the future population, whether directly through the development of
           technologies of human augmentation and the cultivation of younger generations, or indirectly, through the
-          sexual selection of traits judged worthy in men. <em>This is female futurism; This is Bene Gesserit
-          thought.</em>
+          sexual selection of traits judged worthy in men.
+        </p>
+
+        <p class="step step--lines">
+          <span>This is female futurism;</span>
+          <span>This is Bene Gesserit thought.</span>
         </p>
       </section>
       <!-- /draft:sections -->

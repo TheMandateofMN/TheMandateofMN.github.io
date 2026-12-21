@@ -540,8 +540,8 @@ body {
 }
 
 /*
- * A fold: what follows it on its scroll is held back until the reader asks for it. That is the
- * script's to do; on the plain page everything is said, and the fold is nothing.
+ * A fold: on a scroll with no headline, what follows it is held in the box (see .more, below).
+ * That is the script's to do; on the plain page everything is said, and the fold is nothing.
  */
 .manifesto .step--fold {
   display: none;
@@ -595,7 +595,7 @@ body {
   margin-top: 0.45em;
 }
 
-/* a single line that a scroll opens on is that scroll's headline: larger than any other line (on the stage too, below) */
+/* a single line that a scroll opens on is set larger than any other line (on the stage every scroll has a headline: below) */
 .manifesto :is(.chapter__head, .step--break) + p.step--lines:not(:has(> span)) {
   font-size: 1.6em;
   line-height: 1.2;
@@ -1152,7 +1152,9 @@ html.is-opening .stage__head::after {
 
 .layer--opening .retort {
   margin-top: 1.35em;
-  font-size: 2.3em;
+  /* (as large as a scroll's headline, which it is the first of) */
+  font-size: clamp(1.85em, 6.2vw, 2.6em);
+  line-height: 1.08;
   color: var(--night-bright);
 }
 
@@ -1185,119 +1187,188 @@ html.is-opening .stage__head::after {
 }
 
 /*
- * A scroll's headline: the single line it opens on (one line, and not several, each of which the
- * script would have in a span that is not a word). It is the largest thing on its page, and as
- * large as the window's width lets it be.
+ * A scroll's headline: the first thing in it that is said a line at a time (the script says
+ * which). It is what the scroll shows, the largest thing on its page and as large as the
+ * window's width lets it be. Where it is said in more than one line, the last is in gold: the
+ * line the others come to.
  */
-.layer__flow > p.step--lines:first-child:where(:not(:has(> span:not(.w)))) {
-  margin-bottom: 1.05em;
-  font-size: clamp(1.75em, 5.4vw, 2.45em);
-  line-height: 1.14;
-}
-
-.layer__flow > p.step--lines:first-child:last-child:where(:not(:has(> span:not(.w)))) {
+.layer .headline {
+  margin-top: 0;
   margin-bottom: 0;
+  font-size: clamp(1.85em, 6.2vw, 2.6em);
+  line-height: 1.08;
+  letter-spacing: -0.006em;
+  color: var(--night-bright);
 }
 
-/*
- * A scroll that holds something back (.layer__flow--folded: the script makes it so where the
- * page has a fold). What stands above the fold is in the middle of the page, with a small mark
- * under it that there is more; what is under the fold has its room kept below, unseen. Asked for
- * (.is-open), the page moves up by half that room (--under, which the script measures) to where
- * it would lie with everything said, and what was held back comes into focus, each thing a
- * moment after the one before it.
- */
-.layer__flow--folded {
-  /* how much room what is held back takes, which the script measures and says */
-  --under: 0px;
-  position: relative;
-  transform: translateY(calc(var(--under) / 2));
-  transition: transform 620ms cubic-bezier(0.2, 0.7, 0.2, 1);
+.layer .headline > span:not(.w) + span:not(.w),
+.layer .headline > p > span:not(.w) + span:not(.w) {
+  margin-top: 0.14em;
 }
 
-.layer__flow--folded.is-open {
-  transform: none;
+.layer .headline > span:not(.w):last-child:not(:first-child),
+.layer .headline > p:last-child > span:not(.w):last-child:not(:first-child) {
+  color: var(--night-gold);
 }
 
-/* what is pointed at or touched to ask */
-.layer__flow--folded > :not(.is-under) {
+/* (it opens the box under it when it is pressed, as the box itself does) */
+.layer .headline--opens {
   cursor: pointer;
 }
 
-/* (the mark stands close under what it is the mark of, whatever room that would have kept under itself) */
-.layer .layer__flow--folded > .step:has(+ .fold) {
-  margin-bottom: 0;
+/*
+ * The box under a headline, which holds the rest of what the scroll says. Shut, it is a small
+ * square with a cross in it. Pressed, it opens downwards: the cross is a rule, and what was held
+ * is read in a frame under it, smaller and quieter than the headline, so that the headline is
+ * still what the page says first. The page is as much longer as the box is, and is scrolled
+ * through where that is more than the window.
+ */
+.more {
+  margin-top: clamp(1.15rem, 3.4vh, 2rem);
 }
 
-.fold {
+.more__toggle {
   position: relative;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin: 0.5rem auto 0.4rem;
-  transition: opacity 400ms ease;
-  animation: fold-waits 2600ms ease-in-out infinite alternate;
+  width: 2rem;
+  height: 2rem;
+  margin: 0 auto;
+  border: 1px solid color-mix(in srgb, var(--night-gold) 50%, transparent);
+  cursor: pointer;
+  transition: border-color 200ms ease, background-color 200ms ease;
 }
 
-/* it is never still while there is something to ask for */
-@keyframes fold-waits {
-  from {
-    opacity: 0.45;
-  }
-
-  to {
-    opacity: 1;
-  }
+/* (a finger is given more to land on than is drawn) */
+.more__toggle::before {
+  content: "";
+  position: absolute;
+  inset: -0.6rem;
 }
 
-/* the mark is a small cross, which is a rule once what it stood for is shown */
-.fold::before,
-.fold::after {
+.more__toggle:hover,
+.headline--opens:hover + .more > .more__toggle,
+.more.is-open > .more__toggle {
+  border-color: var(--night-gold);
+  background-color: color-mix(in srgb, var(--night-gold) 13%, transparent);
+}
+
+/* the cross: two hairlines, of which the upright one lies down when the box is open */
+.more__toggle {
+  background-image: linear-gradient(var(--night-gold), var(--night-gold));
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 0.7rem 1px;
+}
+
+.more__toggle::after {
   content: "";
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 0.95rem;
-  height: 1px;
-  margin: 0 0 0 -0.475rem;
+  width: 1px;
+  height: 0.7rem;
+  margin: -0.35rem 0 0 -0.5px;
   background: var(--night-gold);
-  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: transform 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.fold::after {
+.more.is-open > .more__toggle::after {
   transform: rotate(90deg);
 }
 
-.layer__flow--folded.is-open > .fold {
-  opacity: 0.5;
-  animation: none;
+/* (a row that is no height at all, and then as tall as what is in it: so that it can be seen to open) */
+.more__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 460ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.layer__flow--folded.is-open > .fold::after {
-  transform: none;
+.more.is-open > .more__panel {
+  grid-template-rows: 1fr;
 }
 
-.layer__flow--folded > .is-under {
+.more__inner {
+  min-height: 0;
+  overflow: hidden;
   visibility: hidden;
   opacity: 0;
-  translate: 0 0.8em;
-  filter: blur(4px);
-  transition: opacity 520ms ease, translate 700ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 600ms ease, visibility 0s linear 520ms;
+  transition: opacity 320ms ease, visibility 0s linear 460ms;
 }
 
-.layer__flow--folded.is-open > .is-under {
+.more.is-open .more__inner {
   visibility: visible;
   opacity: 1;
-  translate: none;
-  filter: none;
-  transition-delay: 120ms, 120ms, 120ms, 0s;
+  transition: opacity 420ms ease 140ms, visibility 0s;
 }
 
-.layer__flow--folded.is-open > .is-under ~ .is-under {
-  transition-delay: 260ms, 260ms, 260ms, 0s;
+.more__text {
+  margin-top: 0.85rem;
+  padding: 1.15em 1.3em 1.25em;
+  border: 1px solid var(--night-rule);
+  border-top-color: color-mix(in srgb, var(--night-gold) 50%, transparent);
+  font-size: 0.92em;
+  line-height: 1.56;
+  text-align: left;
+  color: var(--night-ink);
 }
 
-.layer__flow--folded.is-open > .is-under ~ .is-under ~ .is-under {
-  transition-delay: 400ms, 400ms, 400ms, 0s;
+/* what is read in the box is set as it is on a page, but to the box's measure and no larger than it need be */
+.more__text > :first-child {
+  margin-top: 0;
+}
+
+.more__text > :last-child {
+  margin-bottom: 0;
+}
+
+.more__text .step {
+  margin-bottom: 0.95em;
+}
+
+.more__text .step--lines,
+.more__text .step--quote,
+.more__text .step--tenet,
+.more__text .step--refrain {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.more__text .step--lines {
+  margin-top: 1.1em;
+  margin-bottom: 1.1em;
+  font-size: 1.14em;
+  line-height: 1.3;
+}
+
+.more__text .step--quote {
+  margin-top: 1.2em;
+  margin-bottom: 1.2em;
+  font-size: 1.06em;
+}
+
+.more__text .step--refrain {
+  margin-top: 1.3em;
+  margin-bottom: 0.2em;
+  font-size: 0.86em;
+  line-height: 1.7;
+}
+
+.more__text .step--lexicon {
+  margin-bottom: 1.2em;
+}
+
+/* the three tenets are read on one scroll: each a line of capitals with its numeral before it, and its charge close under */
+.layer .step--tenet {
+  margin-top: clamp(1.1rem, 3.8vh, 2.6rem);
+  margin-bottom: clamp(1.1rem, 3.8vh, 2.6rem);
+}
+
+.layer .tenet__number {
+  display: inline;
+  margin: 0 0.4em 0 0;
+}
+
+.layer .tenet__name {
+  display: inline;
 }
 
 /* a sign over a step, by night: in the gold of a section's numeral, in the middle of the page */
@@ -1366,20 +1437,22 @@ html.is-opening .stage__head::after {
 }
 
 .layer .tenet__number {
-  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2.1rem);
+  font-size: clamp(1.05rem, 0.8rem + 0.9vw, 1.55rem);
   color: var(--night-gold);
 }
 
 .layer .tenet__name {
-  /* the longest of the three is sixteen capitals, which at this size is as wide as the page; on a
-     narrow page it stops at a size worth reading and takes a second line */
-  font-size: clamp(2rem, var(--wide) / 12.4, 3.9rem);
+  /* the longest of the three is sixteen capitals, and its numeral stands before it: on a narrow
+     page it stops at a size worth reading and takes a second line, and in a low window it is
+     smaller, so that the three still stand on one page */
+  font-size: clamp(1.45rem, min(var(--wide) / 17, 5vh), 2.5rem);
   color: var(--night-bright);
 }
 
 .layer .tenet__charge {
-  margin-top: 1em;
-  font-size: 1.08em;
+  margin-top: 0.55em;
+  font-size: 1em;
+  line-height: 1.45;
   color: var(--night-ink);
 }
 
@@ -1687,21 +1760,16 @@ html.is-reading .toc {
     transition: opacity 340ms ease;
   }
 
-  /* what a scroll held back is simply there once it is asked for */
-  .layer__flow--folded,
-  .fold,
-  .fold::before,
-  .fold::after {
+  /* a box is simply open once it is pressed */
+  .more__toggle,
+  .more__toggle::after,
+  .more__panel {
     transition: none;
-    animation: none;
   }
 
-  .layer__flow--folded > .is-under,
-  .layer__flow--folded.is-open > .is-under {
-    translate: none;
-    filter: none;
+  .more__inner,
+  .more.is-open .more__inner {
     transition: opacity 340ms ease, visibility 0s;
-    transition-delay: 0s;
   }
 
   .peel.is-above,

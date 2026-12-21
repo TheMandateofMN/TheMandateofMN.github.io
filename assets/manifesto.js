@@ -2,7 +2,7 @@
  * The landing page's one script: it stages the manifesto.
  *
  * index.html holds the manifesto as plain text: under the cover what it opens on (.opening: a
- * quotation and the answer to it), and then its sections (.chapter), each made of what it says
+ * line, and a quotation over it where there is one), and then its sections (.chapter), each made of what it says
  * (.step): a paragraph, a few lines, a quotation, one of the three tenets, the entries of a
  * dictionary, and so on; styles.css sets each kind as what it is. A section is written in parts,
  * with a separation (hr.step--break) between one part and the next. Left alone, the page is the
@@ -12,8 +12,11 @@
  * section, its section's heading at the top and under it all the part says, as one page. A scroll
  * takes a window's height of scrolling to come to. A page that is taller than the window takes as
  * much more as it is taller, and is moved up under its heading by that scrolling, as any page is.
- * A scroll may hold some of what it says back: what follows a fold (hr.step--fold) is not seen
- * until the reader points at what stands above it, or touches it, or presses Enter.
+ * A scroll is not shown whole: the first thing in it that is said a line at a time is its
+ * headline, and is what is seen, with a small box under it. The rest of what the scroll says is
+ * in that box, which opens when it, or the headline, is pressed (or Enter is), and shuts the
+ * same way. A scroll with no headline shows all it says, unless the page has a fold in it
+ * (hr.step--fold), and then what follows the fold is what the box holds.
  * So everything that scrolls a page still works (a wheel, a finger, the keyboard, a link to a
  * section), and the text is still in the page for whatever reads it aloud or searches it.
  *
@@ -112,6 +115,19 @@
     const last = stops.length - 1;
     if (!stops.some((stop) => stop.chapter)) throw new Error("the page has no sections");
 
+    // What of each scroll is seen, and what is in its box: { headline, shown, held, open }. The
+    // headline is the first thing a section's scroll says a line at a time, and with one, all
+    // else is held. Without one, what follows a fold is held, if there is a fold with something
+    // over it. `open` is whether the reader has the box open, which it stays until it is shut.
+    for (const stop of stops) {
+      const fold = stop.said.findIndex((said) => said.classList.contains("step--fold"));
+      const said = stop.said.filter((each) => !each.classList.contains("step--fold"));
+      stop.headline = (stop.chapter && said.find((each) => each.classList.contains("step--lines"))) || null;
+      stop.held = said.filter((each) => (stop.headline ? each !== stop.headline : fold > 0 && stop.said.indexOf(each) > fold));
+      stop.shown = said.filter((each) => !stop.held.includes(each));
+      stop.open = false;
+    }
+
     /* ---- the stage, in front of the cover ---- */
 
     const stage = make("div", "stage");
@@ -206,64 +222,56 @@
 
     const layerOf = (el, index) => ({ el, index, words: wordify(el), pieces: null, chars: null, way: 0, since: 0, finish: null });
 
-    /** what is said at stop `i`, as a layer for the stage: all of it, as one page */
+    /** what is said at stop `i`, as a layer for the stage: one page, with what the scroll holds back in a box under what it shows */
     function bodyLayer(i) {
       const stop = stops[i];
       const el = make("div", `layer peel layer--page${stop.opening ? " layer--opening" : ""}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
       const flow = make("div", "layer__flow");
-      // what follows a fold is held back: the fold is shown as a small mark that there is more
-      let mark = null;
-      for (const said of stop.said) {
-        if (said.classList.contains("step--fold")) {
-          // (one with nothing above it, or a second on the same scroll, folds nothing)
-          if (!mark && flow.children.length) flow.append((mark = make("div", "fold")));
-          continue;
-        }
+      const press = () => unfold(i);
+      for (const said of stop.shown) {
         const copy = said.cloneNode(true);
-        if (mark) copy.classList.add("is-under");
+        if (said === stop.headline) {
+          copy.classList.add("headline");
+          if (stop.held.length) {
+            copy.classList.add("headline--opens");
+            copy.addEventListener("click", press);
+          }
+        }
         flow.append(copy);
       }
-      // (nor does one with nothing after it)
-      if (mark && mark === flow.lastElementChild) {
-        mark.remove();
-        mark = null;
+      let box = null;
+      if (stop.held.length) {
+        // the box: a small square to press, and under it, unseen until then, the rest of what the scroll says
+        box = make("div", "more");
+        const toggle = make("div", "more__toggle");
+        const panel = make("div", "more__panel");
+        const inner = make("div", "more__inner");
+        const text = make("div", "more__text");
+        for (const said of stop.held) text.append(said.cloneNode(true));
+        inner.append(text);
+        panel.append(inner);
+        box.append(toggle, panel);
+        box.classList.toggle("is-open", stop.open);
+        toggle.addEventListener("click", press);
+        flow.append(box);
       }
       for (const named of flow.querySelectorAll("[id]")) named.removeAttribute("id");
       el.append(flow);
       const layer = layerOf(el, i);
-      if (mark) layer.fold = folded(flow, mark);
+      layer.box = box;
       // a section that opens on a paragraph begins with a large capital: its first letter, made a word of its own
       const first = flow.firstElementChild;
-      if (stop.first && first && first.matches("p.step, div.step") && !/(?:^|\s)step--/.test(first.className)) versal(layer);
+      if (stop.first && stop.shown[0] === stop.said[0] && first && first.matches("p.step, div.step") && !/(?:^|\s)step--/.test(first.className)) versal(layer);
       return layer;
     }
 
-    /**
-     * What a scroll holds back, and how it is asked for: { flow, mark, under }. Moving the pointer
-     * over what stands above the fold shows what is under it. A pointer that was lying there when
-     * the scroll came up has asked for nothing: it must move. Once shown, it stays while the scroll
-     * is read (if it went again when the pointer left, it would come and go under a pointer that
-     * had stopped, since what is pointed at moves up to make room). A finger has nothing to point
-     * with: a touch shows it, and another puts it away.
-     */
-    function folded(flow, mark) {
-      flow.classList.add("layer__flow--folded");
-      let lay = null; // where the pointer was first found over it
-      let pointed = false;
-      for (const above of flow.children) {
-        if (above.classList.contains("is-under")) continue;
-        above.addEventListener("pointermove", (event) => {
-          if (pointed || event.pointerType === "touch") return;
-          if (!lay) lay = [event.clientX, event.clientY];
-          else if (Math.hypot(event.clientX - lay[0], event.clientY - lay[1]) >= 3) {
-            pointed = true;
-            flow.classList.add("is-open");
-          }
-        });
-        above.addEventListener("click", () => flow.classList.toggle("is-open", pointed || !flow.classList.contains("is-open")));
-      }
-      return { flow, mark, under: -1 };
+    /** opens the box of scroll `i`, or shuts it; the scroll is then as much longer, or shorter, as its page is */
+    function unfold(i, open = !stops[i].open) {
+      if (!stops[i].held.length || stops[i].open === open) return;
+      stops[i].open = open;
+      for (const layer of layers) if (layer.index === i && layer.box) layer.box.classList.toggle("is-open", open);
+      remeasure();
     }
 
     /** takes the first letter of a layer's first word out of it, to be set as a large capital */
@@ -316,26 +324,6 @@
       if (layer.index === null || layer === cover) return;
       layer.el.style.transformOrigin = `50% ${(bodyBox.clientHeight / 2).toFixed(1)}px`;
       layer.el.style.transform = `translateY(${-into(layer.index).toFixed(1)}px)`;
-      if (layer.fold) balance(layer);
-    }
-
-    /**
-     * Says how much room what a scroll holds back takes, so that styles.css can stand what is
-     * above the fold in the middle of the page until the rest is asked for, and let it move up
-     * then. (A page longer than the window begins at its head either way, and is not moved.)
-     */
-    function balance(layer) {
-      const { flow, mark } = layer.fold;
-      // (from the foot of the mark to the foot of the page, whichever of the two the mark is measured from)
-      const from = mark.offsetParent === flow ? 0 : flow.offsetTop;
-      const under = over[layer.index] > 0 ? 0 : Math.max(0, from + flow.offsetHeight - (mark.offsetTop + mark.offsetHeight));
-      if (under === layer.fold.under) return;
-      layer.fold.under = under;
-      // (said at once: it is where the page lies, and not something seen to happen)
-      flow.style.transition = "none";
-      flow.style.setProperty("--under", `${under}px`);
-      void flow.offsetWidth;
-      flow.style.transition = "";
     }
 
     /* ---- letters: taking a layer's words apart, and moving what they are made of ---- */
@@ -350,10 +338,13 @@
       const frame = layer.el.getBoundingClientRect();
       const range = document.createRange();
       const pieces = [];
+      const shut = layer.box && !layer.box.classList.contains("is-open") ? layer.box.lastElementChild : null;
       // first everything is measured, and only then is anything changed
       for (const w of layer.words) {
         const text = w.firstChild;
         if (!text || text.nodeType !== Node.TEXT_NODE) continue;
+        // what is in a box that is shut is not seen, and is left whole
+        if (shut && shut.contains(w)) continue;
         const box = w.getBoundingClientRect();
         if (!box.width) continue;
         // what is below the window, or above it, is left whole: nobody sees it come or go
@@ -878,10 +869,10 @@
       } else if (key === "Home" || key === "End") {
         event.preventDefault();
         go(key === "Home" ? 0 : last);
-      } else if (key === "Enter" && live && live.fold && !(event.target instanceof Element && event.target.closest("a, button, input, select, textarea"))) {
-        // what a scroll holds back is asked for from the keyboard too
+      } else if (key === "Enter" && stops[want].held.length && !(event.target instanceof Element && event.target.closest("a, button, input, select, textarea"))) {
+        // the box is opened and shut from the keyboard too
         event.preventDefault();
-        live.fold.flow.classList.toggle("is-open");
+        unfold(want);
       }
     });
 
