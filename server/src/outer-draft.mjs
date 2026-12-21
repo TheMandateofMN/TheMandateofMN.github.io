@@ -859,7 +859,7 @@ export function brief(out) {
     "scrolls on (or presses the small arrow under the headline), with nothing drawn about it.",
     "What is held back is set as statements, not as an essay: each paragraph stands in the middle of the page on its",
     "own, with room about it, so keep a paragraph to a sentence or two (a long one is shown a sentence at a time).",
-    "The turn of a passage (`> `) is set larger and in gold, close under what it answers: use it for the one line a",
+    "The turn of a passage (`> `) is set larger and in vermilion, close under what it answers: use it for the one line a",
     "passage comes to, and sparingly. A term where it is defined (`_so_`) is in gold.",
     "So give each scroll one lines block of one or two short lines, the thing it has to say, and let the rest be what",
     "is read by whoever scrolls on. A second lines block on a scroll is held back too. A scroll with no lines block",

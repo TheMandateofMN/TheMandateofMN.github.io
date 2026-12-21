@@ -32,6 +32,12 @@
   --focus: var(--peacock-teal);
   --night-rule: color-mix(in srgb, var(--chestnut) 62%, var(--night));
   --night-line: var(--terracotta);
+  /* by night two of the palette's jewels are lit, and used as a jewel is, in a few small places: its cinnabar,
+     the vermilion a seal is stamped in, for what a passage turns on and for the seal that numbers a section;
+     and its turquoise, only for an instant, at the edge of a numeral as it changes */
+  --night-seal: color-mix(in srgb, var(--cinnabar-red) 78%, var(--night-bright));
+  --night-seal-glow: color-mix(in srgb, var(--cinnabar-red) 42%, transparent);
+  --night-neon: var(--persian-turquoise);
   /* what a letter is lettered in while it is being taken apart or put together: the palette's
      greens, dark on paper and lit on black */
   --code: var(--malachite-green);
@@ -1013,6 +1019,174 @@ html.is-opening .stage__head::after {
 }
 
 /*
+ * Which section is being read, said twice more for the eye (the script writes both, and says
+ * with .has-section whether a section is being read at all).
+ *
+ * Its numeral, very large and in outline only, at the left of the window behind everything:
+ * seen without being read, so that each section is a different place to be in.
+ *
+ * And its seal: the section numbered as a chapter is in Japanese (第二章), small, in the
+ * vermilion a seal is stamped in, written downwards beside the heading as a book's spine is.
+ * It is set in whatever Mincho the reader's machine has.
+ *
+ * Coming into another section (.is-entering) is seen: the numeral is cut into place in two or
+ * three jolts with a lit edge, the seal is stamped, the rule under the heading is drawn again
+ * from its left, and one line of light passes down the window. Nothing else on the page does
+ * any of this, and none of it is repeated while a section is read.
+ */
+.stage__ghost {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: calc(50% + var(--rail) / 2 + var(--wide) / 2 + 3rem);
+  margin-top: -0.43em;
+  font-size: clamp(7rem, min(38vh, (100vw - var(--wide)) * 0.62), 21rem);
+  font-weight: 300;
+  line-height: 0.78;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--night-gold) 36%, transparent);
+  opacity: 0;
+  transition: opacity 900ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage.has-section .stage__ghost {
+  opacity: 1;
+}
+
+.stage__seal {
+  position: absolute;
+  top: 0.5rem;
+  right: calc(100% + (var(--wide) - var(--column)) / 2 + 1.15rem);
+  writing-mode: vertical-rl;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif JP", "Songti SC", serif;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.44em;
+  white-space: nowrap;
+  color: var(--night-seal);
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+
+.stage.has-section .stage__seal {
+  opacity: 0.95;
+}
+
+/* (a hairline runs on under it and goes out) */
+.stage__seal::after {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 2.4rem;
+  margin-top: 0.35rem;
+  background: linear-gradient(var(--night-seal), transparent);
+}
+
+.stage__scan {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--night-seal) 16%, var(--night-bright) 50%, var(--night-seal) 84%, transparent);
+  box-shadow: 0 0 0.8rem 1px var(--night-seal-glow);
+  opacity: 0;
+}
+
+.stage.is-entering .stage__ghost {
+  animation: ghost-in 640ms steps(1, end) both;
+}
+
+.stage.is-entering .stage__seal {
+  animation: seal-in 520ms cubic-bezier(0.2, 0.9, 0.2, 1) 220ms both;
+}
+
+.stage.is-entering .stage__head::after {
+  transform-origin: left;
+  animation: rule-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.stage.is-entering .stage__scan {
+  animation: scan 860ms cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+
+@keyframes ghost-in {
+  0% {
+    opacity: 0;
+  }
+
+  14% {
+    opacity: 1;
+    translate: 0.06em 0;
+    clip-path: inset(0 0 58% 0);
+    text-shadow: -0.035em 0 color-mix(in srgb, var(--night-neon) 55%, transparent);
+  }
+
+  30% {
+    translate: -0.05em 0;
+    clip-path: inset(34% 0 22% 0);
+    text-shadow: 0.035em 0 var(--night-seal-glow);
+  }
+
+  46% {
+    translate: 0.025em 0;
+    clip-path: inset(0 0 12% 0);
+    text-shadow: -0.02em 0 color-mix(in srgb, var(--night-neon) 40%, transparent), 0.02em 0 var(--night-seal-glow);
+  }
+
+  62% {
+    translate: -0.012em 0;
+    clip-path: inset(0);
+    text-shadow: none;
+  }
+
+  78%,
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    clip-path: inset(0);
+    text-shadow: none;
+  }
+}
+
+@keyframes seal-in {
+  from {
+    opacity: 0;
+    scale: 1.6;
+    filter: blur(2px);
+  }
+}
+
+@keyframes rule-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes scan {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  12% {
+    opacity: 0.9;
+  }
+
+  80% {
+    opacity: 0.6;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(100vh);
+  }
+}
+
+/*
  * Where a section's page is read: the rest of the window under the heading, as wide as the widest
  * thing on a page (a tenet, a line set in the middle). A page taller than this is moved up through
  * it by the scrolling, and is let fade at both edges rather than be cut: under the heading, and
@@ -1295,7 +1469,21 @@ html.is-opening .stage__head::after {
 .more.is-open .more__inner {
   visibility: visible;
   opacity: 1;
-  transition: opacity 480ms ease 160ms, visibility 0s;
+  transition: opacity 160ms ease, visibility 0s;
+}
+
+/* each thing said there: unseen and a little low while the scroll is shut, and then in its place, one after another */
+.more__text .said {
+  --n: 0;
+  opacity: 0;
+  translate: 0 0.7em;
+  transition: opacity 200ms ease, translate 0s linear 300ms;
+}
+
+.more.is-open .said {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 560ms ease calc(var(--n) * 95ms + 140ms), translate 760ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--n) * 95ms + 140ms);
 }
 
 /*
@@ -1304,14 +1492,17 @@ html.is-opening .stage__head::after {
  * measure, its lines of even length, with a clear breath between one statement and the next.
  * What matters in it is told apart by size and colour and by nothing drawn:
  *   a statement is in the ink of the night, a little quieter than the headline's;
- *   what a passage turns on (p.turn: a verdict, a question) is its punch: larger, in gold, and
- *     close under the statement it answers, with more room after it;
+ *   what a passage turns on (p.turn: a verdict, a question) is its punch: larger, in lit
+ *     vermilion with a little of its light about it, and close under the statement it answers,
+ *     with more room after it; it comes on as a sign does, with a flicker;
  *   a term where it is first said what it means is in gold;
  *   a quotation is in italic and brighter, with whose it is small and let out under it;
  *   the entries of the dictionary are each the term in small gold capitals, and what it means
  *     under it;
  *   a paragraph too long to be a statement is said a sentence at a time (.sentence, which the
  *     script makes of it).
+ * As the scroll opens, each of these arrives in its turn, from a little below where it comes to
+ * rest (.said, which the script numbers: --n).
  * (These rules name .layer as well, so that they are not undone by those for a page's own steps, below.)
  */
 .more__text {
@@ -1358,9 +1549,41 @@ html.is-opening .stage__head::after {
 .layer .more__text p.turn {
   margin-top: 0.5em;
   padding-left: 0;
-  font-size: 1.26em;
-  line-height: 1.22;
-  color: var(--night-gold);
+  font-size: 1.32em;
+  line-height: 1.2;
+  color: var(--night-seal);
+  text-shadow: 0 0 0.5em var(--night-seal-glow);
+}
+
+.layer .more.is-open p.turn.said {
+  animation: neon-on 880ms linear calc(var(--n) * 95ms + 240ms) both;
+}
+
+@keyframes neon-on {
+  0% {
+    opacity: 0;
+  }
+
+  7% {
+    opacity: 1;
+  }
+
+  13% {
+    opacity: 0.2;
+  }
+
+  21% {
+    opacity: 0.95;
+  }
+
+  27% {
+    opacity: 0.45;
+  }
+
+  38%,
+  100% {
+    opacity: 1;
+  }
 }
 
 .layer .more__text p.turn + p.turn {
@@ -1580,14 +1803,14 @@ html.is-opening .stage__head::after {
 }
 
 .layer--head .chapter__number {
-  font-size: 2.3rem;
+  font-size: 2.5rem;
   color: var(--night-gold);
 }
 
 .layer--head .chapter__name {
-  font-size: 1rem;
-  letter-spacing: 0.18em;
-  color: var(--night-soft);
+  font-size: 1.04rem;
+  letter-spacing: 0.26em;
+  color: var(--night-ink);
 }
 
 /* a word keeps its place in the line while its letters are taken out of it and moved one by one */
@@ -1829,6 +2052,40 @@ html.is-reading .toc {
   }
 }
 
+/*
+ * A window with no margin to stand them in: the seal is written across, at the end of the heading's
+ * line, and the numeral stands low at the left, fainter, where a page that is shut leaves room.
+ */
+@media (max-width: 1000px) {
+  .stage__seal {
+    top: auto;
+    right: 0;
+    bottom: 0.7rem;
+    writing-mode: horizontal-tb;
+    font-size: 0.74rem;
+    letter-spacing: 0.34em;
+  }
+
+  .stage__seal::after {
+    content: none;
+  }
+
+  .stage__ghost {
+    top: auto;
+    right: auto;
+    bottom: 3.6rem;
+    left: 0.06em;
+    margin-top: 0;
+    font-size: min(34vh, 58vw);
+    -webkit-text-stroke-color: color-mix(in srgb, var(--night-gold) 22%, transparent);
+  }
+
+  /* (and fainter still while a scroll is open, and its text is read across it) */
+  .stage.has-section.is-open .stage__ghost {
+    opacity: 0.4;
+  }
+}
+
 /* a window too short for a heading and a paragraph under it at their ease */
 @media (max-height: 520px) {
   .stage__column {
@@ -1879,6 +2136,21 @@ html.is-reading .toc {
   .more__inner,
   .more.is-open .more__inner {
     transition: opacity 340ms ease, visibility 0s;
+  }
+
+  /* nothing arrives in its turn, comes on with a flicker, or passes down the window */
+  .more__text .said,
+  .more.is-open .said {
+    translate: none;
+    transition: none;
+  }
+
+  .layer .more.is-open p.turn.said,
+  .stage.is-entering .stage__ghost,
+  .stage.is-entering .stage__seal,
+  .stage.is-entering .stage__head::after,
+  .stage.is-entering .stage__scan {
+    animation: none;
   }
 
   .peel.is-above,

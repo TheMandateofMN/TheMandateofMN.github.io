@@ -28,6 +28,12 @@
  * (Only what is in the window is taken apart or put together: the rest of a long page is simply
  * there when it is scrolled to.)
  *
+ * Which section is being read is also said apart from its heading, for the eye alone: its numeral
+ * very large and in outline at the edge of the window, and beside the heading a small seal in
+ * vermilion that numbers it as a chapter is numbered in Japanese (第二章). When the reader comes
+ * into another section the numeral is seen to change, and a line of light passes down the window
+ * once. What a scroll holds back arrives a statement at a time as it opens.
+ *
  * It fetches nothing and keeps nothing. If anything here fails, the class it set is taken off
  * again and the page is the plain one.
  */
@@ -144,7 +150,37 @@
     const bodyBox = make("div", "stage__body");
     const column = make("div", "stage__column");
     column.append(headBox, bodyBox);
-    stage.append(column);
+    // which section it is, for the eye: its numeral in outline, its seal beside the heading, and the line that passes when it changes
+    const ghost = make("div", "stage__ghost");
+    const seal = make("span", "stage__seal");
+    seal.lang = "ja";
+    const scan = make("div", "stage__scan");
+    headBox.append(seal);
+    stage.append(ghost, column, scan);
+
+    /** a number as it is written in Japanese: 二, 十二, 二十三 (as far as ninety-nine, which is further than the sections go) */
+    const KANJI = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+    const kanji = (n) => (n < 10 ? KANJI[n] : `${n >= 20 ? KANJI[Math.floor(n / 10)] : ""}十${KANJI[n % 10]}`);
+    const chapters = [...track.querySelectorAll(":scope > .chapter")];
+    /** the number a section goes by: the one written in its heading, or else its place among the sections */
+    const numberOf = (chapter) => parseInt(chapter.querySelector(".chapter__number")?.textContent, 10) || chapters.indexOf(chapter) + 1;
+
+    /**
+     * Says which section is read, or that none is: the numeral and the seal. `entered` is whether
+     * the reader has just come into it from elsewhere, which is when it is seen to change.
+     */
+    function sign(chapter, entered) {
+      const n = chapter ? numberOf(chapter) : 0;
+      stage.classList.toggle("has-section", n > 0 && n < 100);
+      stage.classList.remove("is-entering");
+      if (!(n > 0 && n < 100)) return;
+      ghost.textContent = String(n);
+      seal.textContent = `第${kanji(n)}章`;
+      if (!entered || still.matches) return;
+      // (looked at, so that what is seen to change begins again from its beginning)
+      void stage.offsetWidth;
+      stage.classList.add("is-entering");
+    }
 
     /* ---- the contents, down the right-hand edge ---- */
 
@@ -260,6 +296,20 @@
           // what is held is read as statements, and a paragraph of an essay's length is not one
           if (!/(?:^|\s)step--/.test(copy.className)) for (const p of copy.matches("p") ? [copy] : copy.querySelectorAll(":scope > p")) sentences(p);
           text.append(copy);
+        }
+        // each thing said there arrives in its turn as the scroll opens: a statement, a sentence of a long one, an entry, or whatever else is one thing
+        let nth = 0;
+        const each = (el) => (el.querySelector(":scope > .sentence") ? [...el.querySelectorAll(":scope > .sentence")] : [el]);
+        for (const step of text.children) {
+          const parts = step.matches(".step--lexicon")
+            ? [...step.querySelectorAll(":scope > .entry")]
+            : step.matches("p") || /(?:^|\s)step--/.test(step.className)
+              ? each(step)
+              : [...step.querySelectorAll(":scope > p")].flatMap(each);
+          for (const part of parts.length ? parts : [step]) {
+            part.classList.add("said");
+            part.style.setProperty("--n", Math.min(nth++, 9));
+          }
         }
         inner.append(text);
         panel.append(inner);
@@ -646,6 +696,7 @@
             headOf = chapter;
             head = chapter ? lay(headLayer(chapter)) : null;
             if (head) materialise(head);
+            sign(chapter, true);
           }
           live = lay(to === 0 ? cover : bodyLayer(to), Math.sign(to - from));
           shown = to;
@@ -677,6 +728,7 @@
       mark.classList.remove("is-above", "is-below", "is-set", "is-faint");
       mark.classList.toggle("is-gone", i !== 0);
       headOf = stops[i].chapter;
+      sign(headOf, false);
       head = headOf ? headLayer(headOf) : null;
       if (head) {
         headBox.append(head.el);
@@ -797,6 +849,7 @@
       reach = deep(want);
       // what a scroll holds back is open or shut as the scrolling has it
       for (const layer of layers) if (layer.box) layer.box.classList.toggle("is-open", opened(layer.index));
+      stage.classList.toggle("is-open", opened(want));
       if (live) place(live);
       // nothing is below the foot of the last page
       root.classList.toggle("is-last", want === last && !runsOn(1));
