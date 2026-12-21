@@ -140,6 +140,14 @@ const apart = (things) => things.flatMap((rows, i) => (i ? ["", ...rows] : rows)
  * The two parts of the landing page that are the draft's, each as the lines of the page's source
  * at the depth it stands at there: { opening, sections }.
  */
+/** a section's number as the page writes it, in roman numerals: its place among the sections, as 1 is I and 4 is IV */
+const ROMAN = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+export function roman(n) {
+  let said = "";
+  for (const [worth, sign] of ROMAN) for (; n >= worth; n -= worth) said += sign;
+  return said;
+}
+
 export function written(doc, { openingPad = "          ", sectionsPad = "      " } = {}) {
   let tenet = 0;
   const opening = apart(doc.opening.blocks.map((block) => [...noted(block, openingPad), ...opener(block, openingPad)]));
@@ -149,7 +157,7 @@ export function written(doc, { openingPad = "          ", sectionsPad = "      "
       `${sectionsPad}<section class="chapter" id="section-${i + 1}">`,
       ...apart([
         [
-          `${sectionsPad}  <h2 class="chapter__head">${[`<span class="chapter__number">${i + 1}.</span>`, section.name && `<span class="chapter__name">${escaped(section.name)}</span>`].filter(Boolean).join(" ")}</h2>`,
+          `${sectionsPad}  <h2 class="chapter__head">${[`<span class="chapter__number">${roman(i + 1)}.</span>`, section.name && `<span class="chapter__name">${escaped(section.name)}</span>`].filter(Boolean).join(" ")}</h2>`,
         ],
         ...section.blocks.map((block) => [...noted(block, `${sectionsPad}  `), ...step(block, `${sectionsPad}  `, block.kind === "tenet" ? ++tenet : 0)]),
       ]),
@@ -424,7 +432,7 @@ export function read(source) {
     if (node.tag && is(node, "section", "chapter")) {
       const inside = node.children.slice();
       const head = inside.findIndex((child) => child.tag && classes(child).includes("chapter__head"));
-      // the head says the section's name; its numeral is its place, and is not kept
+      // the head says the section's name; its numeral is its place (written in roman numerals), and is not kept
       const name = head === -1 ? "" : (first(inside[head], (child) => classes(child).includes("chapter__name"))?.children ?? []).map((child) => decoded(child.text ?? "")).join("");
       if (head !== -1) inside.splice(head, 1);
       const section = { name: name.replace(/\s+/g, " ").trim(), blocks: blocks(source, inside, block) };

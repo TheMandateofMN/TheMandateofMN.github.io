@@ -328,7 +328,7 @@ test("a page with the opening under the word on its first page, as the landing p
     "",
     "    <!-- draft:sections -->",
     '    <section class="chapter" id="section-1">',
-    '      <h2 class="chapter__head"><span class="chapter__number">1.</span></h2>',
+    '      <h2 class="chapter__head"><span class="chapter__number">I.</span></h2>',
     "",
     '      <p class="step">One thing said.</p>',
     "",
@@ -381,7 +381,7 @@ test("a draft of every kind is written as the page's own elements and read back 
   assert.equal(out.split('<hr class="step step--break" />').length, 2, "a separation is the page's own rule between two steps");
   assert.ok(out.includes('<p class="retort">But we are not men.</p>'));
   assert.ok(out.includes("<footer>— Someone Old</footer>"));
-  assert.ok(out.includes('<span class="chapter__number">2.</span>') && out.includes('<span class="chapter__name">Hestia</span>'));
+  assert.ok(out.includes('<span class="chapter__number">II.</span>') && out.includes('<span class="chapter__name">Hestia</span>'));
   assert.ok(out.includes('<section class="chapter" id="section-2">') && !out.includes('id="section-3"'), "the sections are numbered as they stand");
   assert.ok(out.includes("<dfn>Machinic Desire</dfn>") && out.includes('<p class="turn">Would we rather not look?</p>'));
   assert.ok(out.includes("Manages what is born &amp; what dies."));
