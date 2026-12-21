@@ -491,7 +491,7 @@ test("what is handed out to be revised names no member unless it is told how to"
 
   const brief = draft.brief(out);
   assert.match(brief, /^# The outer site, as drafted in the forum/);
-  assert.ok(brief.includes(`- [${first.key}] quote`) && brief.includes("Is this the right star?") && brief.includes("### Opening (key: opening)"));
+  assert.ok(brief.includes(`- [${first.key}] ${first.kind}`) && brief.includes("Is this the right star?") && brief.includes("### Opening (key: opening)"));
   // the forum's own pages name people as the page does, by being told how
   assert.equal(keep.gathered({ who: (userId, name) => name.split(" ")[0] }).notes.find((note) => note.id === id).by, "Mira");
   outerDraft.notes.remove(id, people.mira.id);

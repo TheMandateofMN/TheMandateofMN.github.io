@@ -76,7 +76,7 @@ function step(block, pad, tenet) {
   if (block.kind === "raw") return raw(pad, taken);
   // a separation: where one scroll of the section ends and the next begins
   if (block.kind === BREAK) return [`${pad}<hr class="step step--break" />`];
-  // a fold: what follows it on its scroll is held back until the reader asks for it
+  // a fold: on a scroll with no headline, what follows it is held back until the reader asks for it
   if (block.kind === FOLD) return [`${pad}<hr class="step step--fold" />`];
   if (block.kind === "passage") {
     if (taken.length === 1 && !taken[0].turn) return element(pad, '<p class="step">', inlineHtml(taken[0].text), "</p>");

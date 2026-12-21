@@ -143,8 +143,8 @@ const sayForm = (session, on, id) => html`<form class="outer-form" method="post"
  * can be done. Everyone can comment on it and suggest other words for it. Those who edit can
  * reword it or say it is another kind of thing, move it a place up or down (or drag it, by the
  * handle the page's script shows), take it out, and put a separation after it, so that what
- * follows it in its section is a scroll of its own, or a fold, so that what follows it on its
- * scroll waits to be asked for. A separation is a block too, and so is a fold, which says
+ * follows it in its section is a scroll of its own, or a fold, so that on a scroll with no
+ * headline what follows it waits to be asked for. A separation is a block too, and so is a fold, which says
  * nothing: it is moved and taken out, and no words are suggested for it. `typed` is what was
  * typed for this block and could not be kept, to be shown again in the form it was typed in.
  */
@@ -188,9 +188,9 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
       html`<details class="outer-tool" name="${tools}" ${mine?.form === "edit" && raw("open")}>
         <summary>Edit</summary>
         ${apart === BREAK
-          ? html`<p class="hint">A separation: the landing page shows a section a scroll at a time, and what follows this, as far as the next separation, is a scroll of its own. Move it to where one scroll should end, or take it out to join the two.</p>`
+          ? html`<p class="hint">A separation: the landing page shows a section a scroll at a time, and what follows this, as far as the next separation, is a scroll of its own: the first Lines on it as its headline, and the rest in a box under that, which the reader opens. Move it to where one scroll should end, or take it out to join the two.</p>`
           : apart === FOLD
-          ? html`<p class="hint">A fold: on the landing page, what follows this on its scroll is not shown until the reader points at what stands above it, or touches it. Move it to under what is to be seen first, or take it out to show the whole scroll at once.</p>`
+          ? html`<p class="hint">A fold: on a scroll that has no Lines to be its headline, what follows this is in a box the reader opens. Where the scroll has a headline, everything else on it is in the box already, and this changes nothing. Move it to under what is to be seen first, or take it out.</p>`
           : fixed
           ? html`<p class="hint">This is kept as it is written on the landing page, which the draft has no kind for. It can be moved or taken out, and is reworded in the page itself.</p>`
           : html`<form class="outer-form" method="post" action="/outer/blocks/${block.key}/edit">
@@ -220,7 +220,7 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
           html`<form method="post" action="/outer/blocks">
             ${csrfField(session)}<input type="hidden" name="section" value="${shelf.key}" /><input type="hidden" name="kind" value="${FOLD}" />
             <input type="hidden" name="after" value="${block.key}" />
-            <button class="link link--quiet" type="submit" title="What follows this on its scroll is held back until the reader points at this, or touches it">Fold after this</button>
+            <button class="link link--quiet" type="submit" title="On a scroll with no Lines to be its headline, what follows this is in a box the reader opens">Fold after this</button>
           </form>`}
           <form method="post" action="/outer/blocks/${block.key}/remove">
             ${csrfField(session)}
@@ -268,8 +268,8 @@ function shelfPart({ session, shelf, doc, about, edits, typed }) {
     <header class="outer-shelf__head">
       <h2 class="outer-shelf__name">${first ? "Opening" : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name || html`<span class="outer-shelf__unnamed">No name</span>`}`}</h2>
       ${first
-        ? html`<p class="hint">The scroll under the first page, alone in the window: a quotation, and the line that answers it.</p>`
-        : html`<p class="hint">Read a scroll at a time: what stands between two separations is shown together.</p>`}
+        ? html`<p class="hint">The scroll under the first page, alone in the window: a line, or a quotation and the line that answers it.</p>`
+        : html`<p class="hint">Read a scroll at a time. The first Lines on a scroll are its headline; the rest of what stands between two separations is in a box under it, which the reader opens.</p>`}
     </header>
     <ol class="outer-blocks" data-blocks>
       ${shelf.blocks.map((block) => blockItem({ session, block, shelf, doc, notes: about.get(block.key) ?? [], edits, typed }))}
