@@ -297,6 +297,12 @@
           if (!/(?:^|\s)step--/.test(copy.className)) for (const p of copy.matches("p") ? [copy] : copy.querySelectorAll(":scope > p")) sentences(p);
           text.append(copy);
         }
+        // what a passage turns on is set on a plate, which is as long as its words are: a box of their own for them
+        for (const turn of text.querySelectorAll("p.turn")) {
+          const plate = make("span", "plate");
+          plate.append(...turn.childNodes);
+          turn.append(plate);
+        }
         // each thing said there arrives in its turn as the scroll opens: a statement, a sentence of a long one, an entry, or whatever else is one thing
         let nth = 0;
         const each = (el) => (el.querySelector(":scope > .sentence") ? [...el.querySelectorAll(":scope > .sentence")] : [el]);
@@ -330,23 +336,31 @@
 
     /**
      * Sets a long paragraph a sentence at a time: each sentence of it in a span of its own, which
-     * styles.css stands apart from the next. The words are as they were. (Only a paragraph of plain
-     * words is taken so: one with a term or an emphasis in it is left as it is written.)
+     * styles.css stands apart from the next. The words are as they were, and so is whatever in
+     * them is marked (a phrase picked out, a term): it goes with the sentence it is in.
      */
     function sentences(p) {
-      if (p.children.length) return;
-      const whole = p.textContent.replace(/\s+/g, " ").trim();
-      if (whole.length < LONG) return;
-      // a sentence ends at a full stop, a question or an exclamation, with whatever closes a quotation after it, before a capital
-      const parts = whole.match(/.+?[.!?][”’"')\]]*(?=\s+[“‘"'(]?[A-Z]|$)/g);
-      if (!parts || parts.length < 2) return;
-      p.replaceChildren(
-        ...parts.flatMap((part, at) => {
-          const sentence = make("span", "sentence");
-          sentence.textContent = part.trim();
-          return at ? [" ", sentence] : [sentence];
-        }),
-      );
+      if (p.textContent.replace(/\s+/g, " ").trim().length < LONG) return;
+      // a sentence ends at a full stop, a question or an exclamation, with whatever closes a quotation after it,
+      // before a capital (or before something marked, where the words between two marks end there)
+      const ends = /([.!?][”’"')\]]*)\s+(?=[“‘"'(]?[A-Z]|$)/g;
+      const parts = [make("span", "sentence")];
+      for (const node of [...p.childNodes]) {
+        if (node.nodeType !== Node.TEXT_NODE) {
+          parts.at(-1).append(node);
+          continue;
+        }
+        let from = 0;
+        for (const found of node.data.matchAll(ends)) {
+          parts.at(-1).append(node.data.slice(from, found.index + found[1].length));
+          parts.push(make("span", "sentence"));
+          from = found.index + found[0].length;
+        }
+        parts.at(-1).append(node.data.slice(from));
+      }
+      const said = parts.filter((part) => part.textContent.trim());
+      if (said.length < 2) p.replaceChildren(...parts.flatMap((part) => [...part.childNodes]));
+      else p.replaceChildren(...said.flatMap((part, at) => (at ? [" ", part] : [part])));
     }
 
     /** opens scroll `i`, or shuts it, as the scrolling would: by going to where it is open, or back to its head */
