@@ -12,11 +12,13 @@
  * section, its section's heading at the top and under it all the part says, as one page. A scroll
  * takes a window's height of scrolling to come to. A page that is taller than the window takes as
  * much more as it is taller, and is moved up under its heading by that scrolling, as any page is.
- * A scroll is not shown whole: the first thing in it that is said a line at a time is its
- * headline, and is what is seen, with a small box under it. The rest of what the scroll says is
- * in that box, which opens when it, or the headline, is pressed (or Enter is), and shuts the
- * same way. A scroll with no headline shows all it says, unless the page has a fold in it
- * (hr.step--fold), and then what follows the fold is what the box holds.
+ * A scroll is not shown whole at first: the first thing in it that is said a line at a time is
+ * its headline, and is what is seen, with a small arrow under it. The rest of what the scroll
+ * says opens out under the headline as the reader scrolls on: a scroll that holds something
+ * back is a little longer than the window, and the first of that scrolling is what opens it;
+ * scrolled back to its head, it shuts. (The arrow, the headline and Enter do the same.) Nothing
+ * is drawn about what opens. A scroll with no headline shows all it says, unless the page has
+ * a fold in it (hr.step--fold), and then what follows the fold is what is held back.
  * So everything that scrolls a page still works (a wheel, a finger, the keyboard, a link to a
  * section), and the text is still in the page for whatever reads it aloud or searches it.
  *
@@ -66,6 +68,10 @@
   const NEAR = 60;
   /* how much of the window the arrow moves a long page on by */
   const LEAF = 0.8;
+  /* how much scrolling a scroll that holds something back is given to open in, as a part of the window's height */
+  const LEAD = 0.14;
+  /* and how much of that must be scrolled before it opens */
+  const AJAR = 0.3;
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const make = (tag, name) => {
@@ -115,17 +121,16 @@
     const last = stops.length - 1;
     if (!stops.some((stop) => stop.chapter)) throw new Error("the page has no sections");
 
-    // What of each scroll is seen, and what is in its box: { headline, shown, held, open }. The
+    // What of each scroll is seen at first, and what it holds back: { headline, shown, held }. The
     // headline is the first thing a section's scroll says a line at a time, and with one, all
     // else is held. Without one, what follows a fold is held, if there is a fold with something
-    // over it. `open` is whether the reader has the box open, which it stays until it is shut.
+    // over it. Whether what is held is open is a matter of where the scrolling is (`opened`, below).
     for (const stop of stops) {
       const fold = stop.said.findIndex((said) => said.classList.contains("step--fold"));
       const said = stop.said.filter((each) => !each.classList.contains("step--fold"));
       stop.headline = (stop.chapter && said.find((each) => each.classList.contains("step--lines"))) || null;
       stop.held = said.filter((each) => (stop.headline ? each !== stop.headline : fold > 0 && stop.said.indexOf(each) > fold));
       stop.shown = said.filter((each) => !stop.held.includes(each));
-      stop.open = false;
     }
 
     /* ---- the stage, in front of the cover ---- */
@@ -222,8 +227,8 @@
 
     const layerOf = (el, index) => ({ el, index, words: wordify(el), pieces: null, chars: null, way: 0, since: 0, finish: null });
 
-    /** what is said at stop `i`, as a layer for the stage: one page, with what the scroll holds back in a box under what it shows */
-    function bodyLayer(i) {
+    /** what is said at stop `i`, as a layer for the stage: one page, with what the scroll holds back under what it shows, open or not */
+    function bodyLayer(i, open = opened(i)) {
       const stop = stops[i];
       const el = make("div", `layer peel layer--page${stop.opening ? " layer--opening" : ""}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
@@ -242,7 +247,7 @@
       }
       let box = null;
       if (stop.held.length) {
-        // the box: a small square to press, and under it, unseen until then, the rest of what the scroll says
+        // an arrow, and under it, unseen until the scroll is opened, the rest of what the scroll says
         box = make("div", "more");
         const toggle = make("div", "more__toggle");
         const panel = make("div", "more__panel");
@@ -252,7 +257,7 @@
         inner.append(text);
         panel.append(inner);
         box.append(toggle, panel);
-        box.classList.toggle("is-open", stop.open);
+        box.classList.toggle("is-open", open);
         toggle.addEventListener("click", press);
         flow.append(box);
       }
@@ -266,12 +271,11 @@
       return layer;
     }
 
-    /** opens the box of scroll `i`, or shuts it; the scroll is then as much longer, or shorter, as its page is */
-    function unfold(i, open = !stops[i].open) {
-      if (!stops[i].held.length || stops[i].open === open) return;
-      stops[i].open = open;
-      for (const layer of layers) if (layer.index === i && layer.box) layer.box.classList.toggle("is-open", open);
-      remeasure();
+    /** opens scroll `i`, or shuts it, as the scrolling would: by going to where it is open, or back to its head */
+    function unfold(i) {
+      if (!lead[i]) return;
+      scrollTo({ top: tops[i] + (opened(i) ? 0 : lead[i]), left: 0, behavior: "instant" });
+      scrolled();
     }
 
     /** takes the first letter of a layer's first word out of it, to be set as a large capital */
@@ -310,14 +314,21 @@
 
     let tops = []; // where each stop begins, down the page
     let ends = []; // and how far down the scrolling has taken its page to its foot
-    const over = stops.map(() => 0); // how much taller than its room each stop's page is
+    const over = stops.map(() => 0); // how much more than a window's height of scrolling each stop is given:
+    const lead = stops.map(() => 0); // this much for what it holds back to open in, and the rest as its open page is taller than its room
     // the window at its smallest, on a phone whose bars come and go: a page's foot must be in reach then too
     const least = make("div");
     least.style.cssText = "position:fixed;top:0;left:0;width:0;height:100svh;visibility:hidden;pointer-events:none";
     document.body.append(least);
 
-    /** how far a stop's page has been moved up under its heading by the scrolling */
-    const into = (i) => between(0, scrollY - tops[i], over[i]);
+    /** how far into a stop the scrolling is, of what it is given beyond a window's height */
+    const deep = (i) => between(0, scrollY - tops[i], over[i]);
+
+    /** how far a stop's page has been moved up under its heading by the scrolling: not at all while it opens */
+    const into = (i) => Math.max(0, deep(i) - lead[i]);
+
+    /** whether what stop `i` holds back is open: once the scrolling has gone a little way into it */
+    const opened = (i) => lead[i] > 0 && scrollY - tops[i] >= lead[i] * AJAR;
 
     /** stands a page where the scrolling has it: it is drawn larger and smaller about the middle of its room */
     function place(layer) {
@@ -343,7 +354,7 @@
       for (const w of layer.words) {
         const text = w.firstChild;
         if (!text || text.nodeType !== Node.TEXT_NODE) continue;
-        // what is in a box that is shut is not seen, and is left whole
+        // what a scroll holds back is not seen while it is shut, and is left whole
         if (shut && shut.contains(w)) continue;
         const box = w.getBoundingClientRect();
         if (!box.width) continue;
@@ -698,19 +709,22 @@
     /* ---- where the reader is: the scrolling ---- */
 
     /**
-     * Measures the page: how much taller than its room each stop's page is, which is how much
-     * more than a window's height of scrolling the stop is given, and where each stop then begins.
+     * Measures the page: how much taller than its room each stop's page is when it is open, which
+     * with what it is given to open in is how much more than a window's height of scrolling the
+     * stop is, and where each stop then begins.
      */
     function measure() {
       // the room as it is when the window is at its smallest
       const room = bodyBox.clientHeight - Math.max(0, stage.clientHeight - (least.offsetHeight || stage.clientHeight));
+      const given = Math.round(innerHeight * LEAD);
       for (let i = 1; i <= last; i++) {
-        const trial = bodyLayer(i).el;
+        const trial = bodyLayer(i, true).el;
         trial.classList.add("is-trial");
         bodyBox.append(trial);
         const more = Math.ceil(trial.offsetHeight - room);
         trial.remove();
-        over[i] = more > SLACK ? more : 0;
+        lead[i] = stops[i].held.length ? given : 0;
+        over[i] = lead[i] + (more > SLACK ? more : 0);
         stops[i].el.style.setProperty("--over", `${over[i]}px`);
       }
       tops = stops.map(({ el }) => el.getBoundingClientRect().top + scrollY);
@@ -721,9 +735,14 @@
     /** measures again, as when the window has changed, and keeps the reader where they were in what they were reading */
     function remeasure() {
       const i = want;
-      const part = over[i] > 0 ? into(i) / over[i] : 0;
+      // (as far through its opening, or through its page, as they were when the scrolling was last followed: by now the
+      // window may have changed, and the page with it)
+      const was = Math.min(reach, over[i]);
+      const opening = lead[i];
+      const page = over[i] - lead[i];
       measure();
-      const to = tops[i] + Math.round(part * over[i]);
+      const part = was <= opening ? (opening ? (was / opening) * lead[i] : 0) : lead[i] + (page ? ((was - opening) / page) * (over[i] - lead[i]) : 0);
+      const to = tops[i] + Math.round(part);
       if (Math.abs(scrollY - to) > 1) scrollTo({ top: to, left: 0, behavior: "instant" });
       scrolled();
     }
@@ -741,11 +760,15 @@
     const runsOn = (way) => over[want] > 0 && (way > 0 ? scrollY < ends[want] - 1 : scrollY > tops[want] + 1);
 
     let asked = false;
+    let reach = 0; // how far into the stop that is read the scrolling was, when it was last followed
     const follow = () => {
       asked = false;
       at = where();
       carry();
       seek(Math.round(at));
+      reach = deep(want);
+      // what a scroll holds back is open or shut as the scrolling has it
+      for (const layer of layers) if (layer.box) layer.box.classList.toggle("is-open", opened(layer.index));
       if (live) place(live);
       // nothing is below the foot of the last page
       root.classList.toggle("is-last", want === last && !runsOn(1));
@@ -764,7 +787,23 @@
     }
 
     /** goes a scroll on, or a scroll back: back to the foot of it, which is where it was left */
-    const step = (way) => go(want + way, way < 0);
+    const step = (way) => {
+      // (there is nothing above the first page, and nothing under the foot of the last)
+      if (want + way >= 0 && want + way <= last) go(want + way, way < 0);
+    };
+
+    /** whether going that way is, first, opening what the scroll holds back (1, down) or shutting it (-1, up, from the head of its open page) */
+    const opens = (way) => {
+      const from = scrollY - tops[want];
+      return lead[want] > 0 && (way > 0 ? from >= -1 && from < lead[want] - 1 : from > 1 && from <= lead[want] + 1);
+    };
+
+    /** goes on that way as a wheel or a key does: opens the scroll, or shuts it, where that is what comes first, and otherwise goes a scroll */
+    function advance(way) {
+      if (!opens(way)) return step(way);
+      scrollTo({ top: tops[want] + (way > 0 ? lead[want] : 0), left: 0, behavior: "instant" });
+      scrolled();
+    }
 
     // (the bars of a phone's browser come and go as it is scrolled, and the window with them: that is not measured again,
     // since the page is measured for the window at its smallest, and to measure in the middle of a scroll would move it)
@@ -783,11 +822,12 @@
 
     addEventListener("scroll", scrolled, { passive: true });
 
-    // the arrow at the foot of the window leads on: down a long page while there is more of it, and then to the next scroll
+    // the arrow at the foot of the window leads on: it opens a scroll that holds something back, goes down a long page while there is more of it, and then to the next scroll
     if (arrow)
       arrow.addEventListener("click", (event) => {
         event.preventDefault();
-        if (runsOn(1)) scrollTo({ top: Math.min(ends[want], scrollY + bodyBox.clientHeight * LEAF), left: 0, behavior: still.matches ? "instant" : "smooth" });
+        if (opens(1)) advance(1);
+        else if (runsOn(1)) scrollTo({ top: Math.min(ends[want], scrollY + bodyBox.clientHeight * LEAF), left: 0, behavior: still.matches ? "instant" : "smooth" });
         else go(want + 1);
       });
 
@@ -801,7 +841,8 @@
     /*
      * The wheel. A finger on glass is left to the browser, which carries the page to the next scroll
      * and stops it there. A wheel it does not: one notch moves the page a little and it settles back
-     * where it was. So the wheel is read here, and each push of it goes one scroll. Within a page
+     * where it was. So the wheel is read here, and each push of it goes one scroll, or opens the
+     * scroll it is at where that holds something back (and, going up, shuts it). Within a page
      * that runs on below the window it is the browser's again, and scrolls that page; it is read here
      * once the page's foot (or, going up, its head) has been reached.
      *
@@ -827,7 +868,7 @@
         const now = event.timeStamp;
         const by = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? innerHeight : 1);
         const push = Math.abs(by);
-        if (by && runsOn(Math.sign(by))) {
+        if (by && !opens(Math.sign(by)) && runsOn(Math.sign(by))) {
           // the page being read has more that way: the browser scrolls it
           wheelAt = now;
           lastPush = push;
@@ -849,7 +890,7 @@
         if (turned * by < 0) turned = 0;
         turned += by;
         if (Math.abs(turned) < NOTCH) return;
-        step(Math.sign(turned));
+        advance(Math.sign(turned));
         turned = 0;
         deafUntil = now + DEAF;
         coasting = true;
@@ -863,14 +904,14 @@
       const key = event.key;
       const way = key === "ArrowDown" || key === "PageDown" || (key === " " && !event.shiftKey) ? 1 : key === "ArrowUp" || key === "PageUp" || (key === " " && event.shiftKey) ? -1 : 0;
       if (way) {
-        if (runsOn(way)) return;
+        if (!opens(way) && runsOn(way)) return;
         event.preventDefault();
-        step(way);
+        advance(way);
       } else if (key === "Home" || key === "End") {
         event.preventDefault();
         go(key === "Home" ? 0 : last);
       } else if (key === "Enter" && stops[want].held.length && !(event.target instanceof Element && event.target.closest("a, button, input, select, textarea"))) {
-        // the box is opened and shut from the keyboard too
+        // what a scroll holds back is opened and shut from the keyboard too
         event.preventDefault();
         unfold(want);
       }

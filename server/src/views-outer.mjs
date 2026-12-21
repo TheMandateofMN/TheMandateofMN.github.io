@@ -188,9 +188,9 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
       html`<details class="outer-tool" name="${tools}" ${mine?.form === "edit" && raw("open")}>
         <summary>Edit</summary>
         ${apart === BREAK
-          ? html`<p class="hint">A separation: the landing page shows a section a scroll at a time, and what follows this, as far as the next separation, is a scroll of its own: the first Lines on it as its headline, and the rest in a box under that, which the reader opens. Move it to where one scroll should end, or take it out to join the two.</p>`
+          ? html`<p class="hint">A separation: the landing page shows a section a scroll at a time, and what follows this, as far as the next separation, is a scroll of its own: the first Lines on it as its headline, and the rest under that once the reader scrolls on. Move it to where one scroll should end, or take it out to join the two.</p>`
           : apart === FOLD
-          ? html`<p class="hint">A fold: on a scroll that has no Lines to be its headline, what follows this is in a box the reader opens. Where the scroll has a headline, everything else on it is in the box already, and this changes nothing. Move it to under what is to be seen first, or take it out.</p>`
+          ? html`<p class="hint">A fold: on a scroll that has no Lines to be its headline, what follows this is held back until the reader scrolls on. Where the scroll has a headline, everything else on it is held back already, and this changes nothing. Move it to under what is to be seen first, or take it out.</p>`
           : fixed
           ? html`<p class="hint">This is kept as it is written on the landing page, which the draft has no kind for. It can be moved or taken out, and is reworded in the page itself.</p>`
           : html`<form class="outer-form" method="post" action="/outer/blocks/${block.key}/edit">
@@ -220,7 +220,7 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
           html`<form method="post" action="/outer/blocks">
             ${csrfField(session)}<input type="hidden" name="section" value="${shelf.key}" /><input type="hidden" name="kind" value="${FOLD}" />
             <input type="hidden" name="after" value="${block.key}" />
-            <button class="link link--quiet" type="submit" title="On a scroll with no Lines to be its headline, what follows this is in a box the reader opens">Fold after this</button>
+            <button class="link link--quiet" type="submit" title="On a scroll with no Lines to be its headline, what follows this is held back until the reader scrolls on">Fold after this</button>
           </form>`}
           <form method="post" action="/outer/blocks/${block.key}/remove">
             ${csrfField(session)}
@@ -269,7 +269,7 @@ function shelfPart({ session, shelf, doc, about, edits, typed }) {
       <h2 class="outer-shelf__name">${first ? "Opening" : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name || html`<span class="outer-shelf__unnamed">No name</span>`}`}</h2>
       ${first
         ? html`<p class="hint">The scroll under the first page, alone in the window: a line, or a quotation and the line that answers it.</p>`
-        : html`<p class="hint">Read a scroll at a time. The first Lines on a scroll are its headline; the rest of what stands between two separations is in a box under it, which the reader opens.</p>`}
+        : html`<p class="hint">Read a scroll at a time. The first Lines on a scroll are its headline; the rest of what stands between two separations opens out under it when the reader scrolls on.</p>`}
     </header>
     <ol class="outer-blocks" data-blocks>
       ${shelf.blocks.map((block) => blockItem({ session, block, shelf, doc, notes: about.get(block.key) ?? [], edits, typed }))}
