@@ -540,7 +540,7 @@ body {
 }
 
 /*
- * A fold: on a scroll with no headline, what follows it is held in the box (see .more, below).
+ * A fold: on a scroll with no headline, what follows it is held back (see .more, below).
  * That is the script's to do; on the plain page everything is said, and the fold is nothing.
  */
 .manifesto .step--fold {
@@ -1211,75 +1211,73 @@ html.is-opening .stage__head::after {
   color: var(--night-gold);
 }
 
-/* (it opens the box under it when it is pressed, as the box itself does) */
+/* (pressed, it opens what is under it, as the arrow does) */
 .layer .headline--opens {
   cursor: pointer;
 }
 
 /*
- * The box under a headline, which holds the rest of what the scroll says. Shut, it is a small
- * square with a cross in it. Pressed, it opens downwards: the cross is a rule, and what was held
- * is read in a frame under it, smaller and quieter than the headline, so that the headline is
- * still what the page says first. The page is as much longer as the box is, and is scrolled
- * through where that is more than the window.
+ * What a scroll holds back, under its headline. Shut, it is a small arrow and nothing else. It
+ * opens as the reader scrolls on (the script says when: .is-open), or when the arrow is pressed:
+ * the arrow turns to point back up, and the rest of what the scroll says is read under it,
+ * smaller and quieter than the headline, so that the headline is still what the page says
+ * first. Nothing is drawn about it: no frame, no rule. Where the open page is more than the
+ * window it is scrolled through.
  */
 .more {
-  margin-top: clamp(1.15rem, 3.4vh, 2rem);
+  margin-top: clamp(0.9rem, 2.6vh, 1.5rem);
 }
 
 .more__toggle {
   position: relative;
-  width: 2rem;
-  height: 2rem;
+  width: 1.5rem;
+  height: 0.9rem;
   margin: 0 auto;
-  border: 1px solid color-mix(in srgb, var(--night-gold) 50%, transparent);
   cursor: pointer;
-  transition: border-color 200ms ease, background-color 200ms ease;
+  opacity: 0.85;
+  transition: opacity 240ms ease, transform 460ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 /* (a finger is given more to land on than is drawn) */
 .more__toggle::before {
   content: "";
   position: absolute;
-  inset: -0.6rem;
+  inset: -0.7rem -0.9rem;
 }
 
-.more__toggle:hover,
-.headline--opens:hover + .more > .more__toggle,
-.more.is-open > .more__toggle {
-  border-color: var(--night-gold);
-  background-color: color-mix(in srgb, var(--night-gold) 13%, transparent);
-}
-
-/* the cross: two hairlines, of which the upright one lies down when the box is open */
-.more__toggle {
-  background-image: linear-gradient(var(--night-gold), var(--night-gold));
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 0.7rem 1px;
-}
-
+/* the arrow: two hairlines that meet at its point */
 .more__toggle::after {
   content: "";
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 1px;
-  height: 0.7rem;
-  margin: -0.35rem 0 0 -0.5px;
-  background: var(--night-gold);
-  transition: transform 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  width: 0.62rem;
+  height: 0.62rem;
+  margin: -0.5rem 0 0 -0.31rem;
+  border: solid var(--night-gold);
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
 }
 
-.more.is-open > .more__toggle::after {
-  transform: rotate(90deg);
+.more__toggle:hover,
+.headline--opens:hover + .more > .more__toggle {
+  opacity: 1;
+}
+
+.more.is-open > .more__toggle {
+  opacity: 0.45;
+  transform: rotate(180deg);
+}
+
+.more.is-open > .more__toggle:hover {
+  opacity: 1;
 }
 
 /* (a row that is no height at all, and then as tall as what is in it: so that it can be seen to open) */
 .more__panel {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 460ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: grid-template-rows 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .more.is-open > .more__panel {
@@ -1291,27 +1289,24 @@ html.is-opening .stage__head::after {
   overflow: hidden;
   visibility: hidden;
   opacity: 0;
-  transition: opacity 320ms ease, visibility 0s linear 460ms;
+  transition: opacity 280ms ease, visibility 0s linear 520ms;
 }
 
 .more.is-open .more__inner {
   visibility: visible;
   opacity: 1;
-  transition: opacity 420ms ease 140ms, visibility 0s;
+  transition: opacity 480ms ease 160ms, visibility 0s;
 }
 
 .more__text {
-  margin-top: 0.85rem;
-  padding: 1.15em 1.3em 1.25em;
-  border: 1px solid var(--night-rule);
-  border-top-color: color-mix(in srgb, var(--night-gold) 50%, transparent);
+  padding-top: clamp(1rem, 2.8vh, 1.6rem);
   font-size: 0.92em;
   line-height: 1.56;
   text-align: left;
   color: var(--night-ink);
 }
 
-/* what is read in the box is set as it is on a page, but to the box's measure and no larger than it need be */
+/* what is read there is set as it is on a page, but no larger than it need be */
 .more__text > :first-child {
   margin-top: 0;
 }
@@ -1760,9 +1755,8 @@ html.is-reading .toc {
     transition: opacity 340ms ease;
   }
 
-  /* a box is simply open once it is pressed */
+  /* what a scroll holds back is simply there once it is open */
   .more__toggle,
-  .more__toggle::after,
   .more__panel {
     transition: none;
   }

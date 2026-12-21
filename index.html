@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=49" />
+    <link rel="stylesheet" href="styles.css?v=50" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=10"></script>
+    <script src="assets/manifesto.js?v=11"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -80,10 +80,11 @@
       at a time: a separation (hr.step--break) ends one scroll of it and begins the next, and what
       stands between two of them is one scroll. Where the script runs, a scroll shows its
       headline and little else: the first thing in it that is said a line at a time
-      (.step--lines), set large, with a small box under it. Everything else the scroll says,
-      in the order it is written here, is in that box, which opens when it is pressed. A scroll
-      with nothing said a line at a time (the tenets) shows all it says; and there what follows a
-      fold (hr.step--fold), if it has one, is what the box holds. Without the script everything
+      (.step--lines), set large, with a small arrow under it. Everything else the scroll says,
+      in the order it is written here, opens out under the headline as the reader scrolls on
+      (or presses the arrow), with nothing drawn about it. A scroll with nothing said a line at
+      a time (the tenets) shows all it says; and there what follows a fold (hr.step--fold), if
+      it has one, is what is held back. Without the script everything
       is said, one thing under another. Each .step is one thing said, and is set according to
       what it is:
         a paragraph (p.step), or a passage of several (a div.step with a p for each). The first of

@@ -9,8 +9,8 @@
  * words as plain text. A section is read a scroll at a time, and a block
  * that says nothing, a separation, stands where one scroll of it ends and
  * the next begins. A scroll shows its headline, the first lines on it, and
- * keeps the rest in a box its reader opens; on a scroll with no lines
- * another block that says nothing, a fold, stands over what is kept so. Those who edit put the blocks in order and
+ * holds the rest back until its reader scrolls on; on a scroll with no lines
+ * another block that says nothing, a fold, stands over what is held so. Those who edit put the blocks in order and
  * word them; every member can say something of a block, or suggest other
  * words for it (src/routes-outer.mjs). Every change is kept as a version,
  * whole, so that any of them can be read again, compared and gone back to.
@@ -50,11 +50,11 @@
  *   refrain  a line said over and over: each saying on a line.
  *   break    a separation: no words. What follows it in its section, as far
  *            as the next, is shown as a scroll of its own: the first lines
- *            on it as its headline, and the rest in a box under that, which
- *            the reader opens. It is added after a block and moved like
- *            one, and is not reworded.
+ *            on it as its headline, and the rest under that once the reader
+ *            scrolls on. It is added after a block and moved like one, and
+ *            is not reworded.
  *   fold     no words either. On a scroll that has no lines to be its
- *            headline, what follows the fold is what the box holds; on one
+ *            headline, what follows the fold is what is held back; on one
  *            that has, it changes nothing. Added and moved as a separation is.
  *   raw      something of the page this has no kind for, kept as the HTML it
  *            is. It can be moved, and is not made or reworded here.
@@ -848,16 +848,17 @@ export function brief(out) {
     "  it ends and the next begins. One goes between two blocks that say something, never first or last in a section,",
     "  nor beside another.",
     "- fold: no words either. It matters only on a scroll that has no lines block (see below): there, what follows it",
-    "  is what the box holds. One goes between two blocks that say something, on the same scroll.",
+    "  is what is held back. One goes between two blocks that say something, on the same scroll.",
     "- raw: HTML kept as it is on the page.",
     "",
     "In the words, `*so*` is emphasis, `**so**` is strong and `_so_` marks a term where it is defined.",
     "The opening holds quotes and lines only: it is shown alone in the window, and is meant to be read without scrolling.",
     "",
     "What a scroll of a section shows: the first lines block on it is its headline, set large and alone, and every",
-    "other block on that scroll, in the order written, is in a small box under the headline that the reader opens.",
+    "other block on that scroll, in the order written, is held back: it opens out under the headline when the reader",
+    "scrolls on (or presses the small arrow under the headline), with nothing drawn about it.",
     "So give each scroll one lines block of one or two short lines, the thing it has to say, and let the rest be what",
-    "is read by whoever opens the box. A second lines block on a scroll is in the box. A scroll with no lines block",
+    "is read by whoever scrolls on. A second lines block on a scroll is held back too. A scroll with no lines block",
     "shows all it says (the three tenets are one), and is to be kept to what a window holds.",
     "",
     "## The draft",
