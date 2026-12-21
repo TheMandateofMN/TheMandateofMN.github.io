@@ -10880,6 +10880,12 @@ textarea.sheet-form__notes {
   opacity: 0.45;
 }
 
+/* a fold is the same, its rule broken: what is under it is not yet seen */
+.outer-said--fold::before,
+.outer-said--fold::after {
+  border-top-style: dashed;
+}
+
 .outer-said--raw {
   overflow: auto;
   max-height: 14rem;

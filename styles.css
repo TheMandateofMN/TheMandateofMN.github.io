@@ -539,6 +539,14 @@ body {
   border-top: 1px solid var(--rule);
 }
 
+/*
+ * A fold: what follows it on its scroll is held back until the reader asks for it. That is the
+ * script's to do; on the plain page everything is said, and the fold is nothing.
+ */
+.manifesto .step--fold {
+  display: none;
+}
+
 .chapter {
   margin: 0 0 3.5em;
 }
@@ -585,6 +593,12 @@ body {
 
 .step--lines > p + p {
   margin-top: 0.45em;
+}
+
+/* a single line that a scroll opens on is that scroll's headline: larger than any other line (on the stage too, below) */
+.manifesto :is(.chapter__head, .step--break) + p.step--lines:not(:has(> span)) {
+  font-size: 1.6em;
+  line-height: 1.2;
 }
 
 .step--quote {
@@ -1170,6 +1184,122 @@ html.is-opening .stage__head::after {
   margin-top: 0.5em;
 }
 
+/*
+ * A scroll's headline: the single line it opens on (one line, and not several, each of which the
+ * script would have in a span that is not a word). It is the largest thing on its page, and as
+ * large as the window's width lets it be.
+ */
+.layer__flow > p.step--lines:first-child:where(:not(:has(> span:not(.w)))) {
+  margin-bottom: 1.05em;
+  font-size: clamp(1.75em, 5.4vw, 2.45em);
+  line-height: 1.14;
+}
+
+.layer__flow > p.step--lines:first-child:last-child:where(:not(:has(> span:not(.w)))) {
+  margin-bottom: 0;
+}
+
+/*
+ * A scroll that holds something back (.layer__flow--folded: the script makes it so where the
+ * page has a fold). What stands above the fold is in the middle of the page, with a small mark
+ * under it that there is more; what is under the fold has its room kept below, unseen. Asked for
+ * (.is-open), the page moves up by half that room (--under, which the script measures) to where
+ * it would lie with everything said, and what was held back comes into focus, each thing a
+ * moment after the one before it.
+ */
+.layer__flow--folded {
+  /* how much room what is held back takes, which the script measures and says */
+  --under: 0px;
+  position: relative;
+  transform: translateY(calc(var(--under) / 2));
+  transition: transform 620ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.layer__flow--folded.is-open {
+  transform: none;
+}
+
+/* what is pointed at or touched to ask */
+.layer__flow--folded > :not(.is-under) {
+  cursor: pointer;
+}
+
+/* (the mark stands close under what it is the mark of, whatever room that would have kept under itself) */
+.layer .layer__flow--folded > .step:has(+ .fold) {
+  margin-bottom: 0;
+}
+
+.fold {
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0.5rem auto 0.4rem;
+  transition: opacity 400ms ease;
+  animation: fold-waits 2600ms ease-in-out infinite alternate;
+}
+
+/* it is never still while there is something to ask for */
+@keyframes fold-waits {
+  from {
+    opacity: 0.45;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* the mark is a small cross, which is a rule once what it stood for is shown */
+.fold::before,
+.fold::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.95rem;
+  height: 1px;
+  margin: 0 0 0 -0.475rem;
+  background: var(--night-gold);
+  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.fold::after {
+  transform: rotate(90deg);
+}
+
+.layer__flow--folded.is-open > .fold {
+  opacity: 0.5;
+  animation: none;
+}
+
+.layer__flow--folded.is-open > .fold::after {
+  transform: none;
+}
+
+.layer__flow--folded > .is-under {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 0.8em;
+  filter: blur(4px);
+  transition: opacity 520ms ease, translate 700ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 600ms ease, visibility 0s linear 520ms;
+}
+
+.layer__flow--folded.is-open > .is-under {
+  visibility: visible;
+  opacity: 1;
+  translate: none;
+  filter: none;
+  transition-delay: 120ms, 120ms, 120ms, 0s;
+}
+
+.layer__flow--folded.is-open > .is-under ~ .is-under {
+  transition-delay: 260ms, 260ms, 260ms, 0s;
+}
+
+.layer__flow--folded.is-open > .is-under ~ .is-under ~ .is-under {
+  transition-delay: 400ms, 400ms, 400ms, 0s;
+}
+
 /* a sign over a step, by night: in the gold of a section's numeral, in the middle of the page */
 .layer .sign {
   margin: 0 0 0.34em;
@@ -1555,6 +1685,23 @@ html.is-reading .toc {
 
   .peel {
     transition: opacity 340ms ease;
+  }
+
+  /* what a scroll held back is simply there once it is asked for */
+  .layer__flow--folded,
+  .fold,
+  .fold::before,
+  .fold::after {
+    transition: none;
+    animation: none;
+  }
+
+  .layer__flow--folded > .is-under,
+  .layer__flow--folded.is-open > .is-under {
+    translate: none;
+    filter: none;
+    transition: opacity 340ms ease, visibility 0s;
+    transition-delay: 0s;
   }
 
   .peel.is-above,

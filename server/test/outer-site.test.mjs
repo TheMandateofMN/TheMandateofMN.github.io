@@ -194,6 +194,47 @@ test("a separation says nothing: it is put after a block, moved and taken out, a
   assert.ok(brief.includes(`- [${key}] break`) && brief.includes("- break: a separation."));
 });
 
+test("a fold says nothing either: it holds back what follows it on its scroll, and stands between two things that are said", () => {
+  let doc = draft.sound(small());
+  assert.equal(draft.problem("fold", ""), null);
+  assert.ok(draft.problem("fold", "", draft.OPENING), "the opening shows all it says");
+
+  let made = draft.addBlock(doc, { kind: "fold", text: "whatever is typed is not kept", section: "s6", after: "b7" });
+  assert.match(made.summary, /^Added a fold in section 2 \(Hestia\), after “I\. HESTIA! Find the origins of our vitality\.”$/);
+  doc = made.doc;
+  const key = made.key;
+  assert.deepEqual(draft.place(doc, key).block, { key, kind: "fold", text: "" });
+  assert.equal(draft.kindName("fold"), "Fold");
+  assert.equal(draft.called(draft.place(doc, key).block), "a fold");
+  assert.equal(draft.silent(draft.place(doc, key).block), "fold");
+  assert.equal(draft.silent(doc.sections[1].blocks[0]), "", "a block that says something is neither");
+
+  // with nothing above it there is nothing to point at, and with nothing after it nothing to hold back; nor is it beside another, or a separation
+  assert.throws(() => draft.addBlock(doc, { kind: "fold", section: "s6", after: "" }), /nothing before/);
+  assert.throws(() => draft.addBlock(doc, { kind: "fold", section: "s6", after: "b9" }), /nothing after/);
+  assert.throws(() => draft.addBlock(doc, { kind: "fold", section: "s6", after: "b7" }), /a fold there already/);
+  assert.throws(() => draft.addBlock(doc, { kind: "break", section: "s6", after: "b7" }), /A separation does not stand beside a fold/);
+  assert.throws(() => draft.addBlock(doc, { kind: "fold", section: draft.OPENING, after: "b1" }), /opening holds/);
+  assert.throws(() => draft.editBlock(doc, key, { text: "Words." }), /A fold says nothing/);
+  assert.throws(() => draft.editBlock(doc, "b8", { kind: "fold", text: "" }), draft.DraftError);
+  // a separation further on is no neighbour of it: the scroll ends there, and what is held back with it
+  assert.match(draft.addBlock(doc, { kind: "break", section: "s6", after: "b8" }).summary, /^Added a separation in section 2 \(Hestia\), after “Biopolitics/);
+
+  // written to the page it is the page's own mark, and read back it is the block it was
+  const out = onPage.applied(landing, doc, { version: 4 });
+  assert.equal(out.split('<hr class="step step--fold" />').length, 2);
+  assert.deepEqual(draft.rekey(onPage.read(out).doc, doc), doc);
+  // one that an earlier forum kept as the page writes it is a fold, with the key it had
+  const asWritten = { ...doc, sections: doc.sections.map((each) => ({ ...each, blocks: each.blocks.map((block) => (block.key === key ? { key, kind: "raw", text: '<hr class="step step--fold" />' } : block)) })) };
+  assert.deepEqual(draft.sound(asWritten), doc);
+  assert.deepEqual(keysOf(draft.rekey(onPage.read(out).doc, asWritten)), keysOf(doc));
+
+  assert.equal(draft.moveBlock(doc, key, { section: "s3", after: "b4" }).summary, "Moved a fold to section 1, after “ALL life springs from us. ALL great men have…”.");
+  assert.equal(draft.removeBlock(doc, key).summary, "Took out a fold from section 2 (Hestia).");
+  const brief = draft.brief(draft.exported({ latest: { n: 1, doc, created_at: "2026-01-01T00:00:00.000Z", made_by: "a test", summary: "Drafted." } }));
+  assert.ok(brief.includes(`- [${key}] fold`) && brief.includes("- fold: no words either."));
+});
+
 test("sections are added, named, moved, and taken out only when empty", () => {
   let doc = draft.sound(small());
   let made = draft.addSection(doc, { name: "Coda" });
@@ -252,12 +293,13 @@ test("the landing page is read as an opening and its sections, with nothing in i
   assert.ok(!kinds.has("raw"), "every block of the landing page is of a kind the draft knows");
   assert.ok(sounded.opening.blocks.every((block) => draft.OPENING_KINDS.includes(block.kind)));
   assert.ok(version === null || Number.isInteger(version));
-  // a section is read a scroll at a time: each separation stands between two things that are said
+  // a section is read a scroll at a time: each separation stands between two things that are said, and so does each fold
   for (const section of sounded.sections)
     section.blocks.forEach((block, i) => {
-      if (block.kind !== "break") return;
-      assert.ok(i > 0 && i < section.blocks.length - 1, "a separation is not first or last in its section");
-      assert.notEqual(section.blocks[i - 1].kind, "break", "nor beside another");
+      if (!draft.silent(block)) return;
+      assert.ok(i > 0 && i < section.blocks.length - 1, `a ${block.kind} is not first or last in its section`);
+      assert.equal(draft.silent(section.blocks[i - 1]), "", "nor beside another");
+      assert.equal(draft.silent(section.blocks[i + 1]), "", "on either side");
     });
   // the opening is apart from the first page: the word stands alone there, and the page as it is kept writes back as it is
   assert.ok(!/class="opening"[\s\S]*class="wordmark"/.test(landing) && /class="wordmark"[\s\S]*class="opening"/.test(landing));
@@ -529,7 +571,7 @@ test("every member reads the draft and what is said of it; only those who edit a
   const asEditor = await (await get("/outer", "edith")).text();
   assert.ok(asMember.includes(">Outer Site</a>") && asMember.includes("Suggest words") && asMember.includes("But we are not men."));
   assert.ok(asMember.includes("What follows is a scroll of its own"), "a separation is shown as what it is");
-  for (const means of ["data-edits", 'action="/outer/take"', 'action="/outer/revise"', "/edit\"", "/remove\"", 'action="/outer/sections"', "Separate after this"]) {
+  for (const means of ["data-edits", 'action="/outer/take"', 'action="/outer/revise"', "/edit\"", "/remove\"", 'action="/outer/sections"', "Separate after this", "Fold after this"]) {
     assert.ok(!asMember.includes(means), `a member is not shown ${means}`);
     assert.ok(asEditor.includes(means), `one who edits is shown ${means}`);
   }
@@ -609,6 +651,18 @@ test("one who edits rewords, moves, adds and takes out through the page, each as
   assert.equal((await post(`/outer/blocks/${parted}/edit`, "edith", { kind: "lines", text: "Words." })).status, 422);
   sentTo(await post(`/outer/blocks/${parted}/remove`, "edith"));
   assert.ok(!draft.place(latest().doc, parted));
+
+  // and a fold the same way, so that what follows on the scroll waits to be asked for
+  const under = /^\/outer#block-(b\d+)$/.exec(sentTo(await post("/outer/blocks", "edith", { section: first.key, kind: "fold", after: key })))[1];
+  assert.deepEqual(latest().doc.sections[0].blocks.slice(0, 2).map((block) => block.kind), ["refrain", "fold"]);
+  assert.match(latest().summary, /^Added a fold in section 1, after “We keep the fire\./);
+  assert.ok((await (await get("/outer", "mira")).text()).includes("What follows on this scroll waits to be asked for"));
+  assert.equal((await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })).status, 422, "a separation does not stand beside it");
+  const none = await post("/outer/notes", "mira", { on: under, kind: "suggestion", action: "reword", proposed: "Words." });
+  assert.equal(none.status, 422);
+  assert.ok((await none.text()).includes("A fold says nothing"));
+  sentTo(await post(`/outer/blocks/${under}/remove`, "edith"));
+  assert.ok(!draft.place(latest().doc, under));
 
   const before = latest().n;
   sentTo(await post(`/outer/blocks/${key}/remove`, "edith"));

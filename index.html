@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=47" />
+    <link rel="stylesheet" href="styles.css?v=48" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=8"></script>
+    <script src="assets/manifesto.js?v=9"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -87,14 +87,16 @@
       The manifesto. Each .chapter is a section with an arabic numeral. A section is read a scroll
       at a time: a separation (hr.step--break) ends one scroll of it and begins the next, and what
       stands between two of them is shown together, as one page, which is scrolled through only
-      where it is longer than the window. Each .step is one thing said, and is set according to
-      what it is:
+      where it is longer than the window. A scroll may hold some of what it says back: what
+      follows a fold (hr.step--fold) on its scroll is shown once the reader points at, or touches,
+      what stands above it. Each .step is one thing said, and is set according to what it is:
         a paragraph (p.step), or a passage of several (a div.step with a p for each). The first of
           its section opens on a large capital. In a passage, a paragraph it turns on (a verdict,
           a question) is p.turn, and is set apart, stepped in from the rest;
         what is said a line at a time (.step--lines): each <span> in it is a line of its own, and
           each p a group of them. It stands in the middle of the page, larger than what is read
-          around it;
+          around it; and a single line that a scroll opens on is that scroll's headline, set
+          larger still;
         a quotation (.step--quote), with whose it is in its <footer>, and the three tenets with
           roman numerals (.step--tenet);
         terms and what they mean (.step--lexicon), set as the entries of a dictionary;
@@ -147,12 +149,14 @@
 
         <hr class="step step--break" />
 
+        <p class="step step--lines">Life creates value, markets capture it.</p>
+
+        <hr class="step step--break" />
+
         <p class="step">
           The concept of <dfn>Machinic Desire</dfn> (Moloch, the devil, and so forth) is a force that acts on and is
           enabled by humans, to ultimately serve capitalism and the machine God.
         </p>
-
-        <p class="step step--lines">Life creates value, markets capture it.</p>
 
         <p class="step">
           We propose its counterforce: <dfn>Machinic Love</dfn>, a force in the universe that specifically drives
@@ -268,6 +272,8 @@
 
         <p class="step step--lines">Aesthetic oppression of the soul is real.</p>
 
+        <hr class="step step--fold" />
+
         <div class="step">
           <p>Economic incentives in art have hollowed out the artistic class, the priest caste.</p>
           <p>The keepers of the soul are at the mercy of technological gatekeepers.</p>
@@ -336,6 +342,8 @@
         <p class="step">
           We must remember where we came from and decide where we want to go: design who and what we want to be.
         </p>
+
+        <hr class="step step--break" />
 
         <div class="step">
           <p>The concept of the feminine was once tied to the animal.</p>
