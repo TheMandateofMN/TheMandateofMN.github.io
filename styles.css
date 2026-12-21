@@ -1298,57 +1298,172 @@ html.is-opening .stage__head::after {
   transition: opacity 480ms ease 160ms, visibility 0s;
 }
 
+/*
+ * What is read there. It is not set as the paragraphs of an essay but as things said one after
+ * another, each a statement of its own: in the middle of the page under the headline, to a short
+ * measure, its lines of even length, with a clear breath between one statement and the next.
+ * What matters in it is told apart by size and colour and by nothing drawn:
+ *   a statement is in the ink of the night, a little quieter than the headline's;
+ *   what a passage turns on (p.turn: a verdict, a question) is its punch: larger, in gold, and
+ *     close under the statement it answers, with more room after it;
+ *   a term where it is first said what it means is in gold;
+ *   a quotation is in italic and brighter, with whose it is small and let out under it;
+ *   the entries of the dictionary are each the term in small gold capitals, and what it means
+ *     under it;
+ *   a paragraph too long to be a statement is said a sentence at a time (.sentence, which the
+ *     script makes of it).
+ * (These rules name .layer as well, so that they are not undone by those for a page's own steps, below.)
+ */
 .more__text {
-  padding-top: clamp(1rem, 2.8vh, 1.6rem);
-  font-size: 0.92em;
-  line-height: 1.56;
-  text-align: left;
-  color: var(--night-ink);
+  max-width: 31em;
+  margin: 0 auto;
+  padding-top: clamp(1.1rem, 3vh, 1.7rem);
+  font-size: 1em;
+  line-height: 1.44;
+  text-align: center;
+  color: color-mix(in srgb, var(--night-ink) 88%, var(--night));
 }
 
-/* what is read there is set as it is on a page, but no larger than it need be */
-.more__text > :first-child {
+.layer .more__text > :first-child {
   margin-top: 0;
 }
 
-.more__text > :last-child {
+.layer .more__text > :last-child {
   margin-bottom: 0;
 }
 
-.more__text .step {
-  margin-bottom: 0.95em;
+.layer .more__text p,
+.layer .more__text dd {
+  text-wrap: balance;
 }
 
-.more__text .step--lines,
-.more__text .step--quote,
-.more__text .step--tenet,
-.more__text .step--refrain {
+/* one statement and the next: the same breath between them, whether or not they are written as one passage */
+.layer .more__text .step {
+  margin: 0 0 1.2em;
+}
+
+.layer .more__text .step > p + p {
+  margin-top: 1.2em;
+}
+
+.layer .more__text .sentence {
+  display: block;
+}
+
+.layer .more__text .sentence + .sentence {
+  margin-top: 1.2em;
+}
+
+/* what a passage turns on */
+.layer .more__text p.turn {
+  margin-top: 0.5em;
+  padding-left: 0;
+  font-size: 1.26em;
+  line-height: 1.22;
+  color: var(--night-gold);
+}
+
+.layer .more__text p.turn + p.turn {
+  margin-top: 0.25em;
+  padding-left: 0;
+}
+
+.layer .more__text .step:has(> p.turn:last-child) {
+  margin-bottom: 1.9em;
+}
+
+.layer .more__text dfn {
+  color: var(--night-gold);
+}
+
+.layer .more__text em,
+.layer .more__text strong {
+  color: var(--night-bright);
+}
+
+.layer .more__text .step--lines,
+.layer .more__text .step--quote,
+.layer .more__text .step--tenet,
+.layer .more__text .step--refrain {
   margin-left: 0;
   margin-right: 0;
 }
 
-.more__text .step--lines {
-  margin-top: 1.1em;
-  margin-bottom: 1.1em;
-  font-size: 1.14em;
+/* lines that are not the headline: brighter than a statement and a little larger, and no more */
+.layer .more__text .step--lines {
+  margin-top: 1.5em;
+  margin-bottom: 1.5em;
+  font-size: 1.2em;
   line-height: 1.3;
+  color: var(--night-bright);
 }
 
-.more__text .step--quote {
-  margin-top: 1.2em;
-  margin-bottom: 1.2em;
-  font-size: 1.06em;
+.layer .more__text .step--lines > p + p {
+  margin-top: 0.4em;
 }
 
-.more__text .step--refrain {
+.layer .more__text .step--quote {
+  margin-top: 1.9em;
+  margin-bottom: 1.9em;
+  font-size: 1.1em;
+  line-height: 1.4;
+  color: var(--night-bright);
+}
+
+.layer .more__text .step--quote footer {
+  margin-top: 1em;
+  font-size: 0.64em;
+  letter-spacing: 0.2em;
+  color: var(--night-soft);
+}
+
+/* the dictionary: each entry the term on a line of its own, and what it means under it */
+.layer .more__text .step--lexicon {
+  margin-bottom: 1.9em;
+  font-size: 1em;
+  line-height: 1.44;
+}
+
+.layer .more__text .entry {
+  padding-left: 0;
+  text-indent: 0;
+}
+
+.layer .more__text .entry + .entry {
   margin-top: 1.3em;
-  margin-bottom: 0.2em;
-  font-size: 0.86em;
-  line-height: 1.7;
 }
 
-.more__text .step--lexicon {
-  margin-bottom: 1.2em;
+.layer .more__text .entry dt,
+.layer .more__text .entry dd {
+  display: block;
+}
+
+.layer .more__text .entry dd {
+  margin-top: 0.3em;
+}
+
+.layer .more__text .entry dfn {
+  font-size: 0.74em;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--night-gold);
+}
+
+/* (what kind of thing it is stays whole: where the line has no room for it beside the term, it goes under it) */
+.layer .more__text .entry__gloss {
+  display: inline-block;
+  font-size: 0.94em;
+  white-space: nowrap;
+  color: var(--night-soft);
+}
+
+.layer .more__text .step--refrain {
+  margin-top: 1.9em;
+  margin-bottom: 0.2em;
+  font-size: 0.8em;
+  line-height: 1.75;
+  color: var(--night-gold);
 }
 
 /* the three tenets are read on one scroll: each a line of capitals with its numeral before it, and its charge close under */

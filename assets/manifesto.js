@@ -72,6 +72,8 @@
   const LEAD = 0.14;
   /* and how much of that must be scrolled before it opens */
   const AJAR = 0.3;
+  /* how many letters a paragraph a scroll holds back may run to before it is said a sentence at a time */
+  const LONG = 260;
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const make = (tag, name) => {
@@ -253,7 +255,12 @@
         const panel = make("div", "more__panel");
         const inner = make("div", "more__inner");
         const text = make("div", "more__text");
-        for (const said of stop.held) text.append(said.cloneNode(true));
+        for (const said of stop.held) {
+          const copy = said.cloneNode(true);
+          // what is held is read as statements, and a paragraph of an essay's length is not one
+          if (!/(?:^|\s)step--/.test(copy.className)) for (const p of copy.matches("p") ? [copy] : copy.querySelectorAll(":scope > p")) sentences(p);
+          text.append(copy);
+        }
         inner.append(text);
         panel.append(inner);
         box.append(toggle, panel);
@@ -269,6 +276,27 @@
       const first = flow.firstElementChild;
       if (stop.first && stop.shown[0] === stop.said[0] && first && first.matches("p.step, div.step") && !/(?:^|\s)step--/.test(first.className)) versal(layer);
       return layer;
+    }
+
+    /**
+     * Sets a long paragraph a sentence at a time: each sentence of it in a span of its own, which
+     * styles.css stands apart from the next. The words are as they were. (Only a paragraph of plain
+     * words is taken so: one with a term or an emphasis in it is left as it is written.)
+     */
+    function sentences(p) {
+      if (p.children.length) return;
+      const whole = p.textContent.replace(/\s+/g, " ").trim();
+      if (whole.length < LONG) return;
+      // a sentence ends at a full stop, a question or an exclamation, with whatever closes a quotation after it, before a capital
+      const parts = whole.match(/.+?[.!?][”’"')\]]*(?=\s+[“‘"'(]?[A-Z]|$)/g);
+      if (!parts || parts.length < 2) return;
+      p.replaceChildren(
+        ...parts.flatMap((part, at) => {
+          const sentence = make("span", "sentence");
+          sentence.textContent = part.trim();
+          return at ? [" ", sentence] : [sentence];
+        }),
+      );
     }
 
     /** opens scroll `i`, or shuts it, as the scrolling would: by going to where it is open, or back to its head */
