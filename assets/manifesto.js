@@ -10,7 +10,11 @@
  * keeps the page scrolling, but hides the text where it lies and letters what the scrolling has
  * reached onto a stage in front of the cover instead, a scroll at a time: first the opening, and
  * then each part of each section, its section's heading at the top and under it what the part
- * says. A scroll takes a window's height of scrolling to come to, and stays until the reader
+ * says. The opening is said a line at a time on its one scroll: its first line is there when it
+ * is scrolled to, in the middle of the window; then that goes and each line after it takes its
+ * turn, alone, what is said at the left and who says it at the right, until the last, the
+ * answer, which stays (and blinks, once). Nothing is scrolled for that: each line is given the
+ * time it takes to read. Going on before it has ended goes to the answer first. A scroll takes a window's height of scrolling to come to, and stays until the reader
  * scrolls on.
  *
  * What a scroll shows:
@@ -48,8 +52,7 @@
  * underneath, small and out of focus, and is put together the same way as it rises into place.
  * (Only what is in the window is taken apart or put together: the rest of a long page is simply
  * there when it is scrolled to.) When the reader comes into another section the rule under its
- * heading is drawn again and a line of light passes down the window once; and when the opening
- * has been lettered, its last line blinks, once.
+ * heading is drawn again and a line of light passes down the window once.
  *
  * It fetches nothing and keeps nothing. If anything here fails, the class it set is taken off
  * again and the page is the plain one.
@@ -104,6 +107,10 @@
   const FIT = [1, 0.95, 0.9, 0.86, 0.82, 0.78, 0.74];
   /* how long what a scroll holds back takes to shut, after which its notes are stood beside what they are notes to again */
   const SHUT = 560;
+  /* the opening: how long a line of it stays once it is whole (LINGER, and READ more for each letter of it), and how long the window is left to itself between one line and the next */
+  const LINGER = 500;
+  const READ = 24;
+  const BREATH = 460;
   /* how often a line of noise changes, in an installation */
   const NOISE = 140;
   /* how many letters a paragraph a scroll holds back may run to before it is said a sentence at a time */
@@ -185,6 +192,32 @@
       // a scroll of a section that shows several things, and not only lines, is a spread (below)
       stop.spread = Boolean(stop.chapter) && !stop.essay && stop.shown.length > 1 && !stop.shown.every((each) => each.classList.contains("step--lines"));
     }
+    // What the opening says is said a line at a time, where it says more than one: each paragraph of a quotation,
+    // and then whatever stands under it, are its voices, every one a page of its own that is shown in its turn
+    // (`voice` is which). In a quotation the first line is in the middle, and after it what is said is at the
+    // left and who says it at the right, turn about; whose the quotation is goes with its last line.
+    for (const stop of stops) {
+      if (!stop.opening) continue;
+      const voices = [];
+      for (const said of stop.said) {
+        const lines = said.matches("blockquote") ? [...said.querySelectorAll(":scope > p")] : [];
+        if (lines.length < 2) {
+          voices.push(said);
+          continue;
+        }
+        lines.forEach((line, n) => {
+          const one = said.cloneNode(false);
+          const copy = line.cloneNode(true);
+          copy.classList.add(n === 0 ? "voice--first" : n % 2 ? "voice--said" : "voice--who");
+          one.append(copy);
+          if (n === lines.length - 1) for (const rest of said.querySelectorAll(":scope > :not(p)")) one.append(rest.cloneNode(true));
+          voices.push(one);
+        });
+      }
+      if (voices.length > 1) stop.voices = voices;
+    }
+    let voice = 0;
+
     /** how large each spread is set, as a part of the size of the text: as large as lets it all be in the window (`measure` finds it) */
     const fit = stops.map(() => 1);
     /** what has been pressed open, of what the scrolls hold back: it stays open until it is pressed again */
@@ -369,13 +402,15 @@
     /** what is said at stop `i`, as a layer for the stage: one page, with what the scroll holds back under what it shows, open or not */
     function bodyLayer(i, open = revealed[i]) {
       const stop = stops[i];
-      const el = make("div", `layer peel layer--page${stop.opening ? " layer--opening" : ""}${stop.essay ? " layer--essay" : ""}`);
+      // (the opening, a line at a time: not for a reader who has asked for stillness, who is shown all of it together)
+      const recital = Boolean(stop.voices) && !still.matches;
+      const el = make("div", `layer peel layer--page${stop.opening ? " layer--opening" : ""}${recital ? " layer--recital" : ""}${stop.essay ? " layer--essay" : ""}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
       const flow = make("div", "layer__flow");
       const press = () => unfold(i);
       const lines = [];
       const copies = new Map();
-      for (const said of stop.shown) {
+      for (const said of recital ? [stop.voices[Math.min(voice, stop.voices.length - 1)]] : stop.shown) {
         const copy = copyOf(said);
         copies.set(said, copy);
         if (copy.classList.contains("step--lines") && !stop.essay) {
@@ -958,6 +993,7 @@
 
     async function turn() {
       turning = true;
+      clearTimeout(reciting);
       try {
         do {
           const from = shown;
@@ -973,6 +1009,9 @@
           while (performance.now() - wantAt < QUIET) await pause(QUIET / 2);
 
           const to = want;
+          // the opening begins at its first line; come back up to, it is as it was left, at its last
+          if (stops[to].voices) voice = from > to ? stops[to].voices.length - 1 : 0;
+          else hurried = false;
           const chapter = heading(to);
           if (headOf !== chapter) {
             // the heading may have been taken away for a section the reader then left again
@@ -998,6 +1037,74 @@
         wake = null;
         turning = false;
       }
+      recite();
+    }
+
+    /* ---- the opening, a line at a time ---- */
+
+    let reciting = 0; // the wait for the line that is shown to have been read
+    let hurried = false; // whether the reader has asked to go on: the lines between are passed over
+
+    /** waits for the line of the opening that is shown to have been read, and then says the next */
+    function recite() {
+      clearTimeout(reciting);
+      const voices = stops[shown].voices;
+      if (!voices || still.matches || voice >= voices.length - 1) {
+        hurried = false;
+        return;
+      }
+      const letters = voices[voice].textContent.replace(/\s+/g, " ").trim().length;
+      reciting = setTimeout(utter, hurried ? 0 : LINGER + READ * letters);
+    }
+
+    /** takes the line of the opening that is shown away, and letters the next in its place (or the last, for a reader going on) */
+    async function utter() {
+      const voices = stops[shown].voices;
+      if (!voices || want !== shown || voice >= voices.length - 1) return;
+      // (a turn that is under way says the next line when it is done; a page not yet settled, or not looked at, is waited for)
+      if (turning) return;
+      if (arriving || document.hidden) {
+        reciting = setTimeout(utter, 300);
+        return;
+      }
+      turning = true;
+      try {
+        if (live) dissolve(live);
+        live = null;
+        await pause(BREATH);
+        if (want === shown) {
+          voice = hurried ? voices.length - 1 : voice + 1;
+          hurried = false;
+          live = lay(bodyLayer(shown));
+          await new Promise((done) => {
+            wake = done;
+            materialise(live, done);
+          });
+        }
+      } catch (error) {
+        // all of it together, then, as it is for a reader who has asked for stillness
+        console.error(error);
+        stops[shown].voices = null;
+        put(want);
+      } finally {
+        wake = null;
+        turning = false;
+      }
+      if (want !== shown) turn();
+      else recite();
+    }
+
+    /**
+     * Whether going on from here is going on within the opening: while its lines are still being
+     * said, the reader who goes on is shown its last line, the answer, and not the next scroll,
+     * so that it is not missed. Going on again leaves it, whatever is shown.
+     */
+    function conclude() {
+      const voices = stops[want].voices;
+      if (!voices || still.matches || hurried || (shown === want && voice >= voices.length - 1)) return false;
+      hurried = true;
+      if (!turning) recite();
+      return true;
     }
 
     /** shows a stop at once, with nothing seen to move: how the page is first set out, and what a failed turn falls back to */
@@ -1020,6 +1127,8 @@
         headBox.append(head.el);
         layers.add(head);
       }
+      voice = 0;
+      hurried = false;
       if (i === 0) live = cover;
       else {
         live = bodyLayer(i);
@@ -1031,6 +1140,7 @@
       annotate(i, live);
       shown = i;
       carry();
+      recite();
     }
 
     /** what follows the reader at once, without waiting for the letters: the colours, the contents, the address */
@@ -1183,6 +1293,8 @@
 
     /** goes a scroll on, or a scroll back: back to the foot of it, which is where it was left */
     const step = (way) => {
+      // (going on while the opening is being said goes to its last line)
+      if (way > 0 && conclude()) return;
       // (there is nothing above the first page, and nothing under the foot of the last)
       if (want + way >= 0 && want + way <= last) go(want + way, way < 0);
     };
@@ -1210,7 +1322,7 @@
       arrow.addEventListener("click", (event) => {
         event.preventDefault();
         if (runsOn(1)) scrollTo({ top: Math.min(ends[want], scrollY + bodyBox.clientHeight * LEAF), left: 0, behavior: still.matches ? "instant" : "smooth" });
-        else go(want + 1);
+        else if (!conclude()) go(want + 1);
       });
 
     toc.addEventListener("click", (event) => {
