@@ -67,6 +67,8 @@
      beside an essay, which is read to the paragraph's measure; neither reaches the contents at the right-hand edge */
   --note: min(15rem, calc(50vw - var(--wide) / 2 - 6.4rem));
   --note-essay: min(15rem, calc(50vw - var(--column) / 2 - 7.5rem));
+  /* how wide the wall of an installation is: wider than anything read, and clear of the contents at the right-hand edge */
+  --wall: min(68rem, calc(100vw - 9rem));
   /* the one typeface, for the wordmark and for everything read under it */
   --serif: "Cormorant Garamond", "EB Garamond", Garamond, "Times New Roman", serif;
   /* Cormorant is small on its body and fine in its hairlines, so what is read runs large and is set a weight up
@@ -1529,6 +1531,277 @@ html.is-interlude .stage::before {
 }
 
 /*
+ * An installation: a scroll that says more than two things a line at a time hangs them all in
+ * the window together, as plates on one wall (the script makes it: .wall, in a layer as wide as
+ * --wall). Each is a card on a ground of its own, behind a hairline; the first four have their
+ * places (.wall__a to .wall__d): the first at the head of the wall, the second beside it and
+ * lower, the third tall at the right, its lines as far apart as its height lets them be, and the
+ * fourth along the foot. An arrow leads from what is said with no term over it to the plate that
+ * names it. The plates are lit one after another as their letters come (--late, which the script
+ * says), and go out together.
+ *
+ * A line of signs with no letter in it (.glyphs) is noise: in the green a cipher is in, and kept
+ * changing by the script. A line said again straight under itself (.echo) is its echo: stepped
+ * in and fainter each time. And some plates are painted for what they are of (data-of, the term
+ * over them): what is dying goes out along its last line, what is uprooted has its words adrift
+ * of one another, and what accelerates is streaked, its words further apart the further it runs.
+ */
+.stage__body .layer--wall {
+  left: calc(50% - var(--wall) / 2);
+  right: calc(50% - var(--wall) / 2);
+}
+
+.wall {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  grid-template-areas:
+    "a arrow b c"
+    "d d d c";
+  justify-content: center;
+  align-items: start;
+  gap: 1.1rem 1.3rem;
+  /* (in a low window the plates are smaller, so that the wall is still seen whole; in a tall one a little larger) */
+  font-size: clamp(0.8em, 2.9vh, 1.1em);
+}
+
+.layer .wall > .card {
+  /* (how long after the first it is lit: the script says, plate by plate) */
+  --late: 0;
+  box-sizing: border-box;
+  max-width: none;
+  margin: 0;
+  padding: 0.8em 1.05em 0.9em;
+  border: 1px solid color-mix(in srgb, var(--night-gold) 26%, transparent);
+  background:
+    linear-gradient(118deg, transparent 36%, color-mix(in srgb, var(--deep-olive) 38%, transparent) 60%, transparent 84%),
+    color-mix(in srgb, var(--deep-olive) 16%, var(--night));
+  font-size: 1.12em;
+  line-height: 1.14;
+  opacity: 0;
+}
+
+.layer.is-in .wall > .card {
+  opacity: 1;
+  transition: opacity 700ms ease calc(var(--late, 0) * 950ms);
+}
+
+.layer.is-above .wall > .card {
+  opacity: 0;
+  transition: opacity 420ms ease 260ms;
+}
+
+.layer .wall > .card > p + p {
+  margin-top: 0.5em;
+}
+
+.layer .wall > .wall__a {
+  grid-area: a;
+  font-size: 1.36em;
+}
+
+.layer .wall > .wall__b {
+  grid-area: b;
+  align-self: end;
+  font-size: 1.04em;
+}
+
+.layer .wall > .wall__c {
+  grid-area: c;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-top: 2.2rem;
+}
+
+.layer .wall > .wall__d {
+  grid-area: d;
+  justify-self: end;
+  font-size: 1.16em;
+}
+
+.wall > .wall__arrow {
+  grid-area: arrow;
+  align-self: center;
+}
+
+/* noise, and an echo */
+.wall .glyphs {
+  /* (it is one word, and is not to be broken where its signs happen to let it) */
+  white-space: nowrap;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--night-sage);
+  text-shadow: 0 0 0.9em var(--night-sage-glow);
+}
+
+.wall .echo {
+  /* (which saying again it is: the script says) */
+  --echo: 1;
+  margin-left: calc(var(--echo) * 0.95em);
+  opacity: calc(1 - var(--echo) * 0.27);
+}
+
+/* what is dying: an olive ground, and its last line goes out as it is said */
+.layer .wall > .card[data-of^="degradation"] {
+  background: radial-gradient(130% 100% at 78% 12%, color-mix(in srgb, var(--deep-olive) 78%, var(--night)), color-mix(in srgb, var(--deep-olive) 36%, var(--night)) 70%);
+}
+
+.wall > .card[data-of^="degradation"] > p:last-child {
+  -webkit-mask-image: linear-gradient(90deg, #000 38%, transparent 118%);
+  mask-image: linear-gradient(90deg, #000 38%, transparent 118%);
+}
+
+/* what is uprooted: a ground of drifts, and each word adrift of the one before it */
+.layer .wall > .card[data-of^="uprootedness"] {
+  background:
+    radial-gradient(90% 34% at 18% 22%, color-mix(in srgb, var(--saffron-amber) 26%, transparent), transparent 70%),
+    radial-gradient(80% 30% at 86% 58%, color-mix(in srgb, var(--copper-rust) 34%, transparent), transparent 72%),
+    radial-gradient(70% 26% at 30% 88%, color-mix(in srgb, var(--chestnut) 70%, transparent), transparent 70%),
+    color-mix(in srgb, var(--chestnut) 40%, var(--night));
+}
+
+.layer .wall > .card[data-of^="uprootedness"] > p + p {
+  margin-top: 0.3em;
+}
+
+.wall > .card[data-of^="uprootedness"] > p:nth-child(3) {
+  margin-left: 1.5em;
+}
+
+.wall > .card[data-of^="uprootedness"] > p:nth-child(4) {
+  margin-left: 0.5em;
+}
+
+.wall > .card[data-of^="uprootedness"] > p:nth-child(5) {
+  margin-left: 3.1em;
+}
+
+.wall > .card[data-of^="uprootedness"] > p:nth-child(6) {
+  margin-left: 1.9em;
+}
+
+.wall > .card[data-of^="uprootedness"] > p:nth-child(n + 7) {
+  margin-left: 4em;
+}
+
+/* what accelerates: a ground of streaks that run, and each word further from the last */
+.layer .wall > .card[data-of^="acceleration"] {
+  background:
+    repeating-linear-gradient(
+      108deg,
+      color-mix(in srgb, var(--deep-teal) 50%, transparent) 0 0.4rem,
+      transparent 0.4rem 1.5rem,
+      color-mix(in srgb, var(--oxblood) 46%, transparent) 1.5rem 1.8rem,
+      transparent 1.8rem 3.3rem,
+      color-mix(in srgb, var(--deep-olive) 44%, transparent) 3.3rem 3.45rem,
+      transparent 3.45rem 4.6rem
+    ),
+    color-mix(in srgb, var(--deep-teal) 26%, var(--night));
+  /* (twenty runs of its streaks wide, so that it is laid end to end with no seam) */
+  background-size: 96.734rem 100%, auto;
+}
+
+.layer.is-whole .wall > .card[data-of^="acceleration"] {
+  animation: streaks 5.2s cubic-bezier(0.5, 0, 0.9, 0.5) infinite;
+}
+
+/* (by the width of one run of its streaks, so that where it ends is where it began) */
+@keyframes streaks {
+  to {
+    background-position: -4.8367rem 0, 0 0;
+  }
+}
+
+.wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 2) {
+  margin-left: 0.1em;
+}
+
+.wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 4) {
+  margin-left: 0.34em;
+}
+
+.wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 5) {
+  margin-left: 0.62em;
+}
+
+.wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 6) {
+  margin-left: 0.95em;
+}
+
+/*
+ * Where the window is not wide enough for the four abreast, the wall is two plates wide: the
+ * first with the second under it, the arrow between them pointing down, the tall one beside
+ * both, and the fourth along the foot.
+ */
+@media (max-width: 1179px) {
+  .wall {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      "a c"
+      "arrow c"
+      "b c"
+      "d d";
+    gap: 0.55rem 0.7rem;
+    font-size: clamp(0.8em, 2.55vh, 1em);
+  }
+
+  .wall .glyphs {
+    font-size: 0.9em;
+    letter-spacing: 0.02em;
+  }
+
+  .layer .wall > .card {
+    padding: 0.6em 0.75em 0.7em;
+    font-size: 1em;
+  }
+
+  .layer .wall > .wall__a {
+    font-size: 1.1em;
+  }
+
+  .layer .wall > .wall__b {
+    justify-self: end;
+    align-self: start;
+    font-size: 0.98em;
+  }
+
+  .layer .wall > .wall__c {
+    margin-top: 1.1rem;
+    font-size: 0.98em;
+  }
+
+  .layer .wall > .wall__d {
+    justify-self: stretch;
+    width: auto;
+    font-size: 1.02em;
+  }
+
+  .wall > .wall__arrow {
+    justify-self: start;
+    width: 1px;
+    height: 1.1rem;
+    margin-left: 1.4rem;
+    background: linear-gradient(180deg, transparent, var(--night-gold));
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  .wall > .wall__arrow::after {
+    right: auto;
+    left: 50%;
+    top: auto;
+    bottom: 0;
+    margin: 0 0 0 -0.25rem;
+    rotate: 135deg;
+  }
+
+  .wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 2) {
+    margin-left: 0;
+  }
+}
+
+/*
  * The notes of a scroll. In a window with margins they stand in the right-hand one (.stage__notes,
  * which is not a layer: the script fills it, and it is not lettered, carried or moved, only
  * there, coming in a moment after the scroll does), each under a short rule. Otherwise they are
@@ -2401,6 +2674,7 @@ html.is-reading .toc {
     --rail: 1.9rem;
     --column: calc(100vw - var(--rail) - 2.4rem);
     --wide: calc(100vw - var(--rail) - 1.6rem);
+    --wall: var(--wide);
   }
 
   :root {
@@ -2539,6 +2813,14 @@ html.is-reading .toc {
   .layer.is-in .step--note,
   .layer.is-in .chain__arrow {
     transition: opacity 340ms ease;
+  }
+
+  /* an installation is simply there: its plates with the scroll, its streaks at rest */
+  .layer .wall > .card,
+  .layer.is-in .wall > .card {
+    opacity: 1;
+    transition: none;
+    animation: none;
   }
 
   .peel.is-above,
