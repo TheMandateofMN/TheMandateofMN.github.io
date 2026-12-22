@@ -32,13 +32,9 @@
   --focus: var(--peacock-teal);
   --night-rule: color-mix(in srgb, var(--chestnut) 62%, var(--night));
   --night-line: var(--terracotta);
-  /* by night two colours are lit beside the gold, and used small: the palette's cinnabar, the vermilion
-     a seal is stamped in, only for the seal that numbers a section and the line that passes as one is
-     entered; and the pale green the figure was first painted in (her veil and mantle: a grey-green, here
-     let up so that it is read on black), for the phrase picked out of a statement, for what is quoted,
-     and at the edge of a numeral as it changes */
-  --night-seal: color-mix(in srgb, var(--cinnabar-red) 78%, var(--night-bright));
-  --night-seal-glow: color-mix(in srgb, var(--cinnabar-red) 42%, transparent);
+  /* by night one colour is lit beside the gold, and used small: the pale green the figure was first
+     painted in (her veil and mantle: a grey-green, here let up so that it is read on black), for a
+     phrase that is marked strong, for what is quoted, and for what is read in an interlude */
   --night-sage: #a9cfb8;
   --night-sage-glow: color-mix(in srgb, var(--malachite-green) 55%, transparent);
   /* what a letter is lettered in while it is being taken apart or put together: the palette's
@@ -67,6 +63,10 @@
      the contents have their room at its right-hand edge, and as much again at the left */
   --column: min(36rem, calc(100vw - 7rem));
   --wide: min(46rem, calc(100vw - 6rem));
+  /* how wide a note is in the margin: beside a scroll, which may be as wide as the widest thing on a page, and
+     beside an essay, which is read to the paragraph's measure; neither reaches the contents at the right-hand edge */
+  --note: min(15rem, calc(50vw - var(--wide) / 2 - 6.4rem));
+  --note-essay: min(15rem, calc(50vw - var(--column) / 2 - 7.5rem));
   /* the one typeface, for the wordmark and for everything read under it */
   --serif: "Cormorant Garamond", "EB Garamond", Garamond, "Times New Roman", serif;
   /* Cormorant is small on its body and fine in its hairlines, so what is read runs large and is set a weight up
@@ -418,6 +418,29 @@ body {
   margin-top: 0.75em;
 }
 
+/*
+ * A quotation of several paragraphs is set as a dialogue: the first in the middle; and after
+ * it, turn about, what is said at the left and who says it at the right, close under what they
+ * said, upright and quieter. The line that answers it all is in the middle again, under it.
+ */
+.epigraph:has(> p + p) {
+  max-width: 31em;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.epigraph:has(> p + p) > p:nth-of-type(even) {
+  text-align: left;
+}
+
+.epigraph:has(> p + p) > p:nth-of-type(odd):not(:first-of-type) {
+  margin-top: 0.2em;
+  font-size: 0.9em;
+  font-style: normal;
+  text-align: right;
+  color: var(--ink-soft);
+}
+
 .epigraph footer {
   margin-top: 1.1em;
   font-size: 0.66em;
@@ -515,9 +538,10 @@ body {
   margin-bottom: 0.3em;
 }
 
-/* a section opens on a large capital, two lines deep, in the colour of its numeral (a paragraph does: not what is set as lines) */
-.chapter__head + p.step:not(.step--lines)::first-letter,
-.chapter__head + div.step:not(.step--lines) > p:first-child::first-letter {
+/* a section of an essay opens on a large capital, two lines deep, in the colour of its numeral (its first paragraph does, whether or not a note stands over it) */
+.chapter--essay > .chapter__head + p.step:not([class*="step--"])::first-letter,
+.chapter--essay > .chapter__head + .step--note + p.step:not([class*="step--"])::first-letter,
+.chapter--essay > .chapter__head + div.step:not([class*="step--"]) > p:first-child::first-letter {
   float: left;
   margin: 0.06em 0.035em 0 0;
   font-size: 3.5em;
@@ -549,8 +573,9 @@ body {
 }
 
 /*
- * A fold: on a scroll with no headline, what follows it is held back (see .more, below).
- * That is the script's to do; on the plain page everything is said, and the fold is nothing.
+ * A fold: what follows it on its scroll is held back until the reader presses for it (see
+ * .more, below). That is the script's to do; on the plain page everything is said, and the fold
+ * is nothing.
  */
 .manifesto .step--fold {
   display: none;
@@ -583,6 +608,58 @@ body {
   text-transform: uppercase;
 }
 
+/* an interlude's head is a rule and nothing else: it has no numeral and no name, and stands between sections */
+hr.chapter__head {
+  display: block;
+  width: 2.6rem;
+  height: 0;
+  margin: 0 auto 3.2em;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+/* a scroll that is one paragraph is a beat: a sentence said in the middle of the page (an essay's paragraphs are read as paragraphs) */
+.chapter:not(.chapter--essay) > p.step:not([class*="step--"]) {
+  text-align: center;
+  text-wrap: balance;
+}
+
+/*
+ * A note for the margin (.step--note): small and quiet, behind a hairline, drawn in from the
+ * text it stands beside. One that is set at the size of the text (.step--full) is only drawn in.
+ * Where the script runs and the window has margins, it stands in one of them (below).
+ */
+.manifesto .step--note,
+.layer .step--note {
+  margin: 1.1em 0 1.4em 1.4em;
+  padding-left: 0.9em;
+  border-left: 1px solid var(--rule);
+  font-size: 0.84em;
+  line-height: 1.42;
+  text-align: left;
+  color: var(--ink-soft);
+}
+
+.manifesto .step--note.step--full,
+.layer .step--note.step--full {
+  font-size: 1em;
+  line-height: 1.5;
+  color: inherit;
+}
+
+.step--note > p {
+  margin: 0;
+}
+
+.step--note > p + p {
+  margin-top: 0.4em;
+}
+
+.step--note > p > span:not(.w) {
+  display: block;
+}
+
 /* what is said a line at a time: each line on its own in the middle of the page, a little larger than what is read around it */
 .manifesto .step--lines,
 .layer .step--lines {
@@ -604,10 +681,29 @@ body {
   margin-top: 0.45em;
 }
 
-/* a single line that a scroll opens on is set larger than any other line (on the stage every scroll has a headline: below) */
-.manifesto :is(.chapter__head, .step--break) + p.step--lines:not(:has(> span)) {
-  font-size: 1.6em;
-  line-height: 1.2;
+/*
+ * A card: lines that begin with a term alone (what they are of, in brackets), or that are one
+ * link of a chain. It is set at the left, heavy, as a block in the middle of the page, with the
+ * term underlined over it. (On the plain page it is told by the term; the script says which are cards.)
+ */
+.manifesto .step--lines:has(> p:first-child > dfn:only-child),
+.layer .card {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  font-weight: 600;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.manifesto .step--lines > p:first-child > dfn:only-child,
+.layer .card > p:first-child > dfn:only-child {
+  /* (underlined with a rule of its own: the script makes each word a box, and a box is not underlined by what it is in) */
+  padding-bottom: 0.04em;
+  border-bottom: 1px solid currentColor;
+  font-style: normal;
+  font-weight: 500;
 }
 
 .step--quote {
@@ -886,15 +982,19 @@ html.js .chapter > .step--break {
   scroll-snap-stop: always;
 }
 
-/* a separation with nothing before it in its section, or nothing after it, separates nothing: it is no stop (nor does the script take it for one) */
+/* a separation with nothing before it in its section, or nothing after it, separates nothing: it is no stop (nor does the script take it for one).
+   Nor is one in an essay, which is one page: essays that follow one another are one stop, at the head of the first */
 html.js .chapter__head + .step--break,
 html.js .step--break + .step--break,
 html.js .chapter > .step--break:last-child,
+html.js .chapter--essay > .step--break,
 html.js .opening:not(:has(> *)) {
   display: none;
 }
 
-/* what a section says is still there for whatever reads the page aloud or searches it, and takes no room: the stage shows it to the eye */
+/* what a section says is still there for whatever reads the page aloud or searches it, and takes no room: the stage shows it to the eye
+   (and so is the heading of an essay that follows another, which is in that essay's page) */
+html.js .chapter--essay + .chapter--essay > .chapter__head,
 html.js .chapter > :not(.chapter__head):not(.step--break) {
   position: absolute;
   width: 1px;
@@ -905,6 +1005,7 @@ html.js .chapter > :not(.chapter__head):not(.step--break) {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+  scroll-snap-align: none;
 }
 
 /* night: the first step down turns the page dark, and the first step back up turns it light again */
@@ -1016,98 +1117,40 @@ html.is-reading .stage__head::after {
   opacity: 0.85;
 }
 
-/* the opening has no heading over it, and so no rule under one */
-html.is-opening .stage__head::after {
+/* the opening has no heading over it, nor has an interlude, and an essay's are in its page: so no rule under one */
+html.is-bare .stage__head::after {
   opacity: 0;
 }
 
-/*
- * Which section is being read, said twice more for the eye (the script writes both, and says
- * with .has-section whether a section is being read at all).
- *
- * Its numeral, a roman one as in its heading, very large and in outline only, at the left of the
- * window behind everything: seen without being read, so that each section is a different place
- * to be in. One of several letters (III, IV) is set as large as the margin has room for and no
- * larger (--span, which the script measures: how wide the numeral is for its height).
- *
- * And its seal: the section numbered as a chapter is in Japanese (第二章), small, in the
- * vermilion a seal is stamped in, written downwards beside the heading as a book's spine is.
- * It is set in whatever Mincho the reader's machine has.
- *
- * Coming into another section (.is-entering) is seen: the numeral is cut into place in two or
- * three jolts with a lit edge, the seal is stamped, the rule under the heading is drawn again
- * from its left, and one line of light passes down the window. Nothing else on the page does
- * any of this, and none of it is repeated while a section is read.
- */
-.stage__ghost {
+/* an interlude is read on a darker ground than the sections are: the night gone to black */
+.stage::before {
+  content: "";
   position: absolute;
+  inset: 0;
   z-index: -1;
-  top: 50%;
-  right: calc(50% + var(--rail) / 2 + var(--wide) / 2 + 3rem);
-  margin-top: -0.43em;
-  --span: 0.5;
-  font-size: min(clamp(7rem, min(38vh, (100vw - var(--wide)) * 0.62), 21rem), (50vw - var(--rail) / 2 - var(--wide) / 2 - 4.4rem) / var(--span));
-  font-weight: 300;
-  line-height: 0.78;
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--night-gold) 36%, transparent);
+  background: radial-gradient(120% 90% at 50% 45%, #000 55%, color-mix(in srgb, var(--night-sage) 7%, #000));
   opacity: 0;
-  transition: opacity 900ms ease;
-  user-select: none;
-  -webkit-user-select: none;
+  transition: opacity 1100ms ease;
 }
 
-.stage.has-section .stage__ghost {
+html.is-interlude .stage::before {
   opacity: 1;
 }
 
-.stage__seal {
-  position: absolute;
-  top: 0.5rem;
-  right: calc(100% + (var(--wide) - var(--column)) / 2 + 1.15rem);
-  writing-mode: vertical-rl;
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif JP", "Songti SC", serif;
-  font-size: 0.92rem;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: 0.44em;
-  white-space: nowrap;
-  color: var(--night-seal);
-  opacity: 0;
-  transition: opacity 700ms ease;
-}
-
-.stage.has-section .stage__seal {
-  opacity: 0.95;
-}
-
-/* (a hairline runs on under it and goes out) */
-.stage__seal::after {
-  content: "";
-  display: inline-block;
-  width: 1px;
-  height: 2.4rem;
-  margin-top: 0.35rem;
-  background: linear-gradient(var(--night-seal), transparent);
-}
-
+/*
+ * Coming into another section (.is-entering, which the script says) is seen: the rule under the
+ * heading is drawn again from its left, and one line of light passes down the window. Nothing
+ * else on the page does this, and it is not repeated while a section is read.
+ */
 .stage__scan {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--night-seal) 16%, var(--night-bright) 50%, var(--night-seal) 84%, transparent);
-  box-shadow: 0 0 0.8rem 1px var(--night-seal-glow);
+  background: linear-gradient(90deg, transparent, var(--night-gold) 16%, var(--night-bright) 50%, var(--night-gold) 84%, transparent);
+  box-shadow: 0 0 0.8rem 1px color-mix(in srgb, var(--night-gold) 40%, transparent);
   opacity: 0;
-}
-
-.stage.is-entering .stage__ghost {
-  animation: ghost-in 640ms steps(1, end) both;
-}
-
-.stage.is-entering .stage__seal {
-  animation: seal-in 520ms cubic-bezier(0.2, 0.9, 0.2, 1) 220ms both;
 }
 
 .stage.is-entering .stage__head::after {
@@ -1117,53 +1160,6 @@ html.is-opening .stage__head::after {
 
 .stage.is-entering .stage__scan {
   animation: scan 860ms cubic-bezier(0.45, 0, 0.25, 1) both;
-}
-
-@keyframes ghost-in {
-  0% {
-    opacity: 0;
-  }
-
-  14% {
-    opacity: 1;
-    translate: 0.06em 0;
-    clip-path: inset(0 0 58% 0);
-    text-shadow: -0.035em 0 color-mix(in srgb, var(--night-sage) 55%, transparent);
-  }
-
-  30% {
-    translate: -0.05em 0;
-    clip-path: inset(34% 0 22% 0);
-    text-shadow: 0.035em 0 var(--night-seal-glow);
-  }
-
-  46% {
-    translate: 0.025em 0;
-    clip-path: inset(0 0 12% 0);
-    text-shadow: -0.02em 0 color-mix(in srgb, var(--night-sage) 40%, transparent), 0.02em 0 var(--night-seal-glow);
-  }
-
-  62% {
-    translate: -0.012em 0;
-    clip-path: inset(0);
-    text-shadow: none;
-  }
-
-  78%,
-  100% {
-    opacity: 1;
-    translate: 0 0;
-    clip-path: inset(0);
-    text-shadow: none;
-  }
-}
-
-@keyframes seal-in {
-  from {
-    opacity: 0;
-    scale: 1.6;
-    filter: blur(2px);
-  }
 }
 
 @keyframes rule-in {
@@ -1193,17 +1189,19 @@ html.is-opening .stage__head::after {
 }
 
 /*
- * Where a section's page is read: the rest of the window under the heading, as wide as the widest
- * thing on a page (a tenet, a line set in the middle). A page taller than this is moved up through
- * it by the scrolling, and is let fade at both edges rather than be cut: under the heading, and
- * above the arrow at the foot of the window.
+ * Where a section's page is read: the rest of the window under the heading, and the whole of its
+ * width, so that the margins a note stands in are part of it (a page is in the middle of it, as
+ * wide as a paragraph is read to, and what is set in the middle of a page may be wider by
+ * --gutter each side). A page taller than this is moved up through it by the scrolling, and is
+ * let fade at both edges rather than be cut: under the heading, and above the arrow at the foot
+ * of the window.
  */
 .stage__body {
   --gutter: calc((var(--wide) - var(--column)) / 2);
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  margin: 0 calc(var(--gutter) * -1);
+  margin: 0 calc((100vw - var(--rail) - var(--column)) / -2);
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.1rem, #000 calc(100% - 6.6rem), transparent calc(100% - 4rem));
   mask-image: linear-gradient(to bottom, transparent, #000 1.1rem, #000 calc(100% - 6.6rem), transparent calc(100% - 4rem));
@@ -1275,8 +1273,8 @@ html.is-opening .stage__head::after {
  */
 .stage__body .layer {
   bottom: auto;
-  left: var(--gutter);
-  right: var(--gutter);
+  left: calc(50% - var(--column) / 2);
+  right: calc(50% - var(--column) / 2);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1322,15 +1320,20 @@ html.is-opening .stage__head::after {
  * read after them. The answer is the brightest thing there.
  */
 .stage__body .layer--opening {
-  left: 0;
-  right: 0;
+  left: calc(50% - var(--wide) / 2);
+  right: calc(50% - var(--wide) / 2);
   text-align: center;
 }
 
 .layer--opening .epigraph {
-  font-size: 1.28em;
-  line-height: 1.46;
+  font-size: 1.16em;
+  line-height: 1.42;
   text-wrap: balance;
+}
+
+/* (by night, who says it is in the night's quieter ink) */
+.layer--opening .epigraph:has(> p + p) > p:nth-of-type(odd):not(:first-of-type) {
+  color: var(--night-soft);
 }
 
 /* (its lines are of a length, with no word left alone on the last) */
@@ -1346,11 +1349,30 @@ html.is-opening .stage__head::after {
 }
 
 .layer--opening .retort {
-  margin-top: 1.35em;
-  /* (as large as a scroll's headline, which it is the first of) */
-  font-size: clamp(1.85em, 6.2vw, 2.6em);
-  line-height: 1.08;
+  margin-top: 1.5em;
+  font-size: 1.75em;
+  line-height: 1.12;
   color: var(--night-bright);
+}
+
+/*
+ * Once the opening has been lettered (.is-whole, which the script says), its answer blinks: once,
+ * and gently, as an eye does. The last men blink; this is said with eyes open.
+ */
+.layer--opening.is-whole .retort {
+  animation: blink 900ms ease-in-out 900ms 1 both;
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  42%,
+  52% {
+    opacity: 0.3;
+  }
 }
 
 /* what stands in the middle of the page may be wider than a paragraph is read to */
@@ -1382,42 +1404,331 @@ html.is-opening .stage__head::after {
 }
 
 /*
- * A scroll's headline: the first thing in it that is said a line at a time (the script says
- * which). It is what the scroll shows, the largest thing on its page and as large as the
- * window's width lets it be. Where it is said in more than one line, the last is in gold: the
- * line the others come to.
+ * What a scroll shows of lines (not what it holds back, which is set smaller: below) is a line
+ * the section comes to, alone in the window. Where it is said in more than one line, the last
+ * is in gold: the line the others come to.
  */
-.layer .headline {
-  margin-top: 0;
-  margin-bottom: 0;
-  font-size: clamp(1.85em, 6.2vw, 2.6em);
-  line-height: 1.08;
-  letter-spacing: -0.006em;
-  color: var(--night-bright);
-}
-
-.layer .headline > span:not(.w) + span:not(.w),
-.layer .headline > p > span:not(.w) + span:not(.w) {
-  margin-top: 0.14em;
-}
-
-.layer .headline > span:not(.w):last-child:not(:first-child),
-.layer .headline > p:last-child > span:not(.w):last-child:not(:first-child) {
+.layer__flow > .step--lines:not(.card) > span:not(.w):last-child:not(:first-child),
+.layer__flow > .step--lines:not(.card) > p:last-child > span:not(.w):last-child:not(:first-child) {
   color: var(--night-gold);
 }
 
-/* (pressed, it opens what is under it, as the arrow does) */
-.layer .headline--opens {
+/*
+ * A beat: a scroll that is one paragraph, said in the middle of the window as a line is, a
+ * little larger than the text is read at and in its ink, quieter than a line the section comes to.
+ */
+.layer .beat {
+  margin-bottom: 0;
+  font-size: 1.2em;
+  line-height: 1.42;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.layer .beat em {
+  color: var(--night-bright);
+}
+
+/* (pressed, what a scroll shows opens what is under it, as the arrow does) */
+.layer .opens {
   cursor: pointer;
 }
 
 /*
- * What a scroll holds back, under its headline. Shut, it is a small arrow and nothing else. It
- * opens as the reader scrolls on (the script says when: .is-open), or when the arrow is pressed:
- * the arrow turns to point back up, and the rest of what the scroll says is read under it,
- * smaller and quieter than the headline, so that the headline is still what the page says
- * first. Nothing is drawn about it: no frame, no rule. Where the open page is more than the
- * window it is scrolled through.
+ * A card, by night: heavy and bright at the left, a block in the middle of the window, the term
+ * it is of underlined over it in gold, and room between one thing it says and the next.
+ */
+.layer .step--lines.card {
+  margin-left: auto;
+  margin-right: auto;
+  line-height: 1.16;
+}
+
+.layer .card > p + p {
+  margin-top: 0.62em;
+}
+
+.layer .card > p:first-child > dfn:only-child {
+  font-size: 0.82em;
+  color: var(--night-gold);
+}
+
+.layer .card em {
+  color: var(--night-gold);
+}
+
+/*
+ * A chain: the things a scroll says a line at a time, side by side, each a card, with an arrow
+ * from one to the next. The script letters the second a moment after the first, and the arrow is
+ * drawn in between (it is not lettered: it comes in once the layer is in, and waits for the
+ * first card). On a narrow window they stand one under another, and the arrow points down.
+ */
+.chain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.2rem, 3vw, 2.4rem);
+  margin: 0 calc(var(--gutter) * -1);
+}
+
+.layer .chain > .card {
+  flex: 0 1 auto;
+  max-width: 44%;
+  margin: 0;
+  font-size: 1.36em;
+}
+
+.chain__arrow {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(2rem, 5vw, 3.4rem);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--night-gold));
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.chain__arrow::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  border: solid var(--night-gold);
+  border-width: 1px 1px 0 0;
+  rotate: 45deg;
+}
+
+.layer.is-in .chain__arrow {
+  opacity: 0.9;
+  transform: none;
+  transition: opacity 500ms ease 850ms, transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1) 850ms;
+}
+
+/*
+ * The notes of a scroll. In a window with margins they stand in the right-hand one (.stage__notes,
+ * which is not a layer: the script fills it, and it is not lettered, carried or moved, only
+ * there, coming in a moment after the scroll does), each under a short rule. Otherwise they are
+ * at the foot of the scroll's own page, in the middle, small (the same notes, written into the
+ * layer: one or the other is shown).
+ */
+.stage__notes {
+  position: absolute;
+  top: 1.3rem;
+  bottom: clamp(7rem, 16vh, 8.5rem);
+  left: calc(50% + var(--wide) / 2 + 1.5rem);
+  width: var(--note);
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  font-size: var(--text);
+  line-height: 1.62;
+  color: var(--night-ink);
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.stage__notes.is-in {
+  opacity: 1;
+  transition: opacity 1100ms ease 520ms;
+}
+
+.stage__notes .step--note,
+.layer .step--note {
+  border-left: 0;
+  color: var(--night-soft);
+}
+
+.stage__notes .step--note {
+  margin: 0;
+  padding: 0.75em 0 0;
+  border-top: 1px solid transparent;
+  border-image: linear-gradient(90deg, var(--night-gold), transparent 3.2rem) 1;
+  font-size: 0.8em;
+  line-height: 1.42;
+  text-align: left;
+}
+
+.stage__notes .step--note.step--full,
+.layer .step--note.step--full {
+  font-size: 1em;
+  line-height: 1.5;
+  color: var(--night-ink);
+}
+
+.stage__notes .step--note > p,
+.layer .step--note > p {
+  margin: 0;
+}
+
+.stage__notes .step--note > p + p,
+.layer .step--note > p + p {
+  margin-top: 0.4em;
+}
+
+.stage__notes .step--note > p > span,
+.layer .step--note > p > span {
+  display: block;
+}
+
+.stage__notes .step--note em,
+.layer .step--note em {
+  color: var(--night-ink);
+}
+
+/* in the page: what is not lettered comes in with its layer, and goes with it */
+.layer .step--note {
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.layer.is-in .step--note {
+  opacity: 1;
+  transition: opacity 1100ms ease 520ms;
+}
+
+.layer.is-above .step--note {
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.layer--page:not(.layer--essay) .layer__flow > .step--note {
+  width: fit-content;
+  max-width: 26em;
+  margin: 1.7em auto 0;
+  padding: 0.7em 0 0;
+  border-top: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, var(--night-rule) 30%, var(--night-rule) 70%, transparent) 1;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.layer--page:not(.layer--essay) .layer__flow > .step--note + .step--note {
+  margin-top: 1.1em;
+}
+
+@media (min-width: 1240px) {
+  .stage__notes {
+    display: flex;
+  }
+
+  .layer--page:not(.layer--essay) .layer__flow > .step--note {
+    display: none;
+  }
+}
+
+/*
+ * An interlude: what is said between sections, with no heading over it, on the darker ground
+ * (.stage::before, above) and in a cooler ink than the sections are read in: the night's, let
+ * toward the pale green.
+ */
+html.is-interlude .layer--page {
+  color: color-mix(in oklab, var(--night-sage) 34%, var(--night-ink));
+}
+
+html.is-interlude .layer .step--quote {
+  color: color-mix(in oklab, var(--night-sage) 58%, var(--night-bright));
+}
+
+html.is-interlude .layer .step--quote footer {
+  color: var(--night-sage);
+}
+
+/*
+ * An essay: the sections that are read as one page and not a scroll at a time. Each keeps its
+ * numbered heading, set in the page as the heading over a scroll is; its paragraphs are read as
+ * paragraphs, to the paragraph's measure, the first of each section on a large capital; and its
+ * notes stand in the margins beside them, turn about at the right and at the left (.step--left,
+ * which the script says), each beside the end of what it follows, and one that follows a heading
+ * beside that heading. In a window with no margins a note is between the paragraphs, drawn in
+ * behind a hairline. The page is scrolled freely from its head to its foot.
+ */
+.layer--essay .essay__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0 0 1.5em;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, var(--night-gold), var(--night-rule) 34%, transparent) 1;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--night-soft);
+}
+
+.layer--essay .essay__head:not(:first-child) {
+  margin-top: clamp(4rem, 14vh, 7rem);
+}
+
+.layer--essay .essay__head .chapter__number {
+  font-size: 2.5rem;
+  color: var(--night-gold);
+}
+
+.layer--essay .essay__head .chapter__name {
+  font-size: 1.04rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--night-ink);
+}
+
+.layer--essay strong {
+  font-style: italic;
+}
+
+.layer--essay .step--note {
+  margin: 1.3em 0 1.5em 1.4em;
+  padding-left: 0.9em;
+  border-left: 1px solid var(--night-rule);
+  font-size: 0.84em;
+  line-height: 1.42;
+}
+
+.layer--essay .step--refrain {
+  clear: both;
+  margin-top: 3.4em;
+  margin-bottom: 0.6em;
+}
+
+@media (min-width: 1240px) {
+  .layer--essay .step--note {
+    float: right;
+    clear: right;
+    width: var(--note-essay);
+    margin: -6.2em calc((var(--note-essay) + 2.5rem) * -1) 0 0;
+    padding: 0.75em 0 0;
+    border-left: 0;
+    border-top: 1px solid transparent;
+    border-image: linear-gradient(90deg, var(--night-gold), transparent 3.2rem) 1;
+    font-size: 0.8em;
+  }
+
+  .layer--essay .step--note.step--left {
+    float: left;
+    clear: left;
+    margin: -6.2em 0 0 calc((var(--note-essay) + 2.5rem) * -1);
+    border-image: linear-gradient(270deg, var(--night-gold), transparent 3.2rem) 1;
+    text-align: right;
+  }
+
+  /* (one that follows a heading stands beside what the heading opens, and not beside what was before it) */
+  .layer--essay .essay__head + .step--note {
+    margin-top: 0.2em;
+  }
+}
+
+/*
+ * What a scroll holds back, under what it shows. Shut, it is a small arrow and nothing else. It
+ * opens when the reader presses for it (the arrow, what is shown over it, or Enter; the script
+ * says when: .is-open) and not by scrolling: the arrow turns to point back up, and the rest of
+ * what the scroll says is read under it, smaller and quieter than what is shown, so that that
+ * is still what the page says first. Nothing is drawn about it: no frame, no rule. Where the
+ * open page is more than the window it is scrolled through.
  */
 .more {
   margin-top: clamp(0.9rem, 2.6vh, 1.5rem);
@@ -1455,7 +1766,7 @@ html.is-opening .stage__head::after {
 }
 
 .more__toggle:hover,
-.headline--opens:hover + .more > .more__toggle {
+.opens:hover + .more > .more__toggle {
   opacity: 1;
 }
 
@@ -1509,10 +1820,10 @@ html.is-opening .stage__head::after {
 
 /*
  * What is read there. It is not set as the paragraphs of an essay but as things said one after
- * another, each a statement of its own: in the middle of the page under the headline, to a short
+ * another, each a statement of its own: in the middle of the page under what is shown, to a short
  * measure, its lines of even length, with a clear breath between one statement and the next.
  * What matters in it is told apart by size and colour and by nothing drawn:
- *   a statement is in the ink of the night, a little quieter than the headline's;
+ *   a statement is in the ink of the night, a little quieter than what is shown over it;
  *   what a passage turns on (p.turn: a verdict, a question) is its punch: larger and a weight
  *     up, in the brightest the night has, close under the statement it answers and with more
  *     room after it; it comes on as a sign does, with a flicker;
@@ -1522,8 +1833,8 @@ html.is-opening .stage__head::after {
  *   a term where it is first said what it means is in gold;
  *   a quotation is in italic, and cool where the statements are warm: the green let down
  *     into the night's ink, with whose it is small and let out under it;
- *   the entries of the dictionary are each the term in small gold capitals between the brackets
- *     a Japanese dictionary sets a headword in (【 】), and what it means under it;
+ *   the entries of the dictionary are each the term in small gold capitals, let out, and what
+ *     it means under it;
  *   the refrain's two sayings are in the green and the gold, turn about;
  *   a paragraph too long to be a statement is said a sentence at a time (.sentence, which the
  *     script makes of it).
@@ -1647,7 +1958,7 @@ html.is-opening .stage__head::after {
   margin-right: 0;
 }
 
-/* lines that are not the headline: brighter than a statement and a little larger, and no more */
+/* lines that are held back: brighter than a statement and a little larger, and no more */
 .layer .more__text .step--lines {
   margin-top: 1.5em;
   margin-bottom: 1.5em;
@@ -1709,26 +2020,6 @@ html.is-opening .stage__head::after {
 }
 
 /* (what kind of thing it is stays whole: where the line has no room for it beside the term, it goes under it) */
-/* (the brackets are the reader's machine's own, as the seal's characters are) */
-.layer .more__text .entry dfn::before,
-.layer .more__text .entry dfn::after {
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif JP", "Songti SC", serif;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--night-sage);
-}
-
-.layer .more__text .entry dfn::before {
-  content: "【";
-  margin-right: 0.15em;
-}
-
-.layer .more__text .entry dfn::after {
-  content: "】";
-  /* (the tracking leaves room after the last letter already) */
-  margin-left: -0.05em;
-}
-
 .layer .more__text .entry__gloss {
   display: inline-block;
   font-size: 0.94em;
@@ -2065,7 +2356,8 @@ html.is-reading .toc {
   }
 }
 
-@media (min-width: 1560px) {
+/* (where the window is wide enough for them beside a note in the margin) */
+@media (min-width: 1800px) {
   .toc__name {
     display: inline;
     animation: none;
@@ -2111,37 +2403,45 @@ html.is-reading .toc {
   }
 }
 
-/*
- * A window with no margin to stand them in: the seal is written across, over the end of the heading's
- * line, and the numeral stands low at the left, fainter, where a page that is shut leaves room.
- */
-@media (max-width: 1000px) {
-  .stage__seal {
-    /* (over the end of the heading's line, clear of a name that runs as far as that) */
-    top: 0;
-    right: 0;
-    writing-mode: horizontal-tb;
-    font-size: 0.74rem;
-    letter-spacing: 0.34em;
+/* a narrow window: the links of a chain stand one under another, and the arrow between them points down */
+@media (max-width: 720px) {
+  .chain {
+    flex-direction: column;
+    align-items: center;
+    gap: 1.1rem;
   }
 
-  .stage__seal::after {
-    content: none;
+  .layer .chain > .card {
+    max-width: 100%;
+    font-size: 1.3em;
   }
 
-  .stage__ghost {
-    top: auto;
+  .chain__arrow {
+    width: 1px;
+    height: 2rem;
+    background: linear-gradient(180deg, transparent, var(--night-gold));
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  .chain__arrow::after {
     right: auto;
-    bottom: 3.6rem;
-    left: 0.06em;
-    margin-top: 0;
-    font-size: min(34vh, 58vw, 50vw / var(--span));
-    -webkit-text-stroke-color: color-mix(in srgb, var(--night-gold) 22%, transparent);
+    left: 50%;
+    top: auto;
+    bottom: 0;
+    margin: 0 0 0 -0.25rem;
+    rotate: 135deg;
   }
 
-  /* (and fainter still while a scroll is open, and its text is read across it) */
-  .stage.has-section.is-open .stage__ghost {
-    opacity: 0.4;
+  /* the opening is a dialogue of six lines: a little smaller, so that it is read without scrolling */
+  .layer--opening .epigraph {
+    font-size: 1.02em;
+    line-height: 1.38;
+  }
+
+  .layer--opening .retort {
+    margin-top: 1.2em;
+    font-size: 1.55em;
   }
 }
 
@@ -2204,12 +2504,21 @@ html.is-reading .toc {
     transition: none;
   }
 
+  /* nor does the opening's answer blink */
   .layer .more.is-open p.turn.said,
-  .stage.is-entering .stage__ghost,
-  .stage.is-entering .stage__seal,
+  .layer--opening.is-whole .retort,
   .stage.is-entering .stage__head::after,
   .stage.is-entering .stage__scan {
     animation: none;
+  }
+
+  .stage::before,
+  .stage__notes,
+  .stage__notes.is-in,
+  .layer .step--note,
+  .layer.is-in .step--note,
+  .layer.is-in .chain__arrow {
+    transition: opacity 340ms ease;
   }
 
   .peel.is-above,
