@@ -16,8 +16,11 @@
  * What a scroll shows:
  *   everything it says, in the middle of the window: a paragraph at the size of the text, and
  *     what is said a line at a time (.step--lines) large;
- *   more than one thing said a line at a time as a chain: side by side, the second lettered a
- *     moment after the first, with an arrow from the one to the other;
+ *   two things said a line at a time as a chain: side by side, the second lettered a moment
+ *     after the first, with an arrow from the one to the other;
+ *   more than two as an installation: all of them in the window together, each a plate hung on
+ *     one wall, lit one after another. A line of signs with no letter in it is noise, and does
+ *     not keep still; a line said again under itself is its echo;
  *   its notes (.step--note) in the margin, where the window has one, and otherwise under the
  *     rest. A note is not lettered and not carried with the scrolling: it is simply there;
  *   and where it has a fold in it (hr.step--fold), what follows the fold only when the reader
@@ -82,8 +85,11 @@
   const NEAR = 60;
   /* how much of the window the arrow moves a long page on by */
   const LEAF = 0.8;
-  /* how long after one link of a chain the next begins to be lettered */
+  /* how long after one link of a chain the next begins to be lettered (and one plate of an installation after the one before it, a little sooner) */
   const CHAIN = 950;
+  const HUNG = 0.8;
+  /* how often a line of noise changes, in an installation */
+  const NOISE = 140;
   /* how many letters a paragraph a scroll holds back may run to before it is said a sentence at a time */
   const LONG = 260;
 
@@ -320,7 +326,11 @@
           lines.push(copy);
           // lines that begin with a term alone are a card: what it is of, and then what it says
           const lead = copy.querySelector(":scope > p:first-child");
-          if (lead && lead.children.length === 1 && lead.firstElementChild.matches("dfn") && lead.textContent.trim() === lead.firstElementChild.textContent.trim()) copy.classList.add("card");
+          if (lead && lead.children.length === 1 && lead.firstElementChild.matches("dfn") && lead.textContent.trim() === lead.firstElementChild.textContent.trim()) {
+            copy.classList.add("card");
+            // (what it is of, in plain words: styles.css paints some plates of an installation by it)
+            copy.dataset.of = lead.textContent.trim().replace(/^\[|\]$/g, "").toLowerCase();
+          }
         }
         // pressed, what is shown opens what is under it, as the arrow does
         if (stop.held.length) {
@@ -331,8 +341,13 @@
       }
       // a scroll that is one paragraph is a beat: said in the middle of the window, as a line is
       if (!stop.essay && !stop.opening && stop.shown.length === 1 && plainStep(stop.shown[0])) flow.firstElementChild.classList.add("beat");
-      // more than one thing said a line at a time is a chain: side by side, each a card, with an arrow from one to the next
-      if (lines.length > 1) {
+      // more than two things said a line at a time are an installation: every one a plate on one wall
+      if (lines.length > 2) {
+        hang(lines);
+        el.classList.add("layer--wall");
+      }
+      // two are a chain: side by side, each a card, with an arrow from one to the next
+      else if (lines.length === 2) {
         const chain = make("div", "chain");
         lines[0].before(chain);
         lines.forEach((link, at) => {
@@ -385,6 +400,9 @@
       el.append(flow);
       const layer = layerOf(el, i);
       layer.box = box;
+      // (the noise of an installation: the words of it, which are kept changing while it is read)
+      layer.noise = [...flow.querySelectorAll(".glyphs .w, .w.glyphs")];
+      if (layer.noise.length) restless();
       // each section of an essay begins with a large capital: the first letter of its first paragraph, made a word of its own
       if (stop.essay)
         for (const head of flow.querySelectorAll(":scope > .essay__head")) {
@@ -393,6 +411,62 @@
           if (first && plainStep(first)) versal(layer, first);
         }
       return layer;
+    }
+
+    /**
+     * Hangs what a scroll says a line at a time as an installation: each a plate (a card) on one
+     * wall, where styles.css gives the first four their places. What is said with no term over it
+     * leads to the plate after it that has one, with an arrow between them. A plate is lit a
+     * little after the one before it. Of its lines, one that is signs and no letters is noise
+     * (.glyphs), and one said again straight under itself is an echo (.echo, --echo: which).
+     */
+    function hang(lines) {
+      const wall = make("div", "wall");
+      lines[0].before(wall);
+      lines.forEach((card, at) => {
+        card.classList.add("card", `wall__${"abcd"[at] || "more"}`);
+        if (at && !lines[at - 1].dataset.of && card.dataset.of) wall.append(make("span", "chain__arrow wall__arrow"));
+        card.dataset.link = (at * HUNG).toFixed(1);
+        card.style.setProperty("--late", card.dataset.link);
+        // its lines: each group of them, or itself where it is one group
+        for (const group of card.matches("p") ? [card] : card.querySelectorAll(":scope > p")) {
+          const rows = group.children.length && [...group.children].every((row) => row.matches("span")) ? [...group.children] : [group];
+          let again = 0;
+          rows.forEach((row, n) => {
+            const said = row.textContent.trim();
+            if (said.length > 3 && !/\p{L}/u.test(said)) row.classList.add("glyphs");
+            again = n && said === rows[n - 1].textContent.trim() ? again + 1 : 0;
+            if (again) {
+              row.classList.add("echo");
+              row.style.setProperty("--echo", again);
+            }
+          });
+        }
+        wall.append(card);
+      });
+    }
+
+    /**
+     * Keeps the noise of an installation from keeping still: while its scroll is the one read and
+     * its words are whole, two signs of a line of noise change places, again and again. The line
+     * is as long as it was, being made of the same signs. Not where motion is not wanted.
+     */
+    let unrest = 0;
+    function restless() {
+      if (unrest) return;
+      unrest = setInterval(() => {
+        if (still.matches || document.hidden || !live || !live.noise || !live.noise.length || live.chars || moving.has(live)) return;
+        for (const w of live.noise) {
+          const text = w.firstChild;
+          if (!text || text.nodeType !== Node.TEXT_NODE || w.childNodes.length !== 1) continue;
+          const signs = [...text.data];
+          if (signs.length < 2) continue;
+          const one = (Math.random() * signs.length) | 0;
+          const other = (one + 1 + ((Math.random() * (signs.length - 1)) | 0)) % signs.length;
+          [signs[one], signs[other]] = [signs[other], signs[one]];
+          text.data = signs.join("");
+        }
+      }, NOISE);
     }
 
     /**
