@@ -620,9 +620,19 @@ hr.chapter__head {
 }
 
 /* a scroll that is one paragraph is a beat: a sentence said in the middle of the page (an essay's paragraphs are read as paragraphs) */
-.chapter:not(.chapter--essay) > p.step:not([class*="step--"]) {
+.chapter:not(.chapter--essay) > p.step:not([class*="step--"]),
+.chapter:not(.chapter--essay) > div.step:not([class*="step--"]) {
   text-align: center;
   text-wrap: balance;
+}
+
+/* (its paragraphs in lines of a length, and what it turns on under it in the middle, not stepped in) */
+.chapter:not(.chapter--essay) > div.step:not([class*="step--"]) > p {
+  text-wrap: balance;
+}
+
+.chapter:not(.chapter--essay) > div.step:not([class*="step--"]) > p.turn {
+  padding-left: 0;
 }
 
 /*
@@ -1427,6 +1437,16 @@ html.is-interlude .stage::before {
 
 .layer .beat em {
   color: var(--night-bright);
+}
+
+/* what a beat turns on (a question, a verdict) is under it in the middle, in the brightest the night has */
+.layer .beat > p {
+  text-wrap: balance;
+}
+
+.layer .beat > p.turn {
+  margin-top: 0.8em;
+  padding-left: 0;
 }
 
 /* (pressed, what a scroll shows opens what is under it, as the arrow does) */
