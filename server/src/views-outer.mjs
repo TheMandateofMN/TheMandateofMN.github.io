@@ -65,7 +65,7 @@ const shelfHead = (shelf, unnamed = "") =>
 
 /* how a section is read, said under its name */
 const MANNER_HINTS = {
-  "": "Read a scroll at a time: each separation begins a new scroll, which stays until the reader scrolls on. Lines stand large and alone; a margin note stands beside what its scroll says; what comes after a fold waits until the reader presses for it.",
+  "": "Read a scroll at a time: each separation begins a new scroll, which stays until the reader scrolls on. A scroll may say a few things that belong together: they arrive in turn, and the lines they come to stand largest; a margin note stands beside the block it follows; what comes after a fold waits until the reader presses for it.",
   [INTERLUDE]: "An interlude: it has no number and no heading, and is read a scroll at a time on a darker ground. A name given to it is not shown; it is only how the interlude is told from another.",
   [ESSAY]: "An essay: it keeps its number and its heading, and is read as one page that scrolls as a page does, its margin notes beside it. It is not in the page's contents, and its separations do not stop the reader.",
 };

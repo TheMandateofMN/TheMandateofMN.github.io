@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=57" />
+    <link rel="stylesheet" href="styles.css?v=58" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=17"></script>
+    <script src="assets/manifesto.js?v=18"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -101,7 +101,10 @@
       is one thing said, and is set according to what it is:
         a paragraph (p.step), or a passage of several (a div.step with a p for each). Alone on a
           scroll it is a beat, said in the middle of the window. In a passage, a paragraph it
-          turns on (a verdict, a question) is p.turn, and is set apart;
+          turns on (a verdict, a question) is p.turn, and is set apart. A scroll that says
+          several things is a spread: each is lettered in its turn, a moment after the one
+          before it, a short paragraph larger than a long one, and the line they come to last
+          and largest, with an arrow down to it; a note is beside what it follows;
         what is said a line at a time (.step--lines): each <span> in it is a line of its own, and
           each p a group of them. It is set large: the line a section comes to. Where it begins
           with a term alone (a p that is one <dfn>), it is a card: heavy, at the left, the term
@@ -175,8 +178,6 @@
           <span>OUR SYSTEMS ARE <em>EATING</em> US</span>
         </p>
 
-        <hr class="step step--break" />
-
         <div class="step">
           <p>
             As society careens towards apocalypse, those responsible weep or speak brazenly of wiping out all human
@@ -188,8 +189,6 @@
         <hr class="step step--break" />
 
         <p class="step">The children of technocapital are… liberated.</p>
-
-        <hr class="step step--break" />
 
         <p class="step step--lines">
           <span>Numb, empty, adrift…</span>
@@ -221,15 +220,11 @@
           </p>
         </aside>
 
-        <hr class="step step--break" />
-
         <p class="step">Carcass-borns, we crave vitality, re/animation, to remember what it means to live…</p>
 
         <aside class="step step--note">
           <p>Generation Z is the first group of humans to be raised primarily by atheists.</p>
         </aside>
-
-        <hr class="step step--break" />
 
         <p class="step step--lines">Whoever feeds that hunger shapes the species.</p>
 
@@ -244,8 +239,6 @@
           <p>Capital is a metaphor for value, not value in and of itself.</p>
         </aside>
 
-        <hr class="step step--break" />
-
         <p class="step step--lines"><em>THIS IS OUR HOLY WAR</em></p>
 
         <hr class="step step--break" />
@@ -259,11 +252,7 @@
           <p>Life creates value, markets capture it.</p>
         </aside>
 
-        <hr class="step step--break" />
-
         <p class="step">Technocapital thinks it is winning (hearts and minds) but…</p>
-
-        <hr class="step step--break" />
 
         <p class="step step--lines"><em>BLIND ASSEMBLERS CANNOT BE SOVEREIGN MEN.</em></p>
 
@@ -283,8 +272,6 @@
           </p>
         </aside>
 
-        <hr class="step step--break" />
-
         <p class="step step--lines"><strong>THIS IS MERELY THE NEXT GENERATION IN THE GAME OF LIFE</strong></p>
       </section>
 
@@ -299,8 +286,6 @@
             <span>Discern the CONDITIONS OF our CREATION.</span>
           </p>
         </aside>
-
-        <hr class="step step--break" />
 
         <p class="step">The sleeper must awaken our biopolitical sovereignty.</p>
 
@@ -336,6 +321,12 @@
 
         <p class="step">The talented maiden now languishes in material and moral despair.</p>
 
+        <p class="step">Her judgement will be the great filter.</p>
+
+        <p class="step step--lines">
+          And as she develops she will, of course, be situated in proximity to power as the silent master of the arena.
+        </p>
+
         <hr class="step step--fold" />
 
         <p class="step">
@@ -344,20 +335,8 @@
           should be carried to the next generation.
         </p>
 
-        <hr class="step step--break" />
-
-        <p class="step">Her judgement will be the great filter.</p>
-
-        <hr class="step step--fold" />
-
         <p class="step">
           Together we will enter the negotiation process over the space of human potential, seeding new ways of life.
-        </p>
-
-        <hr class="step step--break" />
-
-        <p class="step step--lines">
-          And as she develops she will, of course, be situated in proximity to power as the silent master of the arena.
         </p>
 
         <hr class="step step--break" />
@@ -381,11 +360,7 @@
           </p>
         </aside>
 
-        <hr class="step step--break" />
-
         <p class="step step--lines">We call upon the Sisterhood to enter this world in service.</p>
-
-        <hr class="step step--break" />
 
         <p class="step step--lines">MAKE EVOLUTIONARY HISTORY</p>
       </section>
@@ -398,14 +373,10 @@
           <span>and compose our future.</span>
         </p>
 
-        <hr class="step step--break" />
-
         <p class="step">
           As I ask around me what people think the purpose or nature of art, beauty, and the like is, I realize many
           have forgotten.
         </p>
-
-        <hr class="step step--break" />
 
         <p class="step">
           Either we have simply forgotten, or we cannot summon the personal or political will to install any updates or
@@ -430,6 +401,12 @@
           concubines, advise, and stay politically awake a few levels below scrutiny.
         </p>
 
+        <p class="step">Soft power, not hard.</p>
+
+        <aside class="step step--note">
+          <p>Beautiful ideas always win.</p>
+        </aside>
+
         <hr class="step step--fold" />
 
         <blockquote class="step step--quote">
@@ -444,16 +421,6 @@
           Spiritual, social, cultural, and theological methods can move much faster than legal ones, though they are
           more unwieldy.
         </p>
-
-        <hr class="step step--break" />
-
-        <p class="step">Soft power, not hard.</p>
-
-        <aside class="step step--note">
-          <p>Beautiful ideas always win.</p>
-        </aside>
-
-        <hr class="step step--fold" />
 
         <div class="step">
           <p>The idea or concept of democracy is more beautiful to most humans than the idea of authoritarianism.</p>
