@@ -10,7 +10,7 @@
  * script (public/outer.js) adds dragging a block to where it belongs.
  */
 
-import { blocksOf, BREAK, called, FOLD, HINTS, kindName, KINDS, MOST, OPENING, OPENING_KINDS, parts, shelves, silent } from "./outer-draft.mjs";
+import { blocksOf, BREAK, called, ESSAY, FOLD, HINTS, INTERLUDE, kindName, KINDS, MANNERS, MOST, OPENING, OPENING_KINDS, parts, shelves, silent } from "./outer-draft.mjs";
 import { inlineHtml } from "./outer-page.mjs";
 import { escapeHtml, timeTag } from "./render.mjs";
 import { csrfField, html, may, notice, page, plural, raw } from "./views.mjs";
@@ -36,6 +36,9 @@ export function shown(given, text) {
     return html`<div class="outer-said outer-said--passage">${taken.map((each) => html`<p ${each.turn && raw('class="outer-said__turn"')}>${words(each.text)}</p>`)}</div>`;
   if (kind === "lines") return html`<div class="outer-said outer-said--lines">${taken.map((group) => html`<p>${rows(group)}</p>`)}</div>`;
   if (kind === "refrain") return html`<p class="outer-said outer-said--refrain">${rows(taken)}</p>`;
+  // a margin note is set aside, as the page sets it aside: small, or at the size of the text
+  if (kind === "note")
+    return html`<aside class="outer-said outer-said--note ${taken.full && "outer-said--full"}">${taken.groups.map((group) => html`<p>${rows(group)}</p>`)}</aside>`;
   if (kind === "quote")
     return html`<blockquote class="outer-said outer-said--quote">
       ${taken.paragraphs.map((each) => html`<p>${words(each)}</p>`)} ${taken.whose && html`<footer>— ${words(taken.whose)}</footer>`}
@@ -51,6 +54,21 @@ export function shown(given, text) {
     </dl>`;
   return html`<p class="outer-said">${text}</p>`;
 }
+
+/* what a section is called at the head of it: its number and name, or that it is an interlude, which has no number */
+const shelfHead = (shelf, unnamed = "") =>
+  shelf.key === OPENING
+    ? "Opening"
+    : shelf.manner === INTERLUDE
+      ? html`<span class="outer-shelf__manner">Interlude</span>${shelf.name && html` ${shelf.name}`}`
+      : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name || unnamed}${shelf.manner === ESSAY && html` <span class="outer-shelf__manner">Essay</span>`}`;
+
+/* how a section is read, said under its name */
+const MANNER_HINTS = {
+  "": "Read a scroll at a time: each separation begins a new scroll, which stays until the reader scrolls on. Lines stand large and alone; a margin note stands beside what its scroll says; what comes after a fold waits until the reader presses for it.",
+  [INTERLUDE]: "An interlude: it has no number and no heading, and is read a scroll at a time on a darker ground. A name given to it is not shown; it is only how the interlude is told from another.",
+  [ESSAY]: "An essay: it keeps its number and its heading, and is read as one page that scrolls as a page does, its margin notes beside it. It is not in the page's contents, and its separations do not stop the reader.",
+};
 
 const kindSelect = (id, chosen, kinds = KINDS, name = "kind") => html`<select id="${id}" name="${name}">
   ${kinds.map(([key, label]) => html`<option value="${key}" ${key === chosen && raw("selected")}>${label}</option>`)}
@@ -143,8 +161,8 @@ const sayForm = (session, on, id) => html`<form class="outer-form" method="post"
  * can be done. Everyone can comment on it and suggest other words for it. Those who edit can
  * reword it or say it is another kind of thing, move it a place up or down (or drag it, by the
  * handle the page's script shows), take it out, and put a separation after it, so that what
- * follows it in its section is a scroll of its own, or a fold, so that on a scroll with no
- * headline what follows it waits to be asked for. A separation is a block too, and so is a fold, which says
+ * follows it in its section is a scroll of its own, or a fold, so that what follows it on its
+ * scroll waits to be pressed for. A separation is a block too, and so is a fold, which says
  * nothing: it is moved and taken out, and no words are suggested for it. `typed` is what was
  * typed for this block and could not be kept, to be shown again in the form it was typed in.
  */
@@ -188,9 +206,9 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
       html`<details class="outer-tool" name="${tools}" ${mine?.form === "edit" && raw("open")}>
         <summary>Edit</summary>
         ${apart === BREAK
-          ? html`<p class="hint">A separation: the landing page shows a section a scroll at a time, and what follows this, as far as the next separation, is a scroll of its own: the first Lines on it as its headline, and the rest under that once the reader scrolls on. Move it to where one scroll should end, or take it out to join the two.</p>`
+          ? html`<p class="hint">A separation: the landing page shows a section a scroll at a time, and what follows this, as far as the next separation, is a scroll of its own, which stays until the reader scrolls on. Move it to where one scroll should end, or take it out to join the two.</p>`
           : apart === FOLD
-          ? html`<p class="hint">A fold: on a scroll that has no Lines to be its headline, what follows this is held back until the reader scrolls on. Where the scroll has a headline, everything else on it is held back already, and this changes nothing. Move it to under what is to be seen first, or take it out.</p>`
+          ? html`<p class="hint">A fold: what follows this on its scroll is held back until the reader presses for it (a small arrow under what is shown), and stays open after. Scrolling does not open it. Move it to under what is to be seen first, or take it out.</p>`
           : fixed
           ? html`<p class="hint">This is kept as it is written on the landing page, which the draft has no kind for. It can be moved or taken out, and is reworded in the page itself.</p>`
           : html`<form class="outer-form" method="post" action="/outer/blocks/${block.key}/edit">
@@ -220,7 +238,7 @@ function blockItem({ session, block, shelf, doc, notes, edits, typed }) {
           html`<form method="post" action="/outer/blocks">
             ${csrfField(session)}<input type="hidden" name="section" value="${shelf.key}" /><input type="hidden" name="kind" value="${FOLD}" />
             <input type="hidden" name="after" value="${block.key}" />
-            <button class="link link--quiet" type="submit" title="On a scroll with no Lines to be its headline, what follows this is held back until the reader scrolls on">Fold after this</button>
+            <button class="link link--quiet" type="submit" title="What follows this on its scroll is held back until the reader presses for it">Fold after this</button>
           </form>`}
           <form method="post" action="/outer/blocks/${block.key}/remove">
             ${csrfField(session)}
@@ -266,10 +284,10 @@ function shelfPart({ session, shelf, doc, about, edits, typed }) {
   };
   return html`<section class="outer-shelf" id="shelf-${id}" data-shelf="${shelf.key}">
     <header class="outer-shelf__head">
-      <h2 class="outer-shelf__name">${first ? "Opening" : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name || html`<span class="outer-shelf__unnamed">No name</span>`}`}</h2>
+      <h2 class="outer-shelf__name">${shelfHead(shelf, html`<span class="outer-shelf__unnamed">No name</span>`)}</h2>
       ${first
-        ? html`<p class="hint">The scroll under the first page, alone in the window: a line, or a quotation and the line that answers it.</p>`
-        : html`<p class="hint">Read a scroll at a time. The first Lines on a scroll are its headline; the rest of what stands between two separations opens out under it when the reader scrolls on.</p>`}
+        ? html`<p class="hint">The scroll under the first page, alone in the window: a line, or a quotation and the line that answers it. A quotation of several paragraphs is set as voices answering one another.</p>`
+        : html`<p class="hint">${MANNER_HINTS[shelf.manner] ?? MANNER_HINTS[""]}</p>`}
     </header>
     <ol class="outer-blocks" data-blocks>
       ${shelf.blocks.map((block) => blockItem({ session, block, shelf, doc, notes: about.get(block.key) ?? [], edits, typed }))}
@@ -291,6 +309,11 @@ function shelfPart({ session, shelf, doc, about, edits, typed }) {
           ${csrfField(session)}
           <label for="name-${id}">Name (it may have none)</label>
           <input id="name-${id}" name="name" maxlength="${MOST.name}" value="${mine?.form === "section" ? mine.text : shelf.name}" autocomplete="off" />
+          <label for="manner-${id}">Read as</label>
+          <select id="manner-${id}" name="manner">
+            ${MANNERS.map(([key, label]) => html`<option value="${key}" ${key === (mine?.form === "section" && mine.manner !== undefined ? mine.manner : shelf.manner) && raw("selected")}>${label}</option>`)}
+          </select>
+          <p class="hint">A section has a number and is read a scroll at a time. An interlude has neither number nor heading. An essay keeps both and is read as one page, outside the page's contents.</p>
           <button class="button button--small" type="submit">Save</button>
         </form>
         <div class="outer-tool__more">
@@ -499,7 +522,7 @@ export function outerVersionPage({ session, version, latest, published, changed,
             html`<section class="outer-shelf">
               <header class="outer-shelf__head">
                 <h2 class="outer-shelf__name">
-                  ${shelf.key === OPENING ? "Opening" : html`<span class="outer-shelf__numeral">${shelf.number}.</span> ${shelf.name}`}
+                  ${shelfHead(shelf)}
                 </h2>
               </header>
               <ol class="outer-blocks">

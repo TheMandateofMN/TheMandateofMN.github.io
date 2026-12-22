@@ -20,7 +20,7 @@ import { config } from "./config.mjs";
 import { outerDraft } from "./db.mjs";
 import { field, form, may, member, NOT_FOUND, numericId, text } from "./gate.mjs";
 import { HttpError, redirect, send, sendAs, sendJson, wantsJson } from "./http.mjs";
-import { addBlock, addSection, aSilent, brief, changes, DraftError, editBlock, KINDS, MOST, moveBlock, nudgeBlock, nudgeSection, OPENING, place, problem, removeBlock, removeSection, renameSection, shelves, silent, SILENT_KINDS, tidy } from "./outer-draft.mjs";
+import { addBlock, addSection, aSilent, brief, changes, DraftError, editBlock, KINDS, mannerSection, MOST, moveBlock, nudgeBlock, nudgeSection, OPENING, place, problem, removeBlock, removeSection, renameSection, shelves, silent, SILENT_KINDS, tidy } from "./outer-draft.mjs";
 import { change, gathered, landingPage, restore, revise, take } from "./outer-keep.mjs";
 import { scribes } from "./permissions.mjs";
 import { MOST_SAID, outerHistoryPage, outerPage, outerVersionPage } from "./views-outer.mjs";
@@ -188,7 +188,21 @@ export function outerRoutes(router) {
 
   router.post("/outer/sections/:key/edit", editors, form, (ctx) => {
     const key = ctx.params.key;
-    done(ctx, () => change((doc) => renameSection(doc, key, field(ctx, "name")), by(ctx)), { hash: `shelf-${key}`, typed: { key, form: "section", text: field(ctx, "name") } });
+    const name = field(ctx, "name");
+    // (a form that says nothing of how the section is read, as an earlier page's does not, leaves that as it is)
+    const manner = ctx.form.has("manner") ? field(ctx, "manner") : null;
+    done(
+      ctx,
+      () =>
+        change((doc) => {
+          const named = renameSection(doc, key, name);
+          if (manner === null) return named;
+          // one version for both: what it is called, and how it is read
+          const read = mannerSection(named.doc, key, manner);
+          return { doc: read.doc, summary: [named.summary, read.summary].filter(Boolean).join(" ") };
+        }, by(ctx)),
+      { hash: `shelf-${key}`, typed: { key, form: "section", text: name, ...(manner === null ? {} : { manner }) } }
+    );
   });
 
   router.post("/outer/sections/:key/nudge", editors, form, (ctx) => {

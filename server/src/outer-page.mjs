@@ -31,7 +31,7 @@
  * that was known.
  */
 
-import { BREAK, DraftError, FOLD, inline, parts, SILENT_KINDS, sound } from "./outer-draft.mjs";
+import { BREAK, DraftError, ESSAY, FOLD, inline, INTERLUDE, parts, SILENT_KINDS, sound } from "./outer-draft.mjs";
 
 const WIDTH = 120;
 const MARK = { opening: "draft:opening", sections: "draft:sections" };
@@ -76,7 +76,7 @@ function step(block, pad, tenet) {
   if (block.kind === "raw") return raw(pad, taken);
   // a separation: where one scroll of the section ends and the next begins
   if (block.kind === BREAK) return [`${pad}<hr class="step step--break" />`];
-  // a fold: on a scroll with no headline, what follows it is held back until the reader asks for it
+  // a fold: what follows it on its scroll is held back until the reader presses for it
   if (block.kind === FOLD) return [`${pad}<hr class="step step--fold" />`];
   if (block.kind === "passage") {
     if (taken.length === 1 && !taken[0].turn) return element(pad, '<p class="step">', inlineHtml(taken[0].text), "</p>");
@@ -86,6 +86,9 @@ function step(block, pad, tenet) {
     if (taken.length === 1) return group(pad, '<p class="step step--lines">', taken[0], "</p>");
     return [`${pad}<div class="step step--lines">`, ...taken.flatMap((rows) => group(`${pad}  `, "<p>", rows, "</p>")), `${pad}</div>`];
   }
+  // a margin note: its lines as those of `lines` are, in an aside
+  if (block.kind === "note")
+    return [`${pad}<aside class="step step--note${taken.full ? " step--full" : ""}">`, ...taken.groups.flatMap((rows) => group(`${pad}  `, "<p>", rows, "</p>")), `${pad}</aside>`];
   if (block.kind === "refrain")
     return element(pad, '<p class="step step--refrain">', taken.map((row) => `<span>${inlineHtml(row)}</span>`).join(" "), "</p>");
   if (block.kind === "quote")
@@ -148,21 +151,37 @@ export function roman(n) {
   return said;
 }
 
+/**
+ * How a section opens, and its head. A section is numbered by its place among those that are
+ * numbered, and its head is its numeral and name. An interlude has no number: its head is a
+ * rule, which says nothing (it is what the page stops at for the interlude's first scroll), and a
+ * name it has is only said to whatever reads the page aloud. An essay is written as a section is,
+ * and says that it is one.
+ */
+function opened(section, number, pad) {
+  const manner = section.manner ?? "";
+  if (manner === INTERLUDE)
+    return [`${pad}<section class="chapter chapter--interlude"${section.name ? ` aria-label="${escaped(section.name).replace(/"/g, "&quot;")}"` : ""}>`, `${pad}  <hr class="chapter__head" />`];
+  return [
+    `${pad}<section class="chapter${manner ? ` chapter--${manner}` : ""}" id="section-${number}">`,
+    `${pad}  <h2 class="chapter__head">${[`<span class="chapter__number">${roman(number)}.</span>`, section.name && `<span class="chapter__name">${escaped(section.name)}</span>`].filter(Boolean).join(" ")}</h2>`,
+  ];
+}
+
 export function written(doc, { openingPad = "          ", sectionsPad = "      " } = {}) {
   let tenet = 0;
+  let number = 0;
   const opening = apart(doc.opening.blocks.map((block) => [...noted(block, openingPad), ...opener(block, openingPad)]));
   const sections = apart(
-    doc.sections.map((section, i) => [
-      ...noted(section, sectionsPad),
-      `${sectionsPad}<section class="chapter" id="section-${i + 1}">`,
-      ...apart([
-        [
-          `${sectionsPad}  <h2 class="chapter__head">${[`<span class="chapter__number">${roman(i + 1)}.</span>`, section.name && `<span class="chapter__name">${escaped(section.name)}</span>`].filter(Boolean).join(" ")}</h2>`,
-        ],
-        ...section.blocks.map((block) => [...noted(block, `${sectionsPad}  `), ...step(block, `${sectionsPad}  `, block.kind === "tenet" ? ++tenet : 0)]),
-      ]),
-      `${sectionsPad}</section>`,
-    ])
+    doc.sections.map((section) => {
+      const [open, head] = opened(section, (section.manner ?? "") === INTERLUDE ? 0 : ++number, sectionsPad);
+      return [
+        ...noted(section, sectionsPad),
+        open,
+        ...apart([[head], ...section.blocks.map((block) => [...noted(block, `${sectionsPad}  `), ...step(block, `${sectionsPad}  `, block.kind === "tenet" ? ++tenet : 0)])]),
+        `${sectionsPad}</section>`,
+      ];
+    })
   );
   return { opening: opening.join("\n"), sections: sections.join("\n") };
 }
@@ -290,8 +309,10 @@ function block(node) {
   const named = classes(node);
   if (!named.includes("step")) unfit();
   const variant = named.filter((name) => name !== "step");
-  if (variant.length > 1) unfit();
-  const kind = variant[0] ?? "";
+  // (a margin note may say as well that it is set at the size of the text)
+  const full = variant.length === 2 && variant.includes("step--note") && variant.includes("step--full");
+  if (variant.length > 1 && !full) unfit();
+  const kind = full ? "step--note" : (variant[0] ?? "");
   plainly(node, named, kind === "step--tenet" ? ["id"] : []);
   if (kind === "") {
     if (node.tag === "p") return { kind: "passage", text: words(node) };
@@ -308,6 +329,11 @@ function block(node) {
     if (node.tag === "p") return { kind: "lines", text: rowsOf(node).join("\n") };
     if (node.tag !== "div") unfit();
     return { kind: "lines", text: kids(node).map((each) => rowsOf(plainly(each.tag === "p" ? each : unfit())).join("\n")).join("\n\n") };
+  }
+  if (kind === "step--note" && node.tag === "aside") {
+    const groups = kids(node).map((each) => rowsOf(plainly(each.tag === "p" ? each : unfit())).join("\n"));
+    if (!groups.length) unfit();
+    return { kind: "note", text: `${full ? "> " : ""}${groups.join("\n\n")}` };
   }
   if (kind === "step--break" && node.tag === "hr") return { kind: BREAK, text: "" };
   if (kind === "step--fold" && node.tag === "hr") return { kind: FOLD, text: "" };
@@ -342,7 +368,7 @@ function block(node) {
 }
 
 /** a thing of the opening as a block of the draft */
-function opened(node) {
+function opens(node) {
   if (is(node, "blockquote", "epigraph")) return { kind: "quote", text: QUOTED(plainly(node, ["epigraph"])) };
   if (is(node, "p", "retort")) return { kind: "lines", text: rowsOf(plainly(node, ["retort"])).join("\n") };
   return unfit();
@@ -420,7 +446,7 @@ const afterCover = (manifesto) => manifesto.children.slice(manifesto.children.fi
  */
 export function read(source) {
   const { opening, manifesto } = places(source);
-  const doc = { opening: { blocks: blocks(source, afterWord(opening), opened) }, sections: [] };
+  const doc = { opening: { blocks: blocks(source, afterWord(opening), opens) }, sections: [] };
   let note = [];
   let stray = [];
   for (const node of afterCover(manifesto)) {
@@ -432,10 +458,18 @@ export function read(source) {
     if (node.tag && is(node, "section", "chapter")) {
       const inside = node.children.slice();
       const head = inside.findIndex((child) => child.tag && classes(child).includes("chapter__head"));
-      // the head says the section's name; its numeral is its place (written in roman numerals), and is not kept
-      const name = head === -1 ? "" : (first(inside[head], (child) => classes(child).includes("chapter__name"))?.children ?? []).map((child) => decoded(child.text ?? "")).join("");
+      // how it is read: as an interlude or an essay where it says so, and otherwise as a section
+      const manner = classes(node).includes("chapter--interlude") ? INTERLUDE : classes(node).includes("chapter--essay") ? ESSAY : "";
+      // the head says the section's name; its numeral is its place (written in roman numerals), and is not kept.
+      // An interlude's head is a rule, and what it is known by is said on the section itself
+      const name =
+        manner === INTERLUDE
+          ? (node.attrs["aria-label"] ?? "")
+          : head === -1
+            ? ""
+            : (first(inside[head], (child) => classes(child).includes("chapter__name"))?.children ?? []).map((child) => decoded(child.text ?? "")).join("");
       if (head !== -1) inside.splice(head, 1);
-      const section = { name: name.replace(/\s+/g, " ").trim(), blocks: blocks(source, inside, block) };
+      const section = { name: name.replace(/\s+/g, " ").trim(), ...(manner && { manner }), blocks: blocks(source, inside, block) };
       if (note.length) section.note = note.map((each) => each.comment).join(" ");
       note = [];
       doc.sections.push(section);

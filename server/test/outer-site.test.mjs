@@ -248,6 +248,72 @@ test("sections are added, named, moved, and taken out only when empty", () => {
   assert.equal(draft.removeSection(doc, made.key).summary, "Took out section 3 (Coda), which was empty.");
 });
 
+/* a draft whose sections are read in each of the three ways, with margin notes in it */
+const mannered = () => ({
+  opening: { blocks: [{ kind: "lines", text: "But we are not men." }] },
+  sections: [
+    { name: "One", blocks: [{ kind: "passage", text: "A thing said." }, { kind: "note", text: "Small, in the margin.\nOn two lines." }, { kind: "note", text: "> Hence a sisterhood:\n\na school." }] },
+    { name: "", manner: "interlude", blocks: [{ kind: "quote", text: "“A star.”\n\n— Someone Old" }] },
+    { name: "Two", blocks: [{ kind: "lines", text: "A line." }] },
+    { name: "Aside", manner: "interlude", blocks: [{ kind: "passage", text: "Soft power, not hard." }] },
+    { name: "Three", manner: "essay", blocks: [{ kind: "passage", text: "An essay begins." }] },
+  ],
+});
+
+test("a margin note is lines set aside, small or at the size of the text; it says something, and is not of the opening", () => {
+  const doc = draft.sound(mannered());
+  const [, small, full] = doc.sections[0].blocks;
+  assert.deepEqual(draft.parts("note", small.text), { full: false, groups: [["Small, in the margin.", "On two lines."]] });
+  assert.deepEqual(draft.parts("note", full.text), { full: true, groups: [["Hence a sisterhood:"], ["a school."]] });
+  assert.ok(draft.problem("note", ""), "a note with nothing in it is refused");
+  assert.ok(draft.problem("note", ">"), "and one that only asks to be large");
+  assert.ok(!draft.problem("note", "Beautiful ideas always win."));
+  assert.ok(draft.KINDS.some(([key]) => key === "note") && !draft.OPENING_KINDS.includes("note"));
+  assert.throws(() => draft.addBlock(doc, { kind: "note", text: "Beside the first page.", section: "opening" }), draft.DraftError);
+  const added = draft.addBlock(doc, { kind: "note", text: "Life creates value, markets capture it.", section: doc.sections[2].key });
+  assert.match(added.summary, /^Added margin note “Life creates value, markets capture it\.” in section 2 \(Two\)/);
+});
+
+test("a section is read as a numbered section, an interlude or an essay: an interlude has no number, and the others are numbered past it", () => {
+  const doc = draft.sound(mannered());
+  const [one, first, two, second, three] = doc.sections.map((each) => each.key);
+  assert.deepEqual(
+    draft.shelves(doc).slice(1).map((shelf) => [shelf.number, shelf.manner, draft.shelfName(shelf)]),
+    [
+      [1, "", "section 1 (One)"],
+      [0, "interlude", "the interlude after section 1"],
+      [2, "", "section 2 (Two)"],
+      [0, "interlude", "the interlude after section 2 (Aside)"],
+      [3, "essay", "section 3 (Three)"],
+    ]
+  );
+  // handed in again it is what it was, and a section read the common way says nothing of how
+  assert.deepEqual(draft.sound(doc), doc);
+  assert.ok(!("manner" in doc.sections[0]) && doc.sections[1].manner === "interlude" && doc.sections[4].manner === "essay");
+  assert.throws(() => draft.sound({ sections: [{ name: "A", manner: "poem", blocks: [] }] }), draft.DraftError);
+
+  // how one is read is changed as a change of its own, which keeps everything in it
+  const essay = draft.mannerSection(doc, two, "essay");
+  assert.equal(essay.summary, "Section 2 (Two) is now an essay: it is read as one page, and is not in the page's contents.");
+  assert.deepEqual(essay.doc.sections[2].blocks, doc.sections[2].blocks);
+  assert.equal(draft.mannerSection(doc, two, "").summary, "", "what it already is changes nothing");
+  assert.equal(draft.mannerSection(doc, first, "").summary, "The interlude after section 1 is now a numbered section, read a scroll at a time.");
+  assert.equal(draft.mannerSection(doc, three, "interlude").summary, "Section 3 (Three) is now an interlude: it has no number and no heading.");
+  assert.throws(() => draft.mannerSection(doc, one, "poem"), draft.DraftError);
+  assert.throws(() => draft.mannerSection(doc, "s999", "essay"), draft.DraftError);
+  assert.deepEqual(draft.changes(doc, essay.doc).map((each) => `${each.type} ${each.key} ${each.was}>${each.now}`), [`section-manner ${two} >essay`]);
+
+  // an interlude is spoken of by where it stands
+  assert.equal(draft.addSection(doc, { name: "Coda", manner: "interlude" }).summary, "Added the interlude after section 3 (Coda).");
+  assert.equal(draft.renameSection(doc, second, "").summary, "Took the name “Aside” off the interlude after section 2.");
+  assert.equal(draft.nudgeSection(doc, second, -1).summary, "Moved the interlude after section 2 (Aside) up: it is now the interlude after section 1.");
+
+  // and the brief says of each what it is
+  const brief = draft.brief(draft.exported({ latest: { n: 1, doc, created_at: "2026-01-01T00:00:00.000Z", made_by: "a test", summary: "Drafted." } }));
+  assert.ok(brief.includes(`### 1. One (key: ${one})`) && brief.includes(`(key: ${first})`) && brief.includes(`### 3. Three, an essay (key: ${three})`), brief);
+  assert.ok(/^### Interlude.*\(key: /m.test(brief) && brief.includes("- note: a margin note"));
+});
+
 test("what changed between two versions is told block by block", () => {
   const before = draft.sound(small());
   let doc = draft.editBlock(before, "b2", { text: "But we are not *men*." }).doc;
@@ -395,6 +461,27 @@ test("a draft of every kind is written as the page's own elements and read back 
   assert.deepEqual(back, doc);
   // a page with no opening or no manifesto is not one this writes into
   assert.throws(() => onPage.read("<html><body><p>Not the landing page.</p></body></html>"), draft.DraftError);
+});
+
+test("interludes, an essay and margin notes are written as the page's own elements, numbered past the interludes, and read back as they were", () => {
+  const doc = draft.sound(mannered());
+  const out = onPage.applied(landing, doc, { version: 4 });
+  const sections = out.slice(out.indexOf("<!-- draft:sections"), out.indexOf("<!-- /draft:sections"));
+  // an interlude has no number, no heading and no place to be linked to; its name, if it has one, is only said to what reads the page aloud
+  assert.equal(sections.split('<section class="chapter chapter--interlude">').length, 2);
+  assert.equal(sections.split('<section class="chapter chapter--interlude" aria-label="Aside">').length, 2);
+  assert.equal(sections.split('<hr class="chapter__head" />').length, 3);
+  assert.ok(sections.includes('<section class="chapter" id="section-2">') && sections.includes('<span class="chapter__number">II.</span> <span class="chapter__name">Two</span>'));
+  assert.ok(sections.includes('<section class="chapter chapter--essay" id="section-3">') && sections.includes('<span class="chapter__number">III.</span> <span class="chapter__name">Three</span>'));
+  assert.ok(!sections.includes('id="section-4"') && sections.split("<h2 ").length === 4, "three sections have a heading, and two have none");
+  // a margin note is an aside, its lines as lines are written
+  assert.ok(sections.includes('<aside class="step step--note">') && sections.includes("<span>Small, in the margin.</span>"));
+  assert.ok(/<aside class="step step--note step--full">\s*<p>Hence a sisterhood:<\/p>\s*<p>a school\.<\/p>\s*<\/aside>/.test(sections));
+
+  const read = onPage.read(out).doc;
+  assert.ok(!draft.blocksOf(draft.sound(read)).some((block) => block.kind === "raw"), "all of it is of a kind the draft knows");
+  assert.deepEqual(draft.rekey(read, doc), doc);
+  assert.equal(onPage.applied(out, read, { version: 4 }), out, "and written again it is the same to the byte");
 });
 
 /* ---------------------------------------------------------- what is kept */
@@ -645,7 +732,7 @@ test("one who edits rewords, moves, adds and takes out through the page, each as
   // a separation is put after a block, so that what follows is a scroll of its own; no words are suggested for one
   const parted = /^\/outer#block-(b\d+)$/.exec(sentTo(await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })))[1];
   assert.deepEqual(latest().doc.sections[0].blocks.slice(0, 2).map((block) => block.kind), ["refrain", "break"]);
-  assert.match(latest().summary, /^Added a separation in section 1, after “We keep the fire\./);
+  assert.match(latest().summary, /^Added a separation in section 1(?: \([^)]*\))?, after “We keep the fire\./);
   assert.equal((await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })).status, 422, "there is one there already");
   assert.equal((await post("/outer/notes", "mira", { on: parted, kind: "suggestion", action: "reword", proposed: "Words." })).status, 422);
   assert.equal((await post(`/outer/blocks/${parted}/edit`, "edith", { kind: "lines", text: "Words." })).status, 422);
@@ -655,7 +742,7 @@ test("one who edits rewords, moves, adds and takes out through the page, each as
   // and a fold the same way, so that what follows on the scroll waits to be asked for
   const under = /^\/outer#block-(b\d+)$/.exec(sentTo(await post("/outer/blocks", "edith", { section: first.key, kind: "fold", after: key })))[1];
   assert.deepEqual(latest().doc.sections[0].blocks.slice(0, 2).map((block) => block.kind), ["refrain", "fold"]);
-  assert.match(latest().summary, /^Added a fold in section 1, after “We keep the fire\./);
+  assert.match(latest().summary, /^Added a fold in section 1(?: \([^)]*\))?, after “We keep the fire\./);
   assert.ok((await (await get("/outer", "mira")).text()).includes("What follows on this scroll waits to be asked for"));
   assert.equal((await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })).status, 422, "a separation does not stand beside it");
   const none = await post("/outer/notes", "mira", { on: under, kind: "suggestion", action: "reword", proposed: "Words." });
@@ -675,6 +762,25 @@ test("one who edits rewords, moves, adds and takes out through the page, each as
   const made = /^\/outer#shelf-(s\d+)$/.exec(sentTo(await post("/outer/sections", "edith", { name: "Coda" })))[1];
   sentTo(await post(`/outer/sections/${made}/edit`, "edith", { name: "Envoi" }));
   assert.equal(latest().doc.sections.at(-1).name, "Envoi");
+  // how it is read is said in the same form: an interlude, which the page then says it is, and a margin note in it is set aside
+  sentTo(await post(`/outer/sections/${made}/edit`, "edith", { name: "Envoi", manner: "interlude" }));
+  assert.equal(latest().doc.sections.at(-1).manner, "interlude");
+  assert.match(latest().summary, /is now an interlude: it has no number and no heading\.$/);
+  const aside = /^\/outer#block-(b\d+)$/.exec(sentTo(await post("/outer/blocks", "edith", { section: made, kind: "note", text: "> Beautiful ideas always win." })))[1];
+  const drafted = await (await get("/outer", "edith")).text();
+  assert.ok(drafted.includes('<span class="outer-shelf__manner">Interlude</span> Envoi') && /<aside class="outer-said outer-said--note outer-said--full">\s*<p>Beautiful ideas always win\.<\/p>/.test(drafted));
+  assert.ok(drafted.includes('<option value="interlude" selected>Interlude</option>'));
+  // a form that says nothing of how it is read leaves that as it is; one that asks for what there is not is refused
+  const was = latest().n;
+  sentTo(await post(`/outer/sections/${made}/edit`, "edith", { name: "Envoi" }));
+  assert.deepEqual([latest().n, latest().doc.sections.at(-1).manner], [was, "interlude"]);
+  assert.equal((await post(`/outer/sections/${made}/edit`, "edith", { name: "Envoi", manner: "poem" })).status, 422);
+  sentTo(await post(`/outer/sections/${made}/edit`, "edith", { name: "Coda", manner: "essay" }));
+  assert.deepEqual([latest().n, latest().doc.sections.at(-1).name, latest().doc.sections.at(-1).manner], [was + 1, "Coda", "essay"]);
+  assert.match(latest().summary, /^Named .* “Coda” \(it was “Envoi”\)\. .* is now an essay/);
+  sentTo(await post(`/outer/sections/${made}/edit`, "edith", { name: "Envoi", manner: "" }));
+  assert.ok(!("manner" in latest().doc.sections.at(-1)));
+  sentTo(await post(`/outer/blocks/${aside}/remove`, "edith"));
   sentTo(await post(`/outer/sections/${made}/nudge`, "edith", { way: "up" }));
   assert.equal(latest().doc.sections.at(-2).key, made);
   assert.equal((await post(`/outer/sections/${latest().doc.sections[0].key}/remove`, "edith")).status, 422, "a section with blocks in it stays");

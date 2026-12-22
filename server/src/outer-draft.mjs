@@ -8,9 +8,12 @@
  * list of blocks in the order they are said in, each block its kind and its
  * words as plain text. A section is read a scroll at a time, and a block
  * that says nothing, a separation, stands where one scroll of it ends and
- * the next begins. A scroll shows its headline, the first lines on it, and
- * holds the rest back until its reader scrolls on; on a scroll with no lines
- * another block that says nothing, a fold, stands over what is held so. Those who edit put the blocks in order and
+ * the next begins. A scroll shows all it says, unless another block that
+ * says nothing, a fold, stands in it: what follows the fold is held back
+ * until the reader presses for it. A note is set in the margin beside what
+ * its scroll says. A section may also be an interlude, which has no number
+ * and no heading and stands between sections, or an essay, which keeps its
+ * number and heading and is read as one page. Those who edit put the blocks in order and
  * word them; every member can say something of a block, or suggest other
  * words for it (src/routes-outer.mjs). Every change is kept as a version,
  * whole, so that any of them can be read again, compared and gone back to.
@@ -24,7 +27,7 @@
  *
  *   { format: 1, next: 41,
  *     opening:  { blocks: [Block] },                        what stands under the first page
- *     sections: [{ key: "s3", name: "Hestia", note, blocks: [Block] }] }
+ *     sections: [{ key: "s3", name: "Hestia", manner, note, blocks: [Block] }] }
  *   Block = { key: "b12", kind, text, note }
  *
  * A key is given once and never again to anything else (`next` is the number
@@ -32,7 +35,8 @@
  * block after it has been moved or reworded, and a version can be compared
  * with another block by block. `note` is a comment that stands over the block
  * in the page's source, where there is one: it is carried, and not shown on
- * the page.
+ * the page. `manner` is how a section is read, and is there only where it
+ * is not as a numbered section a scroll at a time: "interlude" or "essay".
  *
  * THE WORDS OF A BLOCK, by its kind (`text` is always plain text):
  *
@@ -48,14 +52,16 @@
  *            ("Biopolitics (population-level regulation):"), what it means on
  *            the lines under it, and an empty line before the next.
  *   refrain  a line said over and over: each saying on a line.
+ *   note     a margin note: lines, as of `lines`. It stands in the margin
+ *            beside what its scroll says, small, and is not moved by the
+ *            scrolling. One whose first line begins "> " is set at the size
+ *            of the text.
  *   break    a separation: no words. What follows it in its section, as far
- *            as the next, is shown as a scroll of its own: the first lines
- *            on it as its headline, and the rest under that once the reader
- *            scrolls on. It is added after a block and moved like one, and
- *            is not reworded.
- *   fold     no words either. On a scroll that has no lines to be its
- *            headline, what follows the fold is what is held back; on one
- *            that has, it changes nothing. Added and moved as a separation is.
+ *            as the next, is shown as a scroll of its own. It is added after
+ *            a block and moved like one, and is not reworded.
+ *   fold     no words either. What follows it on its scroll is held back
+ *            until the reader presses for it. Added and moved as a
+ *            separation is.
  *   raw      something of the page this has no kind for, kept as the HTML it
  *            is. It can be moved, and is not made or reworded here.
  *
@@ -80,11 +86,24 @@ export const KINDS = [
   ["tenet", "Tenet"],
   ["lexicon", "Terms"],
   ["refrain", "Refrain"],
+  ["note", "Margin note"],
+];
+
+/* how a section is read. As a section: numbered and named, a scroll at a time (which is not written down). As an
+   interlude: with no number and no heading, between sections, a scroll at a time all the same; a name it is given is
+   only what it is known by here, and the page does not show it. As an essay: numbered and named, but read as one page
+   with no stops in it, and left out of the page's contents */
+export const INTERLUDE = "interlude";
+export const ESSAY = "essay";
+export const MANNERS = [
+  ["", "Section"],
+  [INTERLUDE, "Interlude"],
+  [ESSAY, "Essay"],
 ];
 
 /* a separation: where one scroll of a section ends and the next begins */
 export const BREAK = "break";
-/* a fold: on a scroll with no headline, what follows it is held back until the reader asks for it */
+/* a fold: what follows it on its scroll is held back until the reader presses for it */
 export const FOLD = "fold";
 
 /* the kinds that say nothing, each with what it is called, how it is spoken of, and the landing page's own element for it */
@@ -118,6 +137,7 @@ export const HINTS = {
   tenet: "Its numeral and name on the first line (I. HESTIA!), then the lines of its charge.",
   lexicon: "For each term: the term and its gloss in brackets on one line, what it means under it, and an empty line before the next.",
   refrain: "Each saying of the line on a line of its own.",
+  note: "One line to a line, as of lines. It stands small in the margin; begin the first line with > to set it at the size of the text.",
 };
 
 /* the opening stands alone in the window under the first page, and holds only what it has a place for */
@@ -202,6 +222,7 @@ const GLOSS = /^(.*?\S)\s+(\(.*\):?)$/;
  *   tenet    { numeral, name, charge: [line] }   numeral is "" where it has none
  *   lexicon  [{ term, gloss, meaning }]          gloss is "" where it has none
  *   refrain  [line]
+ *   note     { full, groups: [[line]] }          full where it is set at the size of the text
  *   break    "", there being nothing it says, and the same of a fold
  *   raw      the HTML as it is
  */
@@ -217,6 +238,11 @@ export function parts(kind, text) {
     });
   if (kind === "lines") return runs.map((run) => run.map(line));
   if (kind === "refrain") return runs.flat().map(line);
+  if (kind === "note") {
+    const full = /^>/.test(runs[0]?.[0] ?? "");
+    if (full) runs[0][0] = runs[0][0].replace(/^>\s*/, "");
+    return { full, groups: runs.map((run) => run.filter(Boolean).map(line)).filter((run) => run.length) };
+  }
   if (kind === "quote") {
     const last = runs[runs.length - 1];
     let whose = "";
@@ -247,6 +273,7 @@ export function textOf(kind, taken) {
   if (kind === "passage") return taken.map((each) => (each.turn ? `> ${each.text}` : each.text)).join("\n\n");
   if (kind === "lines") return taken.map((run) => run.join("\n")).join("\n\n");
   if (kind === "refrain") return taken.join("\n");
+  if (kind === "note") return taken.groups.length ? `${taken.full ? "> " : ""}${taken.groups.map((run) => run.join("\n")).join("\n\n")}` : "";
   if (kind === "quote") return [...taken.paragraphs, ...(taken.whose ? [`— ${taken.whose}`] : [])].join("\n\n");
   if (kind === "tenet") return [[taken.numeral, taken.name].filter(Boolean).join(" "), ...taken.charge].join("\n");
   if (kind === "lexicon") return taken.map((each) => [[each.term, each.gloss].filter(Boolean).join(" "), each.meaning].filter(Boolean).join("\n")).join("\n\n");
@@ -275,6 +302,7 @@ export function problem(kind, text, where = "") {
   if (!plain(kept).trim()) return "Say what it is to say.";
   if (kept.length > MOST.text) return `Keep it under ${MOST.text} characters.`;
   const taken = parts(kind, kept);
+  if (kind === "note" && !taken.groups.length) return "Say what it is to say.";
   if (kind === "quote" && !taken.paragraphs.length) return "A quotation needs what is quoted as well as whose it is.";
   if (kind === "tenet" && !taken.name) return "A tenet needs its name on the first line.";
   if (kind === "lexicon" && taken.some((each) => !each.meaning)) return "Each term needs what it means on the line under it.";
@@ -287,14 +315,32 @@ export const emptyDraft = () => ({ format: FORMAT, next: 1, opening: { blocks: [
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
-/** every list of blocks there is, the opening's first: { key, name, number, blocks } */
-export const shelves = (doc) => [
-  { key: OPENING, name: "Opening", number: 0, blocks: doc.opening.blocks },
-  ...doc.sections.map((section, i) => ({ key: section.key, name: section.name, number: i + 1, blocks: section.blocks })),
-];
+/**
+ * Every list of blocks there is, the opening's first: { key, name, number, after, manner, blocks }.
+ * A section's number is its place among those that are numbered, which an interlude is not (its
+ * number is 0); `after` is how many numbered sections stand before it.
+ */
+export const shelves = (doc) => {
+  let n = 0;
+  return [
+    { key: OPENING, name: "Opening", number: 0, after: 0, manner: "", blocks: doc.opening.blocks },
+    ...doc.sections.map((section) => {
+      const manner = section.manner ?? "";
+      const after = n;
+      return { key: section.key, name: section.name, number: manner === INTERLUDE ? 0 : ++n, after, manner, blocks: section.blocks };
+    }),
+  ];
+};
+
+/** where a section is, said without its name: "section 3", "the interlude after section 3" */
+export const shelfPlace = (shelf) =>
+  shelf.key === OPENING ? "the opening" : shelf.manner === INTERLUDE ? (shelf.after ? `the interlude after section ${shelf.after}` : "the interlude before the first section") : `section ${shelf.number}`;
 
 /** what a section or the opening is called where it is spoken of */
-export const shelfName = (shelf) => (shelf.key === OPENING ? "the opening" : `section ${shelf.number}${shelf.name ? ` (${shelf.name})` : ""}`);
+export const shelfName = (shelf) => (shelf.key === OPENING ? "the opening" : `${shelfPlace(shelf)}${shelf.name ? ` (${shelf.name})` : ""}`);
+
+const shelfAt = (doc, key) => shelves(doc).find((shelf) => shelf.key === key);
+const capital = (said) => said[0].toUpperCase() + said.slice(1);
 
 /** where a block is: { shelf, index, block }, or undefined */
 export function place(doc, key) {
@@ -361,6 +407,9 @@ export function sound(given) {
   for (const each of given.sections) {
     if (!each || typeof each !== "object" || !Array.isArray(each.blocks)) throw new DraftError("A section is missing its blocks.");
     const section = { key: null, name: String(each.name ?? "").replace(/\s+/g, " ").trim().slice(0, MOST.name) };
+    const manner = String(each.manner ?? "");
+    if (!MANNERS.some(([key]) => key === manner)) throw new DraftError(`A section is read as a section, an interlude or an essay, and not as "${manner}".`);
+    if (manner) section.manner = manner;
     claim(each, "s", section);
     const note = tidyNote(each.note);
     if (note) section.note = note.slice(0, MOST.note);
@@ -627,15 +676,40 @@ const nameOf = (name) => {
 };
 
 /** a new section, with nothing in it yet, after the section `after` (or last of all) */
-export function addSection(before, { name = "", after = null } = {}) {
+export function addSection(before, { name = "", after = null, manner = "" } = {}) {
   const doc = copy(before);
   if (doc.sections.length >= MOST.sections) throw new DraftError(`A draft has at most ${MOST.sections} sections.`);
-  const section = { key: `s${doc.next++}`, name: nameOf(name), blocks: [] };
+  const section = { key: `s${doc.next++}`, name: nameOf(name), ...(mannerOf(manner) && { manner: mannerOf(manner) }), blocks: [] };
   const index = after === null ? doc.sections.length : after === OPENING || after === "" ? 0 : doc.sections.findIndex((each) => each.key === after) + 1;
   if (index === 0 && after !== OPENING && after !== "" && after !== null) throw new DraftError("The section it was to follow is not there any more.");
   doc.sections.splice(index, 0, section);
-  return { doc, key: section.key, summary: `Added section ${index + 1}${section.name ? ` (${section.name})` : ""}.` };
+  return { doc, key: section.key, summary: `Added ${shelfName(shelfAt(doc, section.key))}.` };
 }
+
+const mannerOf = (manner) => {
+  const said = String(manner ?? "");
+  if (!MANNERS.some(([key]) => key === said)) throw new DraftError("Choose how it is read: as a section, an interlude or an essay.");
+  return said;
+};
+
+/** says how a section is read: as a numbered section a scroll at a time (""), as an interlude, or as an essay */
+export function mannerSection(before, key, manner) {
+  const doc = copy(before);
+  const section = doc.sections.find((each) => each.key === key);
+  if (!section) throw new DraftError("That section is not in the draft any more.");
+  const to = mannerOf(manner);
+  if ((section.manner ?? "") === to) return { doc: before, summary: "" };
+  const was = shelfName(shelfAt(before, key));
+  if (to) section.manner = to;
+  else delete section.manner;
+  return { doc, summary: `${capital(was)} is now ${MANNER_SAID[to]}.` };
+}
+
+const MANNER_SAID = {
+  "": "a numbered section, read a scroll at a time",
+  [INTERLUDE]: "an interlude: it has no number and no heading",
+  [ESSAY]: "an essay: it is read as one page, and is not in the page's contents",
+};
 
 /** gives a section another name, or none */
 export function renameSection(before, key, name) {
@@ -646,7 +720,8 @@ export function renameSection(before, key, name) {
   const was = doc.sections[index].name;
   if (to === was) return { doc: before, summary: "" };
   doc.sections[index].name = to;
-  return { doc, summary: to ? `Named section ${index + 1} “${to}”${was ? ` (it was “${was}”)` : ""}.` : `Took the name “${was}” off section ${index + 1}.` };
+  const where = shelfPlace(shelfAt(doc, key));
+  return { doc, summary: to ? `Named ${where} “${to}”${was ? ` (it was “${was}”)` : ""}.` : `Took the name “${was}” off ${where}.` };
 }
 
 /** moves a section, with all that is in it, one place up or down */
@@ -658,7 +733,8 @@ export function nudgeSection(before, key, way) {
   if (to < 0 || to >= doc.sections.length) return { doc: before, summary: "" };
   const [section] = doc.sections.splice(index, 1);
   doc.sections.splice(to, 0, section);
-  return { doc, summary: `Moved section ${index + 1}${section.name ? ` (${section.name})` : ""} ${way < 0 ? "up" : "down"}: it is now section ${to + 1}.` };
+  const [was, now] = [shelfAt(before, key), shelfAt(doc, key)];
+  return { doc, summary: `Moved ${shelfName(was)} ${way < 0 ? "up" : "down"}${shelfPlace(was) === shelfPlace(now) ? "" : `: it is now ${shelfPlace(now)}`}.` };
 }
 
 /** takes a section out, which is done only to one with nothing in it: what it holds is moved or taken out first, a block at a time */
@@ -668,7 +744,7 @@ export function removeSection(before, key) {
   if (index === -1) throw new DraftError("That section is not in the draft any more.");
   const [section] = doc.sections.splice(index, 1);
   if (section.blocks.length) throw new DraftError("Only a section with nothing in it is taken out. Move what it holds, or take that out, first.");
-  return { doc, summary: `Took out section ${index + 1}${section.name ? ` (${section.name})` : ""}, which was empty.` };
+  return { doc, summary: `Took out ${shelfName(shelfAt(before, key))}, which was empty.` };
 }
 
 /* ------------------------------------------- what changed between two versions */
@@ -694,7 +770,7 @@ function inOrder(one, other) {
  * { type, key, ... } with `says`, the change in a sentence:
  *
  *   added, removed, reworded (`was`, `now`), kind (`was`, `now`), moved (`from`, `to`)
- *   section-added, section-removed, section-renamed, section-moved
+ *   section-added, section-removed, section-renamed, section-moved, section-manner (`was`, `now`)
  *
  * A block that was both moved and reworded is listed for each. Nothing, for two that say the same.
  */
@@ -714,16 +790,17 @@ export function changes(before, after) {
   );
   for (const [key, { section, index }] of sectionsAre) {
     const old = sectionsWere.get(key);
-    const label = `section ${index + 1}${section.name ? ` (${section.name})` : ""}`;
-    if (!old) out.push({ type: "section-added", key, says: sentence(`Added ${label}.`) });
+    const shelf = shelfAt(after, key);
+    if (!old) out.push({ type: "section-added", key, says: sentence(`Added ${shelfName(shelf)}.`) });
     else {
       if (old.section.name !== section.name)
-        out.push({ type: "section-renamed", key, was: old.section.name, now: section.name, says: sentence(`Section ${index + 1} is named “${section.name}”; it was “${old.section.name}”.`) });
-      if (!sectionStays.has(key)) out.push({ type: "section-moved", key, from: old.index + 1, to: index + 1, says: `What was section ${old.index + 1}${section.name ? ` (${section.name})` : ""} is now section ${index + 1}.` });
+        out.push({ type: "section-renamed", key, was: old.section.name, now: section.name, says: sentence(`${capital(shelfPlace(shelf))} is named “${section.name}”; it was “${old.section.name}”.`) });
+      if ((old.section.manner ?? "") !== (section.manner ?? ""))
+        out.push({ type: "section-manner", key, was: old.section.manner ?? "", now: section.manner ?? "", says: `${capital(shelfName(shelfAt(before, key)))} is now ${MANNER_SAID[section.manner ?? ""]}.` });
+      if (!sectionStays.has(key)) out.push({ type: "section-moved", key, from: old.index + 1, to: index + 1, says: `What was ${shelfName({ ...shelfAt(before, key), name: section.name })} is now ${shelfPlace(shelf)}.` });
     }
   }
-  for (const [key, { section, index }] of sectionsWere)
-    if (!sectionsAre.has(key)) out.push({ type: "section-removed", key, says: `Took out section ${index + 1}${section.name ? ` (${section.name})` : ""}.` });
+  for (const [key] of sectionsWere) if (!sectionsAre.has(key)) out.push({ type: "section-removed", key, says: `Took out ${shelfName(shelfAt(before, key))}.` });
   for (const [key, { block, shelf, index }] of now) {
     const old = was.get(key);
     if (!old) {
@@ -814,7 +891,11 @@ export function brief(out) {
     [`- [${each.key}] ${each.kind}${each.note ? `  (in the page's source: ${each.note})` : ""}`, indent(each.text, "      "), said(each.key, "    ")].filter(Boolean).join("\n");
   const shelf = (each) =>
     [
-      each.key === OPENING ? `### Opening (key: ${OPENING})` : `### ${each.number}. ${each.name || "(no name)"} (key: ${each.key})`,
+      each.key === OPENING
+        ? `### Opening (key: ${OPENING})`
+        : each.manner === INTERLUDE
+          ? `### Interlude${each.name ? `, known here as ${each.name}` : ""} (key: ${each.key})`
+          : `### ${each.number}. ${each.name || "(no name)"}${each.manner === ESSAY ? ", an essay" : ""} (key: ${each.key})`,
       said(each.key, ""),
       each.blocks.length ? each.blocks.map(block).join("\n\n") : "(nothing in it)",
     ]
@@ -834,7 +915,7 @@ export function brief(out) {
     "## How to read it",
     "",
     "The landing page is the word on its first page, then an opening (a scroll of its own under that page), then",
-    "numbered sections. The opening and each section hold blocks, in the order they are said in.",
+    "sections. The opening and each section hold blocks, in the order they are said in.",
     "A block is written here as `- [key] kind` with its words indented under it. Its key never changes, and is",
     "what a comment, a suggestion or a later version knows it by. The kinds, and how the words of each are written:",
     "",
@@ -844,28 +925,38 @@ export function brief(out) {
     "- tenet: numeral and name on the first line, then the lines of its charge.",
     "- lexicon: for each term, the term with its gloss in brackets, what it means on the next line, an empty line between terms.",
     "- refrain: each saying of the line on a line.",
+    "- note: a margin note, written as lines are. It stands small in the margin beside what its scroll says (under it",
+    "  on a narrow window) and is not lettered or moved with the rest. Begin its first line with `> ` to set it at the",
+    "  size of the text.",
     "- break: a separation. It has no words. A section is shown a scroll at a time, and a break is where one scroll of",
     "  it ends and the next begins. One goes between two blocks that say something, never first or last in a section,",
     "  nor beside another.",
-    "- fold: no words either. It matters only on a scroll that has no lines block (see below): there, what follows it",
-    "  is what is held back. One goes between two blocks that say something, on the same scroll.",
+    "- fold: no words either. What follows it on its scroll is held back until the reader presses for it (a small",
+    "  arrow under what is shown, or that line itself): it is not opened by scrolling. One goes between two blocks",
+    "  that say something, on the same scroll.",
     "- raw: HTML kept as it is on the page.",
     "",
     "In the words, `*so*` is emphasis, `**so**` is strong and `_so_` marks a term where it is defined.",
     "The opening holds quotes and lines only: it is shown alone in the window, and is meant to be read without scrolling.",
+    "A quote of several paragraphs there is set as a dialogue: the first in the middle, and after it turn about, what is",
+    "said at the left and who says it at the right. The line under it is the answer.",
     "",
-    "What a scroll of a section shows: the first lines block on it is its headline, set large and alone, and every",
-    "other block on that scroll, in the order written, is held back: it opens out under the headline when the reader",
-    "scrolls on (or presses the small arrow under the headline), with nothing drawn about it.",
-    "What is held back is set as statements, not as an essay: each paragraph stands in the middle of the page on its",
-    "own, with room about it, so keep a paragraph to a sentence or two (a long one is shown a sentence at a time).",
-    "The turn of a passage (`> `) is set larger and brighter than the rest, close under what it answers: use it for the",
-    "one line a passage comes to, and sparingly. A term where it is defined (`_so_`) is in gold. A phrase marked strong",
-    "(`**so**`) is lit in pale green: mark one in a statement, two to five words, the ones the eye should land on, and",
-    "none in a headline or a turn.",
-    "So give each scroll one lines block of one or two short lines, the thing it has to say, and let the rest be what",
-    "is read by whoever scrolls on. A second lines block on a scroll is held back too. A scroll with no lines block",
-    "shows all it says (the three tenets are one), and is to be kept to what a window holds.",
+    "A section has a manner, `manner` in the data. With none it is numbered (in roman numerals, by its place among",
+    "those that are numbered) and named, and read a scroll at a time. An `interlude` has no number and no heading and",
+    "stands between sections, read a scroll at a time as well; a name it has is only what it is known by here. An",
+    "`essay` keeps its number and its heading, but is read as one page that is scrolled freely, with no stops in it,",
+    "and is left out of the page's contents; essays that follow one another are one page together, and separations",
+    "and folds in them do nothing.",
+    "",
+    "A scroll is a beat: one thing said, alone in the window, which stays until the reader scrolls on. A lines block",
+    "is set large and bright, for the line a section comes to; a passage is set at the size of the text, and a beat",
+    "that is one is best kept to a sentence. Where a scroll has more than one lines block, they arrive one after",
+    "another, side by side, the second a moment after the first: a chain. A lines block that begins with a term alone",
+    "on its first line (`_[so]_`) is set as a card: at the left, heavy, the term underlined over it.",
+    "What is held back under a fold is set as statements, not as an essay: each paragraph stands in the middle of the",
+    "page on its own, so keep a paragraph to a sentence or two (a long one is shown a sentence at a time). There the",
+    "turn of a passage (`> `) is set larger and brighter than the rest, a term (`_so_`) is in gold, and a phrase marked",
+    "strong (`**so**`) is lit in pale green.",
     "",
     "## The draft",
     "",

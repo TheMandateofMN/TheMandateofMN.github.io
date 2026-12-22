@@ -10706,6 +10706,14 @@ textarea.sheet-form__notes {
   color: var(--ink-soft);
 }
 
+/* how a section is read, where it is not as a numbered section: an interlude, an essay */
+.outer-shelf__manner {
+  font-size: 0.62em;
+  letter-spacing: var(--tracking);
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
 .outer-shelf__empty {
   margin: 0.8rem 0 0;
 }
@@ -10859,6 +10867,29 @@ textarea.sheet-form__notes {
 
 .outer-said--lexicon dd {
   margin: 0 0 0.55rem 1.4rem;
+}
+
+/* a margin note: set aside and small, as the page sets it in the margin; one marked to be at the size of the text is */
+.outer-said--note {
+  max-width: 24rem;
+  margin: 0 0 0 auto;
+  padding-left: 0.8rem;
+  border-left: 1px solid var(--rule-strong);
+  font-size: 0.86em;
+  color: var(--ink-soft);
+}
+
+.outer-said--note.outer-said--full {
+  font-size: 1em;
+  color: inherit;
+}
+
+.outer-said--note p {
+  margin: 0 0 0.4rem;
+}
+
+.outer-said--note p:last-child {
+  margin-bottom: 0;
 }
 
 /* a separation: a rule across the block, with what it does said in the middle of it */
