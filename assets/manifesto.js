@@ -103,7 +103,7 @@
   const LATE = 1.2;
   /* how many letters a paragraph of a spread may run to and still be a saying, set larger than what is argued */
   const BRIEF = 70;
-  /* the sizes a spread is tried at, the largest first, until it is all in the window: it is set no smaller than the last */
+  /* the sizes a scroll of a section is tried at, the largest first, until it is all in the window: it is set no smaller than the last */
   const FIT = [1, 0.95, 0.9, 0.86, 0.82, 0.78, 0.74];
   /* how long what a scroll holds back takes to shut, after which its notes are stood beside what they are notes to again */
   const SHUT = 560;
@@ -111,6 +111,16 @@
   const LINGER = 500;
   const READ = 24;
   const BREATH = 460;
+  /* a scroll of a section that says several things: how long each stays once it is whole before it gives way to the next (STAY, and DWELL more for each letter of it) */
+  const STAY = 1000;
+  const DWELL = 32;
+  /* where what is said is in several groups, how long after one the next begins, as a part of CHAIN: longer after a longer one (by a moment for every SPAN letters), but never less than NEXT nor more than WAIT */
+  const NEXT = 0.45;
+  const SPAN = 28;
+  const WAIT = 2.6;
+  /* the points under a line: how long after the line is whole the first is lit, and how long after one the next (styles.css lights them by the same) */
+  const POINTS = 600;
+  const POINT = 1700;
   /* how often a line of noise changes, in an installation */
   const NOISE = 140;
   /* how many letters a paragraph a scroll holds back may run to before it is said a sentence at a time */
@@ -122,6 +132,8 @@
     if (name) el.className = name;
     return el;
   };
+  /* how a line of a note begins that is a point, and not a line for the margin */
+  const POINTED = /^\s*[•●·]\s*/;
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
   const between = (low, value, high) => Math.max(low, Math.min(high, value));
 
@@ -181,21 +193,42 @@
     // stands beside the rest. An essay's page holds nothing back, and its notes are part of it.
     // `headed` is whether the section's heading is read over the scroll: not over an interlude,
     // which has none, nor over an essay, whose headings are in its page.
+    // A note is a note to what is said before it on its scroll (`noteTo`; to the whole scroll, where nothing is).
+    // One whose lines each begin with a point is not for the margin: its lines are the points of what it follows
+    // (`points`), which are lit under that one at a time.
+    const pointed = (note) => {
+      const rows = [...note.querySelectorAll(":scope > p > span")];
+      return rows.length > 1 && rows.length === note.querySelectorAll(":scope > p > *").length && rows.every((row) => POINTED.test(row.textContent));
+    };
     for (const stop of stops) {
       const note = (each) => !stop.essay && each.classList.contains("step--note");
       const fold = stop.said.findIndex((said) => said.classList.contains("step--fold"));
       const said = stop.said.filter((each) => !silent(each) && !note(each));
-      stop.notes = stop.said.filter(note);
+      stop.noteTo = new Map();
+      stop.points = new Map();
+      let before = null;
+      for (const each of stop.said) {
+        if (silent(each)) continue;
+        if (!note(each)) before = each;
+        else if (before && pointed(each)) stop.points.set(before, each);
+        else stop.noteTo.set(each, before);
+      }
+      stop.notes = stop.said.filter((each) => stop.noteTo.has(each));
       stop.held = said.filter((each) => fold > 0 && stop.said.indexOf(each) > fold && said.indexOf(each) > 0);
       stop.shown = said.filter((each) => !stop.held.includes(each));
       stop.headed = Boolean(stop.chapter) && !stop.essay && stop.chapter.querySelector(":scope > .chapter__head").children.length > 0;
       // a scroll of a section that shows several things, and not only lines, is a spread (below)
       stop.spread = Boolean(stop.chapter) && !stop.essay && stop.shown.length > 1 && !stop.shown.every((each) => each.classList.contains("step--lines"));
+      // A scroll of a section that says several things, and holds nothing back, says them one at a time: each is
+      // a page of its own (a phase), which gives way to the next once it has been read, and the last stays.
+      // (`phase`, below, is which is shown.) More than two of them, all said a line at a time, are plates.
+      stop.phases = Boolean(stop.chapter) && !stop.essay && !stop.held.length && stop.shown.length > 1 ? stop.shown.map((each) => [each]) : null;
+      stop.plates = Boolean(stop.phases) && stop.shown.length > 2 && stop.shown.every((each) => each.classList.contains("step--lines"));
     }
-    // What the opening says is said a line at a time, where it says more than one: each paragraph of a quotation,
-    // and then whatever stands under it, are its voices, every one a page of its own that is shown in its turn
-    // (`voice` is which). In a quotation the first line is in the middle, and after it what is said is at the
-    // left and who says it at the right, turn about; whose the quotation is goes with its last line.
+    // What the opening says is said a line at a time too, where it says more than one: each paragraph of a
+    // quotation, and then whatever stands under it, is a phase of it. In a quotation the first line is in the
+    // middle, and after it what is said is at the left and who says it at the right, turn about; whose the
+    // quotation is goes with its last line.
     for (const stop of stops) {
       if (!stop.opening) continue;
       const voices = [];
@@ -214,11 +247,21 @@
           voices.push(one);
         });
       }
-      if (voices.length > 1) stop.voices = voices;
+      if (voices.length > 1) stop.phases = voices.map((each) => [each]);
     }
-    let voice = 0;
+    /** which phase of the scroll that is shown is on the stage: always the first, when a scroll is come to */
+    let phase = 0;
+    /** whether a scroll is said a phase at a time: not for a reader who has asked for stillness, who is shown all of it together */
+    const staged = (stop) => Boolean(stop.phases) && !still.matches;
+    /** the notes that stand beside phase `nth` of stop `i`: those to what it says, and those to the whole scroll */
+    const notesAt = (i, nth) => {
+      const stop = stops[i];
+      if (!staged(stop)) return stop.notes;
+      const said = stop.phases[Math.min(nth, stop.phases.length - 1)];
+      return stop.notes.filter((note) => !stop.noteTo.get(note) || said.includes(stop.noteTo.get(note)));
+    };
 
-    /** how large each spread is set, as a part of the size of the text: as large as lets it all be in the window (`measure` finds it) */
+    /** how large each scroll of a section is set, as a part of the size of the text: as large as lets it all be in the window (`measure` finds it) */
     const fit = stops.map(() => 1);
     /** what has been pressed open, of what the scrolls hold back: it stays open until it is pressed again */
     const revealed = stops.map(() => false);
@@ -255,13 +298,13 @@
     function annotate(i, layer) {
       notesBox.classList.remove("is-in", "stage__notes--beside");
       notesBox.replaceChildren(
-        ...stops[i].notes.map((note) => {
+        ...notesAt(i, layer ? layer.phase : 0).map((note) => {
           const copy = note.cloneNode(true);
           copy.removeAttribute("id");
           return copy;
         }),
       );
-      if (!stops[i].notes.length) return;
+      if (!notesBox.children.length) return;
       beside(layer);
       void notesBox.offsetWidth;
       notesBox.classList.add("is-in");
@@ -325,7 +368,7 @@
     entry(0, "home", "G", "", "Gesserit");
     for (let i = 1, part = 1; i <= last; i++) {
       const { chapter, first, headed } = stops[i];
-      // an essay is not in the contents: it is what is read once they have been gone through
+      // an essay is not in the contents: it is read as a page is, between the scrolls that are
       if (stops[i].essay) continue;
       if (!chapter) {
         entry(i, "part", "", "", "Opening");
@@ -356,8 +399,8 @@
       const words = [];
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const texts = [];
-      // (a note for the margin is not lettered: it is left as it is written)
-      while (walker.nextNode()) if (!walker.currentNode.parentElement.closest(".step--note")) texts.push(walker.currentNode);
+      // (a note for the margin is not lettered, nor are the points under a line: they are left as they are written)
+      while (walker.nextNode()) if (!walker.currentNode.parentElement.closest(".step--note, .points")) texts.push(walker.currentNode);
       let open = false; // whether the last word so far has nothing after it yet, not even a space
       for (const text of texts) {
         const set = document.createDocumentFragment();
@@ -400,17 +443,19 @@
     };
 
     /** what is said at stop `i`, as a layer for the stage: one page, with what the scroll holds back under what it shows, open or not */
-    function bodyLayer(i, open = revealed[i]) {
+    function bodyLayer(i, open = revealed[i], at = phase) {
       const stop = stops[i];
-      // (the opening, a line at a time: not for a reader who has asked for stillness, who is shown all of it together)
-      const recital = Boolean(stop.voices) && !still.matches;
+      // (a phase at a time, where the scroll is said so: `nth` is which)
+      const alone = staged(stop);
+      const nth = alone ? Math.min(at, stop.phases.length - 1) : 0;
+      const recital = alone && Boolean(stop.opening);
       const el = make("div", `layer peel layer--page${stop.opening ? " layer--opening" : ""}${recital ? " layer--recital" : ""}${stop.essay ? " layer--essay" : ""}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
       const flow = make("div", "layer__flow");
       const press = () => unfold(i);
       const lines = [];
       const copies = new Map();
-      for (const said of recital ? [stop.voices[Math.min(voice, stop.voices.length - 1)]] : stop.shown) {
+      for (const said of alone ? stop.phases[nth] : stop.shown) {
         const copy = copyOf(said);
         copies.set(said, copy);
         if (copy.classList.contains("step--lines") && !stop.essay) {
@@ -430,13 +475,22 @@
         }
         flow.append(copy);
       }
-      // a scroll that is one paragraph is a beat: said in the middle of the window, as a line is
-      if (!stop.essay && !stop.opening && stop.shown.length === 1 && plainStep(stop.shown[0])) flow.firstElementChild.classList.add("beat");
-      // several things, not all of them lines, are a spread: each said in its turn, and the line they come to last
-      if (stop.spread) {
-        spread([...flow.children]);
+      const parts = [...flow.children];
+      // a paragraph alone on its page is a beat: said in the middle of the window, as a line is
+      if (!stop.essay && !stop.opening && parts.length === 1 && plainStep(parts[0])) parts[0].classList.add("beat");
+      // (a scroll of a section is set as large as lets it be in the window: `measure` finds how large)
+      if (stop.chapter && !stop.essay && fit[i] !== 1) flow.style.fontSize = `${fit[i]}em`;
+      // what is alone on its page and said in several groups is said a group at a time, and all of it stays
+      if (stop.chapter && !stop.essay && parts.length === 1) inTurn(parts[0]);
+      // a plate alone: one of several things said a line at a time, each of which gives way to the next
+      if (alone && stop.plates) {
+        hang(lines, nth);
+        el.classList.add("layer--wall", "layer--plate");
+      }
+      // several things together, not all of them lines, are a spread: each said in its turn, and the line they come to last
+      else if (stop.spread && !alone) {
+        spread(parts);
         el.classList.add("layer--spread");
-        if (fit[i] !== 1) flow.style.fontSize = `${fit[i]}em`;
       }
       // more than two things said a line at a time are an installation: every one a plate on one wall
       else if (lines.length > 2) {
@@ -453,6 +507,11 @@
           link.dataset.link = at;
           chain.append(link);
         });
+      }
+      // the points of what is said are under it: lit one at a time, once it is whole, and then gone
+      for (const [said, note] of stop.points) {
+        const copy = copies.get(said);
+        if (copy) (copy.closest(".chain, .wall") || copy).after(pointsOf(note));
       }
       let box = null;
       if (stop.held.length) {
@@ -492,11 +551,9 @@
       // the notes are in the page as well, for a window with no margin to stand them in (styles.css shows the one or
       // the other): in a spread each under what it is a note to, which is what is said before it, and otherwise at the foot
       const anchors = [];
-      for (const note of stop.notes) {
+      for (const note of notesAt(i, nth)) {
         const copy = copyOf(note);
-        let to = note.previousElementSibling;
-        while (to && (silent(to) || to.classList.contains("step--note"))) to = to.previousElementSibling;
-        const anchor = (el.classList.contains("layer--spread") && copies.get(to)) || null;
+        const anchor = (el.classList.contains("layer--spread") && copies.get(stop.noteTo.get(note))) || null;
         anchors.push(anchor);
         if (!anchor) {
           flow.append(copy);
@@ -513,6 +570,7 @@
       el.append(flow);
       const layer = layerOf(el, i);
       layer.box = box;
+      layer.phase = nth;
       // (what each of its notes is a note to, where that is told apart: the margin stands them level with it)
       layer.anchors = anchors.some(Boolean) ? anchors : null;
       // (the noise of an installation: the words of it, which are kept changing while it is read)
@@ -526,6 +584,40 @@
           if (first && plainStep(first)) versal(layer, first);
         }
       return layer;
+    }
+
+    /**
+     * Says what is alone on its page a group at a time, where it is in several (the groups of
+     * lines, the paragraphs of a passage): each is lettered after the one before it, later after a
+     * longer one (data-link, as the links of a chain are), and all of them stay. The lines of one
+     * group come together.
+     */
+    function inTurn(block) {
+      if (!block.matches(".step--lines") && !plainStep(block)) return;
+      let late = 0;
+      [...block.querySelectorAll(":scope > p")].forEach((group, n, groups) => {
+        if (!n) return;
+        late += between(NEXT, 0.3 + groups[n - 1].textContent.replace(/\s+/g, " ").trim().length / SPAN, WAIT);
+        group.dataset.link = late.toFixed(2);
+      });
+    }
+
+    /**
+     * The points of something said (a note whose lines each begin with a point), to stand under
+     * it: every one in the same place, where styles.css lights each once in its turn (--n: which)
+     * after what they are under is whole, and leaves nothing. They are not lettered.
+     */
+    function pointsOf(note) {
+      const box = make("div", "points");
+      [...note.querySelectorAll(":scope > p > span")].forEach((row, n) => {
+        const point = make("span", "point");
+        point.append(...row.cloneNode(true).childNodes);
+        const first = document.createTreeWalker(point, NodeFilter.SHOW_TEXT).nextNode();
+        if (first) first.data = first.data.replace(POINTED, "");
+        point.style.setProperty("--n", n);
+        box.append(point);
+      });
+      return box;
     }
 
     /**
@@ -566,12 +658,14 @@
      * leads to the plate after it that has one, with an arrow between them. A plate is lit a
      * little after the one before it. Of its lines, one that is signs and no letters is noise
      * (.glyphs), and one said again straight under itself is an echo (.echo, --echo: which).
+     * A plate that is shown alone, in its turn, is hung the same, on a wall of its own (`from`:
+     * which of the plates it is).
      */
-    function hang(lines) {
+    function hang(lines, from = 0) {
       const wall = make("div", "wall");
       lines[0].before(wall);
       lines.forEach((card, at) => {
-        card.classList.add("card", `wall__${"abcd"[at] || "more"}`);
+        card.classList.add("card", `wall__${"abcd"[at + from] || "more"}`);
         if (at && !lines[at - 1].dataset.of && card.dataset.of) wall.append(make("span", "chain__arrow wall__arrow"));
         card.dataset.link = (at * HUNG).toFixed(1);
         card.style.setProperty("--late", card.dataset.link);
@@ -697,6 +791,8 @@
     mark.classList.add("peel");
     const cover = { el: mark, index: 0, words: [...mark.querySelectorAll(".initial, .wordmark__rest")], pieces: null, chars: null, way: 0, since: 0, finish: null };
     for (const w of cover.words) w.classList.add("w");
+    // (and what is written under the word, a word at a time)
+    for (const under of mark.querySelectorAll(".wordmark__under")) cover.words.push(...wordify(under));
 
     /* ---- where the scrolling is, and how far each stop's page runs on below the window ---- */
 
@@ -1009,9 +1105,9 @@
           while (performance.now() - wantAt < QUIET) await pause(QUIET / 2);
 
           const to = want;
-          // the opening begins at its first line; come back up to, it is as it was left, at its last
-          if (stops[to].voices) voice = from > to ? stops[to].voices.length - 1 : 0;
-          else hurried = false;
+          // a scroll begins at the first thing it says, however it is come to: left and come back to, it is said again
+          phase = 0;
+          if (!staged(stops[to])) hurried = false;
           const chapter = heading(to);
           if (headOf !== chapter) {
             // the heading may have been taken away for a section the reader then left again
@@ -1040,28 +1136,32 @@
       recite();
     }
 
-    /* ---- the opening, a line at a time ---- */
+    /* ---- a scroll that is said a phase at a time ---- */
 
-    let reciting = 0; // the wait for the line that is shown to have been read
-    let hurried = false; // whether the reader has asked to go on: the lines between are passed over
+    let reciting = 0; // the wait for the phase that is shown to have been read
+    let hurried = false; // whether the reader has asked to go on
 
-    /** waits for the line of the opening that is shown to have been read, and then says the next */
+    /** waits for the phase that is shown to have been read, and then says the next */
     function recite() {
       clearTimeout(reciting);
-      const voices = stops[shown].voices;
-      if (!voices || still.matches || voice >= voices.length - 1) {
+      const stop = stops[shown];
+      if (!staged(stop) || phase >= stop.phases.length - 1) {
         hurried = false;
         return;
       }
-      const letters = voices[voice].textContent.replace(/\s+/g, " ").trim().length;
-      reciting = setTimeout(utter, hurried ? 0 : LINGER + READ * letters);
+      const said = stop.phases[phase];
+      const letters = said.reduce((sum, each) => sum + each.textContent.replace(/\s+/g, " ").trim().length, 0);
+      // (its points, where it has them, are each given their turn first)
+      const points = said.reduce((sum, each) => sum + (stop.points.has(each) ? stop.points.get(each).querySelectorAll(":scope > p > span").length : 0), 0);
+      const wait = stop.opening ? LINGER + READ * letters : STAY + DWELL * letters + (points ? POINTS + POINT * points : 0);
+      reciting = setTimeout(utter, hurried ? 0 : wait);
     }
 
-    /** takes the line of the opening that is shown away, and letters the next in its place (or the last, for a reader going on) */
+    /** takes the phase that is shown away, and letters the next in its place (in the opening the last, for a reader going on) */
     async function utter() {
-      const voices = stops[shown].voices;
-      if (!voices || want !== shown || voice >= voices.length - 1) return;
-      // (a turn that is under way says the next line when it is done; a page not yet settled, or not looked at, is waited for)
+      const stop = stops[shown];
+      if (!staged(stop) || want !== shown || phase >= stop.phases.length - 1) return;
+      // (a turn that is under way says the next when it is done; a page not yet settled, or not looked at, is waited for)
       if (turning) return;
       if (arriving || document.hidden) {
         reciting = setTimeout(utter, 300);
@@ -1069,13 +1169,20 @@
       }
       turning = true;
       try {
+        const next = hurried && stop.opening ? stop.phases.length - 1 : phase + 1;
+        // (a note to the whole scroll stays where it is; one to what is leaving goes with it)
+        const was = notesAt(shown, phase);
+        const will = notesAt(shown, next);
+        const kept = was.length === will.length && was.every((note, n) => note === will[n]);
         if (live) dissolve(live);
         live = null;
+        if (!kept) notesBox.classList.remove("is-in");
         await pause(BREATH);
         if (want === shown) {
-          voice = hurried ? voices.length - 1 : voice + 1;
+          phase = next;
           hurried = false;
           live = lay(bodyLayer(shown));
+          if (!kept) annotate(shown, live);
           await new Promise((done) => {
             wake = done;
             materialise(live, done);
@@ -1084,7 +1191,7 @@
       } catch (error) {
         // all of it together, then, as it is for a reader who has asked for stillness
         console.error(error);
-        stops[shown].voices = null;
+        stop.phases = null;
         put(want);
       } finally {
         wake = null;
@@ -1095,15 +1202,19 @@
     }
 
     /**
-     * Whether going on from here is going on within the opening: while its lines are still being
-     * said, the reader who goes on is shown its last line, the answer, and not the next scroll,
-     * so that it is not missed. Going on again leaves it, whatever is shown.
+     * Whether going on from here is going on within the scroll: while it still has something to
+     * say, the reader who goes on is shown what it says next (in the opening its last line, the
+     * answer), and not the next scroll, so that nothing is missed. It is shown at once: what is
+     * still being lettered is not waited for. Going on from the last thing it says leaves it.
      */
     function conclude() {
-      const voices = stops[want].voices;
-      if (!voices || still.matches || hurried || (shown === want && voice >= voices.length - 1)) return false;
+      const stop = stops[want];
+      if (!staged(stop) || (shown === want && phase >= stop.phases.length - 1)) return false;
+      // (asked again before the next is there, it is still the one asking)
+      if (hurried) return true;
       hurried = true;
       if (!turning) recite();
+      else if (wake) wake();
       return true;
     }
 
@@ -1127,7 +1238,7 @@
         headBox.append(head.el);
         layers.add(head);
       }
-      voice = 0;
+      phase = 0;
       hurried = false;
       if (i === 0) live = cover;
       else {
@@ -1198,8 +1309,8 @@
     function measure() {
       // the room as it is when the window is at its smallest
       const room = bodyBox.clientHeight - Math.max(0, stage.clientHeight - (least.offsetHeight || stage.clientHeight));
-      const more = (i, opened) => {
-        const trial = bodyLayer(i, opened).el;
+      const more = (i, opened, nth = 0) => {
+        const trial = bodyLayer(i, opened, nth).el;
         trial.classList.add("is-trial");
         bodyBox.append(trial);
         const by = Math.ceil(trial.offsetHeight - room);
@@ -1209,9 +1320,13 @@
         return by > SLACK ? by : 0;
       };
       for (let i = 1; i <= last; i++) {
-        // a spread is set as large as lets all of it be in the window
-        if (stops[i].spread) for (const size of FIT) if (((fit[i] = size), !more(i, false))) break;
-        overShut[i] = more(i, false);
+        // (a scroll said a phase at a time is as tall as the tallest of them)
+        const phases = staged(stops[i]) ? stops[i].phases.length : 1;
+        const most = () => Math.max(...Array.from({ length: phases }, (_, nth) => more(i, false, nth)));
+        // a scroll of a section is set as large as lets all of it be in the window
+        fit[i] = 1;
+        if (stops[i].chapter && !stops[i].essay) for (const size of FIT) if (((fit[i] = size), !most())) break;
+        overShut[i] = most();
         overOpen[i] = stops[i].held.length ? more(i, true) : overShut[i];
         over[i] = revealed[i] ? overOpen[i] : overShut[i];
         stops[i].el.style.setProperty("--over", `${over[i]}px`);
@@ -1293,7 +1408,7 @@
 
     /** goes a scroll on, or a scroll back: back to the foot of it, which is where it was left */
     const step = (way) => {
-      // (going on while the opening is being said goes to its last line)
+      // (going on while a scroll still has something to say goes on to that)
       if (way > 0 && conclude()) return;
       // (there is nothing above the first page, and nothing under the foot of the last)
       if (want + way >= 0 && want + way <= last) go(want + way, way < 0);
