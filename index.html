@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=61" />
+    <link rel="stylesheet" href="styles.css?v=62" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=21"></script>
+    <script src="assets/manifesto.js?v=22"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -98,7 +98,7 @@
         A section with a roman numeral and a name (its .chapter__head) is read a scroll at a time:
           a separation (hr.step--break) ends one scroll of it and begins the next, and what stands
           between two of them is one scroll, which stays until the reader scrolls on. Its title
-          is a scroll of its own before the first, the numeral over the name, large; after that
+          is a scroll of its own before the first, the numeral, large, over the name; after that
           the name is a small heading over each scroll. (Where a section's first lines begin
           with its name, that line is the title, and stands over the rest of them.)
         An interlude (.chapter--interlude) is read the same way, but has no numeral and no name:
@@ -111,32 +111,37 @@
           place, one at a time, from when they are scrolled to, and the last stays. The contents
           at the right-hand edge have one unlabelled dark mark for the whole of that page, and
           none for an essay.
-      Where the script runs, a scroll that says several things says them one at a time, in the
-      middle of the window, with nobody scrolling: each fades in, stays, and fades out before
-      the next fades in, and the last stays until the reader scrolls on. When it has, an arrow
-      is shown at the foot of the window, and is gone when the reader scrolls; while a scroll is
-      still saying its things there is none. Nothing but the first page is lettered or
-      scrambled, save a line of signs (below). A scroll left and come back to is said again
-      from its first thing. (A scroll with a fold in it, hr.step--fold, is all there at once
+      Where the script runs, a scroll that says several things says them one at a time, centred
+      a little above the middle of the window, with nobody scrolling: each fades in, stays, and
+      fades out before the next fades in, and the last stays until the reader scrolls on. When
+      that last is whole, an arrow pops up at the foot of the window, and is gone when the reader
+      scrolls; while a scroll is still saying its things there is none. Within a section
+      everything fades; between one section and the next the page is lettered, as the first
+      page is: what is left is taken apart letter by letter and what comes is put together so
+      (but what is asked for by name in the contents is simply there, at once). A scroll left
+      and come back to is said again from its first thing. (A scroll with a fold in it, hr.step--fold, is all there at once
       instead, and what follows the fold is held back until the reader presses for it; a reader
       who has asked for stillness is shown every scroll whole.) Without the script everything
       is said, one thing under another. Each .step is one thing said, and is set according to
       what it is:
         a paragraph (p.step), or a passage of several (a div.step with a p for each). It is a
-          beat, said in the middle of the window. The paragraphs of a passage are written at
-          the left, from one edge and to one measure, each coming under the one before it, and
-          all of them stay. A paragraph a passage turns on (a verdict, a question) is p.turn,
+          beat, said in the middle of the window: a short one is set in the middle, and one
+          that runs to more than a couple of lines is written from the left, in its column. The
+          paragraphs of a passage are written at the left, from one edge and to one measure,
+          each coming under the one before it, and all of them stay. A paragraph a passage turns on (a verdict, a question) is p.turn,
           and is set apart;
         what is said a line at a time (.step--lines): each <span> in it is a line of its own, and
           each p a group of them. Its groups come one after another, each under the one before,
           and stay; the lines of one group come together. Where it is one word to a line, it is
           a column: large, at the left, and what is in <em> there is bold as well. Where it
           begins with a term alone (a p that is one <dfn>), the term is a small label over what
-          follows it, at the left, with no box about it. On a scroll where everything is lines
-          and some have such a term, those before the first that has one are said together,
-          side by side, as one thing: in it a line of signs with no letter keeps changing, and
-          a line said again straight under itself swells and trembles, the last saying of it
-          bursting;
+          follows it, at the left, with no box about it and no line under it, and what follows
+          pops up a line at a time (a column of single words there is adrift, each word a
+          little off the one before). Where it has more than one such term, each term and what
+          follows it is a side, and the sides stand side by side as one thing: the first pops
+          up a line at a time, and the next fades in beside it, about level with its middle. A
+          line of signs with no letter keeps changing, and a line said again straight under
+          itself swells and trembles, the last saying of it bursting;
         a note for the margin (aside.step--note), written as lines are: small, it fades in
           beside what it follows (under it on a narrow window) a moment after that is whole,
           and stays for as long as that does. With .step--full it is set at the size of the
@@ -171,6 +176,7 @@
         <h2 class="chapter__head"><span class="chapter__number">I.</span> <span class="chapter__name">A Scream Unheard</span></h2>
 
         <div class="step step--lines">
+          <p><dfn>madness</dfn></p>
           <p>the noise, it’s blinding!</p>
           <p>#*$^}(#\?6(*@39</p>
           <p>
@@ -178,11 +184,9 @@
             <span>nonsense!</span>
             <span>nonsense!</span>
           </p>
+          <p><dfn>degradation</dfn></p>
+          <p>the Life, it’s dying…</p>
         </div>
-
-        <p class="step step--lines">the Life, it’s dying…</p>
-
-        <p class="step step--lines"><dfn>degradation</dfn></p>
 
         <div class="step step--lines">
           <p><dfn>uprootedness, atomization</dfn></p>
