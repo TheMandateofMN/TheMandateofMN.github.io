@@ -70,14 +70,15 @@
      beside an essay, which is read to the paragraph's measure; neither reaches the contents at the right-hand edge */
   --note: min(15rem, calc(50vw - var(--wide) / 2 - 6.4rem));
   --note-essay: min(15rem, calc(50vw - var(--column) / 2 - 7.5rem));
-  /* how wide the wall of an installation is: wider than anything read, and clear of the contents at the right-hand edge */
+  /* how wide the widest thing on the stage may be (the opening's stacks, which step across the window): wider than
+     anything read, and clear of the contents at the right-hand edge */
   --wall: min(68rem, calc(100vw - 9rem));
   /* the one typeface, for the wordmark and for everything read under it */
   --serif: "Cormorant Garamond", "EB Garamond", Garamond, "Times New Roman", serif;
   /* Cormorant is small on its body and fine in its hairlines, so what is read runs large and is set a weight up
      (a section is read a page at a time, so not as large as a single line of it could be, and a little smaller
      in a low window, so that a page still has room about it there) */
-  --text: clamp(1.14rem, min(1rem + 0.45vw, 0.5rem + 1.9vh), 1.4rem);
+  --text: clamp(1.18rem, min(1.04rem + 0.45vw, 0.54rem + 1.9vh), 1.44rem);
   --text-weight: 500;
   /* the contents down the right-hand edge: how far in it stands, the room it takes, and the height of one of its ticks */
   --rail-edge: clamp(0.35rem, 1.3vw, 1.4rem);
@@ -85,6 +86,14 @@
   --tick: clamp(0.5rem, 2.1vh, 0.85rem);
   /* how many ticks' height the contents come to: the script counts them, and says so on the contents themselves */
   --ticks: 14;
+  /* the pace at which the manifesto is said, where the script runs: how long a thing takes to fade in, how long it
+     stays once it is whole, how long it takes to fade out, and how long the window is then left empty before the
+     next comes; and how long a word takes to blink. (assets/manifesto.js reads these, and keeps to them.) */
+  --fade-in: 2.5s;
+  --stay: 5s;
+  --fade-out: 2.5s;
+  --gap: 2s;
+  --blink: 1.8s;
 }
 
 * {
@@ -306,6 +315,11 @@ body {
   color: var(--ink);
 }
 
+/* (it is written in two lines, each a line of its own) */
+.wordmark__under > span {
+  display: block;
+}
+
 /* the way in --------------------------------------------------------------- */
 
 /* for members: a copper-ruled button half the size it was at the foot of the page, in the
@@ -411,7 +425,7 @@ body {
  * Under the first page, on a scroll of its own: what the manifesto answers (a quotation, in
  * italic, with whose it is) and its answer, set larger. They stand in the middle, with room about
  * them. On the plain page they are the head of what is read under the cover; where the script
- * runs they are lettered on the stage (.layer--opening, below), alone in the window.
+ * runs they are said on the stage (.layer--opening, below), alone in the window.
  */
 .opening {
   max-width: calc(36rem + 2.8rem);
@@ -443,26 +457,13 @@ body {
 }
 
 /*
- * A quotation of several paragraphs is set as a dialogue: the first in the middle; and after
- * it, turn about, what is said at the left and who says it at the right, close under what they
- * said, upright and quieter. The line that answers it all is in the middle again, under it.
+ * A quotation of several paragraphs is a dialogue, each paragraph a line of it, in the middle.
+ * (Where the script runs it is said in stacks, its lines stepped across the window: below.)
  */
 .epigraph:has(> p + p) {
   max-width: 31em;
   margin-left: auto;
   margin-right: auto;
-}
-
-.epigraph:has(> p + p) > p:nth-of-type(even) {
-  text-align: left;
-}
-
-.epigraph:has(> p + p) > p:nth-of-type(odd):not(:first-of-type) {
-  margin-top: 0.2em;
-  font-size: 0.9em;
-  font-style: normal;
-  text-align: right;
-  color: var(--ink-soft);
 }
 
 .epigraph footer {
@@ -716,12 +717,11 @@ hr.chapter__head {
 }
 
 /*
- * A card: lines that begin with a term alone (what they are of, in brackets), or that are one
- * link of a chain. It is set at the left, heavy, as a block in the middle of the page, with the
- * term underlined over it. (On the plain page it is told by the term; the script says which are cards.)
+ * Lines that begin with a term alone (what they are of): set at the left, heavy, as a block in
+ * the middle of the page, with the term underlined over them. (This is the plain page; where
+ * the script runs it says which they are: .labelled, below.)
  */
-.manifesto .step--lines:has(> p:first-child > dfn:only-child),
-.layer .card {
+.manifesto .step--lines:has(> p:first-child > dfn:only-child) {
   width: fit-content;
   max-width: 100%;
   margin-left: auto;
@@ -731,9 +731,7 @@ hr.chapter__head {
   text-wrap: pretty;
 }
 
-.manifesto .step--lines > p:first-child > dfn:only-child,
-.layer .card > p:first-child > dfn:only-child {
-  /* (underlined with a rule of its own: the script makes each word a box, and a box is not underlined by what it is in) */
+.manifesto .step--lines > p:first-child > dfn:only-child {
   padding-bottom: 0.04em;
   border-bottom: 1px solid currentColor;
   font-style: normal;
@@ -804,7 +802,7 @@ hr.chapter__head {
   line-height: 1.5;
 }
 
-/* a line said over and over: capitals let out wide, each saying of it on a line of its own and fainter than the one before */
+/* a line said over and over: capitals let out wide, each saying of it on a line of its own, fainter the further it is from the last, which is the one it comes to */
 .manifesto .step--refrain,
 .layer .step--refrain {
   margin-top: 2.4em;
@@ -819,18 +817,27 @@ hr.chapter__head {
 
 .step--refrain > span {
   display: block;
+  opacity: 0.32;
 }
 
-.step--refrain > span:nth-child(2) {
-  opacity: 0.78;
+.step--refrain > span:nth-last-child(5) {
+  opacity: 0.4;
 }
 
-.step--refrain > span:nth-child(3) {
-  opacity: 0.56;
+.step--refrain > span:nth-last-child(4) {
+  opacity: 0.5;
 }
 
-.step--refrain > span:nth-child(4) {
-  opacity: 0.36;
+.step--refrain > span:nth-last-child(3) {
+  opacity: 0.64;
+}
+
+.step--refrain > span:nth-last-child(2) {
+  opacity: 0.8;
+}
+
+.step--refrain > span:last-child {
+  opacity: 1;
 }
 
 /* the three tenets, with roman numerals: the largest thing on the page after the wordmark, each centred */
@@ -993,13 +1000,15 @@ html.js .chapter {
 
 /*
  * The stops: each a window's height of scrolling, which the page is held at. The first page's is
- * its own; the opening is one; and of a section, its heading is the stop its first part is shown
- * at, and each separation the stop of the part it begins. (At the tallest the window gets, on a
+ * its own; the opening is one; and of a section, its heading is the stop its title is shown at,
+ * the stop the script puts in after that (.step--first) the one its first part is shown at, and
+ * each separation the stop of the part it begins. (At the tallest the window gets, on a
  * phone whose bars come and go: so that the end of a long page can always be reached.)
  */
 html.js .step--cover,
 html.js .opening,
 html.js .chapter__head,
+html.js .chapter > .step--first,
 html.js .chapter > .step--break {
   display: block;
   /* how much taller than the stage the page shown here is, which the script measures and says */
@@ -1017,19 +1026,21 @@ html.js .chapter > .step--break {
 }
 
 /* a separation with nothing before it in its section, or nothing after it, separates nothing: it is no stop (nor does the script take it for one).
-   Nor is one in an essay, which is one page: essays that follow one another are one stop, at the head of the first */
+   Nor is one in what is read as a page (.chapter--paged, which the script says: the essays, and an interlude next to one):
+   those that follow one another are one stop, at the head of the first (.chapter--paged-first) */
 html.js .chapter__head + .step--break,
+html.js .step--first + .step--break,
 html.js .step--break + .step--break,
 html.js .chapter > .step--break:last-child,
-html.js .chapter--essay > .step--break,
+html.js .chapter--paged > .step--break,
 html.js .opening:not(:has(> *)) {
   display: none;
 }
 
 /* what a section says is still there for whatever reads the page aloud or searches it, and takes no room: the stage shows it to the eye
-   (and so is the heading of an essay that follows another, which is in that essay's page) */
-html.js .chapter--essay + .chapter--essay > .chapter__head,
-html.js .chapter > :not(.chapter__head):not(.step--break) {
+   (and so is the head of a section that is read in a page with the one before it) */
+html.js .chapter--paged:not(.chapter--paged-first) > .chapter__head,
+html.js .chapter > :not(.chapter__head):not(.step--break):not(.step--first) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1083,22 +1094,36 @@ html.is-reading .door:focus-visible {
   color: var(--night);
 }
 
+/*
+ * By night the arrow says that it is time to scroll. It is not there while a scroll still has
+ * something to say; it comes when the last of it is whole (.is-ready, which the script says),
+ * and goes when the reader scrolls on. In what is read as a page it is there while nothing in
+ * the window is still to come.
+ */
 html.is-reading .descend {
   color: var(--night-soft);
-  opacity: 0.7;
+  opacity: 0;
+  visibility: hidden;
+  transition: color 600ms ease, opacity 500ms ease, visibility 0s 500ms;
 }
 
-html.is-reading .descend:hover,
-html.is-reading .descend:focus-visible {
+html.is-reading.is-ready .descend {
+  opacity: 0.7;
+  visibility: visible;
+  transition: color 600ms ease, opacity 1200ms ease, visibility 0s;
+}
+
+html.is-reading.is-ready .descend:hover,
+html.is-reading.is-ready .descend:focus-visible {
   color: var(--night-bright);
   opacity: 1;
 }
 
 /* nothing is below the foot of the last page */
-html.is-last .descend {
+html.is-reading.is-last .descend {
   opacity: 0;
   visibility: hidden;
-  transition: color 600ms ease, opacity 600ms ease, visibility 0s 600ms;
+  transition: color 600ms ease, opacity 500ms ease, visibility 0s 500ms;
 }
 
 /* while the page is first being put where the reader left it, nothing is seen to move */
@@ -1111,6 +1136,15 @@ html.is-arriving *::after {
 /* the stage ---------------------------------------------------------------- */
 
 .stage {
+  /* what the script says of the things on it, and what each is until it does: how tall the room is that a page is read
+     in; when a thing comes and goes, in seconds from when its page is laid; which of several it is; and, of a wheel,
+     which saying and how many notches it has been turned */
+  --room: 100vh;
+  --at: 0;
+  --out: 0;
+  --n: 0;
+  --k: 0;
+  --turn: 0;
   position: fixed;
   inset: 0;
   z-index: 2;
@@ -1172,57 +1206,6 @@ html.is-interlude .stage::before {
 }
 
 /*
- * Coming into another section (.is-entering, which the script says) is seen: the rule under the
- * heading is drawn again from its left, and one line of light passes down the window. Nothing
- * else on the page does this, and it is not repeated while a section is read.
- */
-.stage__scan {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--night-gold) 16%, var(--night-bright) 50%, var(--night-gold) 84%, transparent);
-  box-shadow: 0 0 0.8rem 1px color-mix(in srgb, var(--night-gold) 40%, transparent);
-  opacity: 0;
-}
-
-.stage.is-entering .stage__head::after {
-  transform-origin: left;
-  animation: rule-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.stage.is-entering .stage__scan {
-  animation: scan 860ms cubic-bezier(0.45, 0, 0.25, 1) both;
-}
-
-@keyframes rule-in {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes scan {
-  0% {
-    opacity: 0;
-    transform: translateY(0);
-  }
-
-  12% {
-    opacity: 0.9;
-  }
-
-  80% {
-    opacity: 0.6;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(100vh);
-  }
-}
-
-/*
  * Where a section's page is read: the rest of the window under the heading, and the whole of its
  * width, so that the margins a note stands in are part of it (a page is in the middle of it, as
  * wide as a paragraph is read to, and what is set in the middle of a page may be wider by
@@ -1232,6 +1215,9 @@ html.is-interlude .stage::before {
  */
 .stage__body {
   --gutter: calc((var(--wide) - var(--column)) / 2);
+  /* the room a page keeps over it and, clear of the arrow, under it */
+  --pad-top: 1.3rem;
+  --pad-foot: clamp(7rem, 16vh, 8.5rem);
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -1242,9 +1228,9 @@ html.is-interlude .stage::before {
 }
 
 /*
- * A layer is one thing lettered on the stage: a section's page, or the heading over it. It comes up
+ * The cover's word (.peel, which the script says of it) is the one thing that is lettered: it comes up
  * from beneath, smaller and out of focus, and leaves by passing the reader, a little larger.
- * The script moves the letters themselves; these are only where the whole layer stands.
+ * The script moves the letters themselves; these are only where the whole of it stands.
  */
 .peel {
   transition: scale 1100ms cubic-bezier(0.16, 0.8, 0.24, 1), translate 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
@@ -1313,12 +1299,46 @@ html.is-interlude .stage::before {
   flex-direction: column;
   justify-content: center;
   min-height: 100%;
-  padding: 1.3rem 0 clamp(7rem, 16vh, 8.5rem);
+  padding: var(--pad-top) 0 var(--pad-foot);
 }
 
 /* as the script measures how tall a page is, before any is shown */
 .layer.is-trial {
   visibility: hidden;
+}
+
+/*
+ * Everything on the stage fades: nothing under the cover is lettered. Each part of a page that
+ * comes by itself (.in: a group of lines, a paragraph, a float) is unseen until its page is laid
+ * (.is-in), and then fades in, when the script says it is to (--at, in seconds from then). What
+ * goes, goes with its whole page, which the script fades out.
+ */
+.layer .in {
+  opacity: 0;
+}
+
+.layer.is-in .in {
+  animation: arrive var(--fade-in) ease calc(var(--at) * 1s) both;
+}
+
+.layer.is-out {
+  pointer-events: none;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes depart {
+  to {
+    opacity: 0;
+  }
 }
 
 .layer__flow {
@@ -1349,30 +1369,63 @@ html.is-interlude .stage::before {
 }
 
 /*
- * The opening, lettered on the stage: the quotation and the answer to it, alone in the window
- * with no heading over them, as wide as the widest thing on a page and set larger than what is
- * read after them. The answer is the brightest thing there.
+ * The opening, on the stage: alone in the window with no heading over it, as wide as the widest
+ * thing there is. It is said a thing at a time (the script makes each a page of its own): what
+ * comes first alone, in the middle (.alone); then each stack (.stack: what is said, from a line
+ * that opens with ‘ to the one that closes with ’, and who says it), its lines stepped across
+ * the window from the left to the right, each coming when the one above it is whole; and last
+ * the answer, in the middle, the largest and brightest thing there, which stays.
  */
 .stage__body .layer--opening {
-  left: calc(50% - var(--wide) / 2);
-  right: calc(50% - var(--wide) / 2);
+  left: calc(50% - min(var(--wall), 56rem) / 2);
+  right: calc(50% - min(var(--wall), 56rem) / 2);
   text-align: center;
 }
 
 .layer--opening .epigraph {
-  font-size: 1.16em;
-  line-height: 1.42;
+  max-width: none;
+  font-size: min(1.5em, 6.2vw);
+  line-height: 1.3;
+}
+
+.layer--opening .epigraph p {
   text-wrap: balance;
 }
 
-/* (by night, who says it is in the night's quieter ink) */
-.layer--opening .epigraph:has(> p + p) > p:nth-of-type(odd):not(:first-of-type) {
+.layer--opening .epigraph p + p {
+  margin-top: 0.55em;
+}
+
+.layer--opening .stack {
+  width: min(100%, 27em);
+  margin: 0 auto;
+  text-align: left;
+}
+
+/* who says it: upright and quieter, at the right */
+.layer--opening .stack > .voice--who {
+  font-size: 0.92em;
+  font-style: normal;
+  text-align: right;
   color: var(--night-soft);
 }
 
-/* (its lines are of a length, with no word left alone on the last) */
-.layer--opening .epigraph p {
-  text-wrap: balance;
+/* three lines: the first at the left, the second toward the middle, a little to its left, and who says them at the right */
+.layer--opening .stack--3 > p:nth-child(2) {
+  margin-left: 32%;
+}
+
+/* two: what is said a little in from the left, and who says it at the right, close under it and reaching back beneath its end */
+.layer--opening .stack--2 {
+  width: min(100%, 23em);
+}
+
+.layer--opening .stack--2 > p:first-child {
+  margin-left: 8%;
+}
+
+.layer--opening .stack--2 > .voice--who {
+  margin-top: 0.2em;
 }
 
 .layer--opening .epigraph footer {
@@ -1383,57 +1436,33 @@ html.is-interlude .stage::before {
 }
 
 .layer--opening .retort {
-  margin-top: 1.5em;
-  font-size: 1.75em;
+  margin-top: 0;
+  font-size: min(2.4em, 9.2vw);
   line-height: 1.12;
   color: var(--night-bright);
 }
 
-/*
- * The opening is said a line at a time (.layer--recital: the script shows each line of it as a
- * page of its own, in its turn, and the last stays). A line is alone in the window, at the
- * height of its middle, and so is set larger than in the dialogue all together: the first in the
- * middle (.voice--first); what is said at the left (.voice--said) and who says it at the right
- * (.voice--who), upright and quieter, as far apart as the widest thing on a page is wide; and
- * the answer in the middle again, the largest.
- */
-.stage__body .layer--opening.layer--recital {
-  left: calc(50% - min(var(--wall), 56rem) / 2);
-  right: calc(50% - min(var(--wall), 56rem) / 2);
+/* all of it together, for a reader who has asked for stillness: each thing under the one before, and the answer last */
+.layer--opening.layer--whole .epigraph {
+  font-size: min(1.16em, 5vw);
+  line-height: 1.36;
 }
 
-.layer--opening.layer--recital .epigraph {
-  max-width: none;
-  font-size: min(1.5em, 6.6vw);
-  line-height: 1.3;
+.layer--opening.layer--whole .layer__flow > * + * {
+  margin-top: 1em;
 }
 
-.layer--opening.layer--recital .epigraph > .voice--said {
-  text-align: left;
-}
-
-.layer--opening.layer--recital .epigraph > .voice--who {
-  font-style: normal;
-  text-align: right;
-  color: var(--night-soft);
-}
-
-.layer--opening.layer--recital .epigraph > .voice--who {
-  font-size: 0.92em;
-}
-
-/* (one line, on a telephone too) */
-.layer--opening.layer--recital .retort {
-  margin-top: 0;
-  font-size: min(2.4em, 9.2vw);
+.layer--opening.layer--whole .layer__flow > .retort {
+  margin-top: 1.1em;
+  font-size: min(1.75em, 8vw);
 }
 
 /*
- * Once the opening's answer has been lettered (.is-whole, which the script says), it blinks: once,
- * and gently, as an eye does. The last men blink; this is said with eyes open.
+ * The words "blink" and "blinks" blink (.blink, which the script makes of them): once, when the
+ * line they are in is whole, slowly, as an eye does. Nothing else in the opening does.
  */
-.layer--opening.is-whole .retort {
-  animation: blink 900ms ease-in-out 900ms 1 both;
+.layer.is-in .blink {
+  animation: blink var(--blink) ease-in-out calc(var(--at) * 1s + var(--fade-in)) 1 both;
 }
 
 @keyframes blink {
@@ -1443,8 +1472,8 @@ html.is-interlude .stage::before {
   }
 
   42%,
-  52% {
-    opacity: 0.3;
+  56% {
+    opacity: 0.04;
   }
 }
 
@@ -1477,12 +1506,11 @@ html.is-interlude .stage::before {
 }
 
 /*
- * What a scroll shows of lines (not what it holds back, which is set smaller: below) is a line
- * the section comes to, alone in the window. Where it is said in more than one line, the last
- * is in gold: the line the others come to.
+ * Where lines are said in more than one line, the last is in gold: the line the others come to.
+ * (Not in a column of single words, under a label or a title, or in a row of bubbles.)
  */
-.layer__flow > .step--lines:not(.card) > span:not(.w):last-child:not(:first-child),
-.layer__flow > .step--lines:not(.card) > p:last-child > span:not(.w):last-child:not(:first-child) {
+.layer .step--lines:not(.has-column):not(.labelled) > span:last-child:not(:first-child),
+.layer .step--lines:not(.has-column):not(.labelled) > p:last-child:not(.title) > span:last-child:not(:first-child):not(.bubble) {
   color: var(--night-gold);
 }
 
@@ -1523,274 +1551,168 @@ html.is-interlude .stage::before {
 }
 
 /*
- * A card, by night: heavy and bright at the left, a block in the middle of the window, the term
- * it is of underlined over it in gold, and room between one thing it says and the next.
+ * A section's title (.title, which the script makes of its numeral and its name): the numeral
+ * over the name, large, in the middle of the window. It is alone on the section's first scroll;
+ * where the section's first lines begin with its name, it stands for that line, over the rest.
  */
-.layer .step--lines.card {
-  margin-left: auto;
-  margin-right: auto;
-  line-height: 1.16;
-}
-
-.layer .card > p + p {
-  margin-top: 0.62em;
-}
-
-.layer .card > p:first-child > dfn:only-child {
-  font-size: 0.82em;
-  color: var(--night-gold);
-}
-
-.layer .card em {
-  color: var(--night-gold);
-}
-
-/*
- * A chain: the things a scroll says a line at a time, side by side, each a card, with an arrow
- * from one to the next. The script letters the second a moment after the first, and the arrow is
- * drawn in between (it is not lettered: it comes in once the layer is in, and waits for the
- * first card). On a narrow window they stand one under another, and the arrow points down.
- */
-.chain {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(1.2rem, 3vw, 2.4rem);
+.layer .title {
   margin: 0 calc(var(--gutter) * -1);
+  font-weight: 400;
+  line-height: 1.04;
+  text-align: center;
 }
 
-.layer .chain > .card {
-  flex: 0 1 auto;
-  max-width: 44%;
-  margin: 0;
-  font-size: 1.36em;
+.layer .title > .chapter__number {
+  display: block;
+  margin-bottom: 0.22em;
+  font-size: clamp(1.7rem, min(5vw, 6.4vh), 3rem);
+  letter-spacing: 0.06em;
+  color: var(--night-gold);
 }
 
-.chain__arrow {
-  position: relative;
-  flex: 0 0 auto;
-  width: clamp(2rem, 5vw, 3.4rem);
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--night-gold));
-  opacity: 0;
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-.chain__arrow::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: 50%;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-top: -0.25rem;
-  border: solid var(--night-gold);
-  border-width: 1px 1px 0 0;
-  rotate: 45deg;
-}
-
-.layer.is-in .chain__arrow {
-  opacity: 0.9;
-  transform: none;
-  transition: opacity 500ms ease 850ms, transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1) 850ms;
-}
-
-/*
- * A spread: a scroll that says several things, where they are all there at once (the script
- * says which: .layer--spread. A scroll is said a thing at a time where it can be; it is a
- * spread where it holds something back under a fold, and for a reader who has asked for
- * stillness). Each is a
- * statement of its own in the middle of the window, with room between it and the next, and they
- * are told apart by size and ink, three ways: what is argued (.beat--long, a paragraph of some
- * length) is at the size of the text and in the night's ink, to a short measure; a saying
- * (.beat--brief, a short one) is larger and bright; and the line they come to (.step--lines) is
- * the largest thing there, with an arrow down to it from what it follows. A line straight under
- * a line (.crown) is what that one comes to: in gold, and let out. What a paragraph
- * turns on (p.turn) is a saying under it. The script letters each a moment after the one before
- * it, and the arrow is drawn as its line begins (--late). Where the window has not the room
- * for all of it, the script sets it a little smaller (the size of .layer__flow), so that the
- * scroll is still read without moving it.
- */
-
-.layer--spread .layer__flow > .beat {
-  max-width: 29em;
-  margin: 0 auto;
-  font-size: 1.06em;
-  line-height: 1.42;
-}
-
-/* (a saying may be as wide as a line is: it is kept to one line where the window has the room) */
-.layer--spread .layer__flow > .beat--brief {
-  max-width: none;
-  margin-left: calc(var(--gutter) * -1);
-  margin-right: calc(var(--gutter) * -1);
-  font-size: 1.32em;
-  line-height: 1.28;
+.layer .title > .chapter__name {
+  display: block;
+  /* the tracking leaves a gap after the last letter; this puts the name back in the middle */
+  padding-left: 0.14em;
+  font-size: clamp(2.1rem, min(8.2vw, 11vh), 4.6rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-wrap: balance;
   color: var(--night-bright);
 }
 
-.layer--spread .layer__flow > .beat--brief em {
-  color: var(--night-gold);
-}
-
-/* (a sentence of a saying is kept in one piece, so that two of them are broken between and not within) */
-.layer--spread .layer__flow > .beat--brief .sentence {
-  display: inline-block;
-}
-
-.layer--spread .layer__flow > .beat > p.turn {
-  margin-top: 0.7em;
-  font-size: 1.2em;
-  line-height: 1.28;
-}
-
-.layer--spread .layer__flow > * + .beat {
-  margin-top: 1.25em;
-}
-
-.layer--spread .layer__flow > .step--lines {
-  margin-top: 0;
-  margin-bottom: 0;
-  font-size: min(1.86em, 7.3vw);
-  line-height: 1.18;
-}
-
-/* (a line that is not the first thing said is parted from a paragraph by its arrow, and from a line by a breath) */
-.layer--spread .layer__flow > .step--lines + .beat {
-  margin-top: 1.5em;
-}
-
-.layer--spread .layer__flow > .step--lines.crown {
-  margin-top: 0.5em;
-  /* (in capitals and let out it is the largest thing there at this size, and is still one line where the window is wide) */
-  font-size: min(1.8em, 7vw);
-  line-height: 1.1;
-  letter-spacing: 0.03em;
-  color: var(--night-gold);
-}
-
-.chain__arrow.spread__arrow {
-  display: block;
-  width: 1px;
-  height: clamp(1.1rem, 3.2vh, 1.9rem);
-  margin: clamp(0.7rem, 2vh, 1.15rem) auto clamp(0.8rem, 2.3vh, 1.3rem);
-  background: linear-gradient(180deg, transparent, var(--night-gold));
-  transform: scaleY(0);
-  transform-origin: top;
-}
-
-.chain__arrow.spread__arrow::after {
-  right: auto;
-  left: 50%;
-  top: auto;
-  bottom: 0;
-  margin: 0 0 0 -0.25rem;
-  rotate: 135deg;
-}
-
-.layer.is-in .chain__arrow.spread__arrow {
-  transition: opacity 500ms ease calc(var(--late) * 950ms - 200ms), transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--late) * 950ms - 200ms);
+.layer .step--lines.entitled > .title + p {
+  margin-top: 1.3em;
 }
 
 /*
- * An installation: a scroll that says more than two things a line at a time, where they are all
- * there at once (as a spread is: above), hangs them all in
- * the window together, as plates on one wall (the script makes it: .wall, in a layer as wide as
- * --wall). Each is a card on a ground of its own, behind a hairline; the first four have their
- * places (.wall__a to .wall__d): the first at the head of the wall, the second beside it and
- * lower, the third tall at the right, its lines as far apart as its height lets them be, and the
- * fourth along the foot. An arrow leads from what is said with no term over it to the plate that
- * names it. The plates are lit one after another as their letters come (--late, which the script
- * says), and go out together.
- *
- * A line of signs with no letter in it (.glyphs) is noise: in the green a cipher is in, and kept
- * changing by the script. A line said again straight under itself (.echo) is its echo: stepped
- * in and fainter each time. And some plates are painted for what they are of (data-of, the term
- * over them): what is dying goes out along its last line, what is uprooted has its words adrift
- * of one another, and what accelerates is streaked, its words further apart the further it runs.
+ * A passage of several paragraphs, alone on its page (.prose): written at the left, every
+ * paragraph from the same edge and to the same measure, each coming under the one before it.
  */
-.stage__body .layer--wall {
-  left: calc(50% - var(--wall) / 2);
-  right: calc(50% - var(--wall) / 2);
+.layer .prose {
+  margin-bottom: 0;
+  font-size: 1.2em;
+  line-height: 1.42;
+  text-align: left;
 }
 
-.wall {
-  display: grid;
-  grid-template-columns: repeat(4, auto);
-  grid-template-areas:
-    "a arrow b c"
-    "d d d c";
-  justify-content: center;
-  align-items: start;
-  gap: 1.1rem 1.3rem;
-  /* (in a low window the plates are smaller, so that the wall is still seen whole; in a tall one a little larger) */
-  font-size: clamp(0.8em, 2.9vh, 1.1em);
+.layer .prose > p + p {
+  margin-top: 0.9em;
 }
 
-.layer .wall > .card {
-  /* (how long after the first it is lit: the script says, plate by plate) */
-  --late: 0;
-  box-sizing: border-box;
-  max-width: none;
-  margin: 0;
-  padding: 0.8em 1.05em 0.9em;
-  border: 1px solid color-mix(in srgb, var(--night-gold) 26%, transparent);
-  background:
-    linear-gradient(118deg, transparent 36%, color-mix(in srgb, var(--deep-olive) 38%, transparent) 60%, transparent 84%),
-    color-mix(in srgb, var(--deep-olive) 16%, var(--night));
-  font-size: 1.12em;
-  line-height: 1.14;
-  opacity: 0;
+.layer .prose em {
+  color: var(--night-bright);
 }
 
-.layer.is-in .wall > .card {
-  opacity: 1;
-  transition: opacity 700ms ease calc(var(--late, 0) * 950ms);
+/*
+ * Lines that begin with a term alone (.labelled, and the term's group .label): what they are
+ * of, small and underlined, and under it what is said, heavy, at the left, as a block in the
+ * middle of the window. Nothing is drawn about it. A term with no lines under it (.lone) is
+ * said as a word, in the middle.
+ */
+.layer .step--lines.labelled {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 1.7em;
+  font-weight: 600;
+  line-height: 1.16;
+  text-align: left;
+  text-wrap: pretty;
 }
 
-.layer.is-above .wall > .card {
-  opacity: 0;
-  transition: opacity 420ms ease 260ms;
+.layer .step--lines.labelled > p + p {
+  margin-top: 0.6em;
 }
 
-.layer .wall > .card > p + p {
-  margin-top: 0.5em;
+.layer .step--lines.labelled > .label > dfn {
+  display: inline-block;
+  padding-bottom: 0.12em;
+  border-bottom: 1px solid currentColor;
+  font-size: 0.56em;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--night-gold);
 }
 
-.layer .wall > .wall__a {
-  grid-area: a;
-  font-size: 1.36em;
+.layer .step--lines.labelled em {
+  font-weight: 700;
+  color: var(--night-gold);
 }
 
-.layer .wall > .wall__b {
-  grid-area: b;
-  align-self: end;
-  font-size: 1.04em;
+.layer .step--lines.lone > dfn {
+  display: inline-block;
+  padding-bottom: 0.1em;
+  border-bottom: 1px solid currentColor;
+  font-size: 1.2em;
+  letter-spacing: 0.08em;
+  color: var(--night-gold);
 }
 
-.layer .wall > .wall__c {
-  grid-area: c;
-  align-self: stretch;
+/*
+ * A column (.column): more than two lines of one word each, one under another at the left.
+ * Alone on its page it is set very large, from the left edge of what is read; the word picked
+ * out of it is in italic and heavy.
+ */
+.layer .column > span + span {
+  margin-top: 0.1em;
+}
+
+.layer .step--lines.has-column:not(.labelled) {
+  margin-left: 0;
+  margin-right: 0;
+  font-size: min(2.7em, 12vw, 11vh);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: 0.03em;
+  text-align: left;
+}
+
+.layer .step--lines.has-column em {
+  font-style: italic;
+  font-weight: 700;
+  color: inherit;
+}
+
+/*
+ * A unit (.unit, which the script makes of the lines that stand before the first with a term
+ * over them): side by side, the first at the left and larger, what follows it beside it, lower,
+ * their feet level. They are all there together. On a narrow window one is under the other,
+ * the second at the right.
+ */
+.layer .unit {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  margin-top: 2.2rem;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(1.6rem, 5vw, 4rem);
+  margin: 0 calc(var(--gutter) * -1);
 }
 
-.layer .wall > .wall__d {
-  grid-area: d;
-  justify-self: end;
-  font-size: 1.16em;
+.layer .unit > .step--lines {
+  flex: 0 1 auto;
+  margin: 0;
+  font-size: 1.9em;
+  font-weight: 600;
+  line-height: 1.16;
+  text-align: left;
+  text-wrap: pretty;
 }
 
-.wall > .wall__arrow {
-  grid-area: arrow;
-  align-self: center;
+.layer .unit > .step--lines + .step--lines {
+  font-size: 1.75em;
 }
 
-/* noise, and an echo */
-.wall .glyphs {
+.layer .unit > .step--lines > p + p {
+  margin-top: 0.55em;
+}
+
+/*
+ * A line of signs with no letter in it (.glyphs) is noise: in the teal green, and kept changing
+ * by the script. It is the one thing under the cover that is.
+ */
+.layer .glyphs {
   /* (it is one word, and is not to be broken where its signs happen to let it) */
   white-space: nowrap;
   font-weight: 500;
@@ -1799,398 +1721,272 @@ html.is-interlude .stage::before {
   text-shadow: 0 0 0.9em var(--night-sage-glow);
 }
 
-.wall .echo {
-  /* (which saying again it is: the script says) */
-  --echo: 1;
-  margin-left: calc(var(--echo) * 0.95em);
-  opacity: calc(1 - var(--echo) * 0.27);
-}
-
-/* what is dying: an olive ground, and its last line goes out as it is said */
-.layer .wall > .card[data-of^="degradation"] {
-  background: radial-gradient(130% 100% at 78% 12%, color-mix(in srgb, var(--deep-olive) 78%, var(--night)), color-mix(in srgb, var(--deep-olive) 36%, var(--night)) 70%);
-}
-
-.wall > .card[data-of^="degradation"] > p:last-child {
-  -webkit-mask-image: linear-gradient(90deg, #000 38%, transparent 118%);
-  mask-image: linear-gradient(90deg, #000 38%, transparent 118%);
-}
-
-/* what is uprooted: a ground of drifts, and each word adrift of the one before it */
-.layer .wall > .card[data-of^="uprootedness"] {
-  background:
-    radial-gradient(90% 34% at 18% 22%, color-mix(in srgb, var(--saffron-amber) 26%, transparent), transparent 70%),
-    radial-gradient(80% 30% at 86% 58%, color-mix(in srgb, var(--copper-rust) 34%, transparent), transparent 72%),
-    radial-gradient(70% 26% at 30% 88%, color-mix(in srgb, var(--chestnut) 70%, transparent), transparent 70%),
-    color-mix(in srgb, var(--chestnut) 40%, var(--night));
-}
-
-.layer .wall > .card[data-of^="uprootedness"] > p + p {
-  margin-top: 0.3em;
-}
-
-.wall > .card[data-of^="uprootedness"] > p:nth-child(3) {
-  margin-left: 1.5em;
-}
-
-.wall > .card[data-of^="uprootedness"] > p:nth-child(4) {
-  margin-left: 0.5em;
-}
-
-.wall > .card[data-of^="uprootedness"] > p:nth-child(5) {
-  margin-left: 3.1em;
-}
-
-.wall > .card[data-of^="uprootedness"] > p:nth-child(6) {
-  margin-left: 1.9em;
-}
-
-.wall > .card[data-of^="uprootedness"] > p:nth-child(n + 7) {
-  margin-left: 4em;
-}
-
-/* what accelerates: a ground of streaks that run, and each word further from the last */
-.layer .wall > .card[data-of^="acceleration"] {
-  background:
-    repeating-linear-gradient(
-      108deg,
-      color-mix(in srgb, var(--deep-teal) 50%, transparent) 0 0.4rem,
-      transparent 0.4rem 1.5rem,
-      color-mix(in srgb, var(--oxblood) 46%, transparent) 1.5rem 1.8rem,
-      transparent 1.8rem 3.3rem,
-      color-mix(in srgb, var(--deep-olive) 44%, transparent) 3.3rem 3.45rem,
-      transparent 3.45rem 4.6rem
-    ),
-    color-mix(in srgb, var(--deep-teal) 26%, var(--night));
-  /* (twenty runs of its streaks wide, so that it is laid end to end with no seam) */
-  background-size: 96.734rem 100%, auto;
-}
-
-.layer.is-whole .wall > .card[data-of^="acceleration"] {
-  animation: streaks 5.2s cubic-bezier(0.5, 0, 0.9, 0.5) infinite;
-}
-
-/* (by the width of one run of its streaks, so that where it ends is where it began) */
-@keyframes streaks {
-  to {
-    background-position: -4.8367rem 0, 0 0;
-  }
-}
-
-.wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 2) {
-  margin-left: 0.1em;
-}
-
-.wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 4) {
-  margin-left: 0.34em;
-}
-
-.wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 5) {
-  margin-left: 0.62em;
-}
-
-.wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 6) {
-  margin-left: 0.95em;
-}
-
 /*
- * Where the window is not wide enough for the four abreast, the wall is two plates wide: the
- * first with the second under it, the arrow between them pointing down, the tall one beside
- * both, and the fourth along the foot.
+ * A line said again and again under itself is a row of bubbles (.bubble; what swells is the
+ * saying itself, .bubble__in): they come together, and each then swells a little and trembles,
+ * as a bubble does that is about to burst (--n: which of them, each a little after the one
+ * before). The last does burst, and is gone.
  */
-@media (max-width: 1179px) {
-  .wall {
-    grid-template-columns: auto auto;
-    grid-template-areas:
-      "a c"
-      "arrow c"
-      "b c"
-      "d d";
-    gap: 0.55rem 0.7rem;
-    font-size: clamp(0.8em, 2.55vh, 1em);
-  }
-
-  .wall .glyphs {
-    font-size: 0.9em;
-    letter-spacing: 0.02em;
-  }
-
-  .layer .wall > .card {
-    padding: 0.6em 0.75em 0.7em;
-    font-size: 1em;
-  }
-
-  .layer .wall > .wall__a {
-    font-size: 1.1em;
-  }
-
-  .layer .wall > .wall__b {
-    justify-self: end;
-    align-self: start;
-    font-size: 0.98em;
-  }
-
-  .layer .wall > .wall__c {
-    margin-top: 1.1rem;
-    font-size: 0.98em;
-  }
-
-  .layer .wall > .wall__d {
-    justify-self: stretch;
-    width: auto;
-    font-size: 1.02em;
-  }
-
-  .wall > .wall__arrow {
-    justify-self: start;
-    width: 1px;
-    height: 1.1rem;
-    margin-left: 1.4rem;
-    background: linear-gradient(180deg, transparent, var(--night-gold));
-    transform: scaleY(0);
-    transform-origin: top;
-  }
-
-  .wall > .wall__arrow::after {
-    right: auto;
-    left: 50%;
-    top: auto;
-    bottom: 0;
-    margin: 0 0 0 -0.25rem;
-    rotate: 135deg;
-  }
-
-  .wall > .card[data-of^="acceleration"] > p:nth-child(2) > .w:nth-of-type(n + 2) {
-    margin-left: 0;
-  }
+.layer .bubble + .bubble {
+  margin-top: 0.14em;
 }
 
-/*
- * A plate alone (.layer--plate): where a scroll says its plates one at a time, each giving way
- * to the next, a plate is hung by itself in the middle of the window, as it is on the wall of
- * them all but larger, and as wide as what it says.
- */
-.layer--plate .wall {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(1em, 4.6vh, 1.7em);
+.bubble__in {
+  display: inline-block;
+  transform-origin: 50% 58%;
 }
 
-.layer--plate .wall > .card {
-  display: block;
-  align-self: auto;
-  min-width: min(11em, 100%);
-  margin: 0;
-  padding: 1em 1.4em 1.1em;
-  font-size: 1.2em;
+.layer.is-in .bubble__in {
+  animation: swell 2.8s ease-in-out calc(var(--at) * 1s + var(--fade-in) + var(--n) * 0.45s) infinite;
 }
 
-/*
- * The points of a line (.points, which the script makes of a note whose lines each begin with a
- * point): under the line, all in one place, and each lit once in its turn after the line is
- * whole (.is-whole; --n: which), as a star is seen and then not. The line stays; of the points
- * nothing does.
- */
-.points {
-  display: grid;
-  justify-items: center;
-  margin-top: 1.5em;
-  font-size: 1.12em;
-  font-style: italic;
-  line-height: 1.3;
-  letter-spacing: 0.03em;
-  text-align: center;
-  color: var(--night-sage);
+.layer.is-in .bubble--last > .bubble__in {
+  animation: burst 3.8s ease-in calc(var(--at) * 1s + var(--fade-in) + var(--n) * 0.45s) 1 forwards;
 }
 
-.points > .point {
-  /* (which of them it is: the script says) */
-  --n: 0;
-  grid-area: 1 / 1;
-  opacity: 0;
-}
-
-.layer.is-whole .points > .point {
-  animation: twinkle 1700ms ease-in-out calc(600ms + var(--n) * 1700ms) 1 both;
-}
-
-@keyframes twinkle {
-  0% {
-    opacity: 0;
-    filter: blur(3px);
-    text-shadow: 0 0 0 transparent;
+@keyframes swell {
+  0%,
+  100% {
+    transform: scale(1);
   }
 
-  32% {
-    opacity: 1;
-    filter: none;
-    text-shadow: 0 0 1.1em var(--night-sage-glow);
+  30% {
+    transform: scale(1.06) rotate(0.5deg);
   }
 
-  46% {
-    opacity: 0.62;
+  36% {
+    transform: scale(1.07) translate(0.014em, -0.008em) rotate(-0.7deg);
+  }
+
+  42% {
+    transform: scale(1.085) translate(-0.014em, 0.006em) rotate(0.8deg);
+  }
+
+  48% {
+    transform: scale(1.08) translate(0.012em, 0.008em) rotate(-0.8deg);
+  }
+
+  54% {
+    transform: scale(1.095) translate(-0.012em, -0.006em) rotate(0.7deg);
   }
 
   60% {
+    transform: scale(1.085) translate(0.01em, 0.004em) rotate(-0.6deg);
+  }
+
+  66% {
+    transform: scale(1.09) rotate(0.5deg);
+  }
+
+  84% {
+    transform: scale(1.02);
+  }
+}
+
+@keyframes burst {
+  0% {
+    transform: scale(1);
     opacity: 1;
-    filter: none;
-    text-shadow: 0 0 1.1em var(--night-sage-glow);
+    filter: blur(0);
+  }
+
+  26% {
+    transform: scale(1.07) rotate(0.6deg);
+  }
+
+  33% {
+    transform: scale(1.09) translate(0.014em, -0.008em) rotate(-0.8deg);
+  }
+
+  40% {
+    transform: scale(1.11) translate(-0.016em, 0.008em) rotate(0.9deg);
+  }
+
+  47% {
+    transform: scale(1.13) translate(0.016em, 0.008em) rotate(-1deg);
+  }
+
+  54% {
+    transform: scale(1.15) translate(-0.016em, -0.008em) rotate(1deg);
+  }
+
+  61% {
+    transform: scale(1.17) translate(0.018em, 0.006em) rotate(-1.1deg);
+  }
+
+  68% {
+    transform: scale(1.19) translate(-0.018em, -0.006em) rotate(1.1deg);
+  }
+
+  76% {
+    transform: scale(1.22) rotate(-1deg);
+    opacity: 1;
+    filter: blur(0);
+  }
+
+  82% {
+    transform: scale(1.55);
+    opacity: 0.4;
+    filter: blur(2px);
   }
 
   100% {
+    transform: scale(1.9);
     opacity: 0;
-    filter: blur(2px);
-    text-shadow: 0 0 0 transparent;
+    filter: blur(7px);
   }
 }
 
 /*
- * The notes of a scroll. In a window with margins they stand in the right-hand one (.stage__notes,
- * which is not a layer: the script fills it, and it is not lettered, carried or moved, only
- * there, coming in a moment after the scroll does), each under a short rule. Otherwise they are
- * at the foot of the scroll's own page, in the middle, small (the same notes, written into the
- * layer: one or the other is shown).
+ * The points of a line (.constellation, which the script makes of a line and the note after it
+ * whose lines each begin with a point): set about the line, the first two over it at the left
+ * and at the right, the next two under it the same way, and any more under those in the middle;
+ * in gold, at the size of a float. Each comes when the one before it is whole and a moment has
+ * passed (--at), they stay together, and they go together (--out). The line itself stays.
  */
-.stage__notes {
-  position: absolute;
-  top: 1.3rem;
-  bottom: clamp(7rem, 16vh, 8.5rem);
-  left: calc(50% + var(--wide) / 2 + 1.5rem);
-  width: var(--note);
-  display: none;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1.5rem;
-  font-size: var(--text);
-  line-height: 1.62;
-  color: var(--night-ink);
+.layer .constellation {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(1.1rem, 4.4vh, 2.4rem) 1.5rem;
+  margin: 0 calc(var(--gutter) * -1);
 }
 
-/* (each comes in a moment after what it stands beside does: --late, which the script says where a scroll says several things) */
-.stage__notes .step--note {
-  opacity: 0;
-  transition: opacity 260ms ease;
-}
-
-.stage__notes.is-in .step--note {
-  opacity: 1;
-  transition: opacity 1100ms ease calc(520ms + var(--late, 0) * 950ms);
-}
-
-/* beside a spread, each note is level with what it is a note to (the script says where: its top) */
-.stage__notes--beside > .step--note {
-  position: absolute;
-  left: 0;
-  right: 0;
-}
-
-.stage__notes .step--note,
-.layer .step--note {
-  border-left: 0;
-  color: var(--night-soft);
-}
-
-.stage__notes .step--note {
+.layer .constellation > .constellation__of {
+  grid-column: 1 / -1;
   margin: 0;
-  padding: 0.75em 0 0;
-  border-top: 1px solid transparent;
-  border-image: linear-gradient(90deg, var(--night-gold), transparent 3.2rem) 1;
-  font-size: 0.8em;
-  line-height: 1.42;
+}
+
+.layer .point {
+  font-size: 0.86em;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+  color: var(--night-gold);
+  opacity: 0;
+}
+
+.layer .point--ul,
+.layer .point--ll {
+  justify-self: start;
   text-align: left;
 }
 
-.stage__notes .step--note.step--full,
-.layer .step--note.step--full {
+.layer .point--ur,
+.layer .point--lr {
+  justify-self: end;
+  text-align: right;
+}
+
+.layer .point--foot {
+  grid-column: 1 / -1;
+  justify-self: center;
+  text-align: center;
+}
+
+.layer.is-in .point {
+  animation: arrive var(--fade-in) ease calc(var(--at) * 1s) both, depart var(--fade-out) ease calc(var(--out) * 1s) forwards;
+}
+
+/*
+ * A float (.float: a note, as the script sets it on a scroll): small and quiet. It comes a
+ * moment after what it is a note to is whole, and goes when that does; it is not moved. In a
+ * window with margins it stands in the right-hand one, under a short rule; otherwise it is
+ * under what it follows, in the middle.
+ */
+.layer .float {
+  width: fit-content;
+  max-width: 26em;
+  margin: 1.7em auto 0;
+  padding: 0.7em 0 0;
+  border-left: 0;
+  border-top: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, var(--night-rule) 30%, var(--night-rule) 70%, transparent) 1;
+  font-size: max(0.84em, 0.8rem);
+  line-height: 1.42;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--night-soft);
+}
+
+.layer .float.step--full {
   font-size: 1em;
   line-height: 1.5;
   color: var(--night-ink);
 }
 
-.stage__notes .step--note > p,
-.layer .step--note > p {
+.layer .float > p {
   margin: 0;
 }
 
-.stage__notes .step--note > p + p,
-.layer .step--note > p + p {
+.layer .float > p + p {
   margin-top: 0.4em;
 }
 
-.stage__notes .step--note > p > span,
-.layer .step--note > p > span {
+.layer .float > p > span {
   display: block;
 }
 
-.stage__notes .step--note em,
-.layer .step--note em {
+.layer .float em {
   color: var(--night-ink);
 }
 
-/* in the page: what is not lettered comes in with its layer, and goes with it */
-.layer .step--note {
-  opacity: 0;
-  transition: opacity 240ms ease;
-}
-
-.layer.is-in .step--note {
-  opacity: 1;
-  transition: opacity 1100ms ease calc(520ms + var(--late, 0) * 950ms);
-}
-
-.layer.is-above .step--note {
-  opacity: 0;
-  transition: opacity 240ms ease;
-}
-
-.layer--page:not(.layer--essay) .layer__flow > .step--note {
-  width: fit-content;
-  max-width: 26em;
-  margin: 1.7em auto 0;
-  padding: 0.7em 0 0;
-  border-top: 1px solid transparent;
-  border-image: linear-gradient(90deg, transparent, var(--night-rule) 30%, var(--night-rule) 70%, transparent) 1;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.layer--page:not(.layer--essay) .layer__flow > .step--note + .step--note {
-  margin-top: 1.1em;
-}
-
-/* in a spread a note is under what it is a note to, and close to it: the next thing said is clear of both */
-.layer--spread .layer__flow > .step--note {
-  margin-top: 0.8em;
-  padding-top: 0.55em;
-  /* (however small the spread is set, a note is still to be read) */
-  font-size: max(0.84em, 0.76rem);
-}
-
-.layer--spread .layer__flow > .step--note + .step--note {
-  margin-top: 0.7em;
-}
-
-.layer--spread .layer__flow > .step--note + .beat {
-  margin-top: 1.5em;
-}
-
 @media (min-width: 1240px) {
-  .stage__notes {
-    display: flex;
-  }
-
-  .layer--page:not(.layer--essay) .layer__flow > .step--note {
-    display: none;
+  .layer--alone .float {
+    position: absolute;
+    /* (level with the middle of what is read, which is not the middle of the page: its foot is kept clear of the arrow) */
+    top: calc(50% - (var(--pad-foot) - var(--pad-top)) / 2);
+    left: calc(100% + var(--gutter) + 1.5rem);
+    width: var(--note);
+    max-width: none;
+    margin: 0;
+    padding-top: 0.75em;
+    translate: 0 -50%;
+    border-image: linear-gradient(90deg, var(--night-gold), transparent 3.2rem) 1;
+    font-size: 0.8em;
+    text-align: left;
+    text-wrap: pretty;
   }
 }
 
 /*
- * An interlude: what is said between sections, with no heading over it, on the darker ground
- * (.stage::before, above) and in a cooler ink than the sections are read in: the night's, let
- * toward the teal green.
+ * Everything a scroll says, together (.layer--whole): where it holds something back under a
+ * fold, and for a reader who has asked for stillness. Each thing is under the one before it,
+ * with a breath between, and a little smaller than it is alone, so that the scroll is still
+ * read without moving it (the script sets it smaller again where it must).
  */
-html.is-interlude .layer--page {
+.layer--whole .layer__flow > .step {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.layer--whole .layer__flow > * + * {
+  margin-top: 1.15em;
+}
+
+.layer--whole .layer__flow > .step--lines {
+  font-size: 1.3em;
+}
+
+.layer--whole .layer__flow > .step--lines.has-column:not(.labelled) {
+  font-size: 1.6em;
+}
+
+.layer--whole .layer__flow > .beat,
+.layer--whole .layer__flow > .prose {
+  font-size: 1.08em;
+}
+
+.layer--whole .layer__flow > .float {
+  margin-top: 0.8em;
+}
+
+/*
+ * An interlude between two sections: what is said there has no heading over it, and is on the
+ * darker ground (.stage::before, above) and in a cooler ink than the sections are read in: the
+ * night's, let toward the teal green.
+ */
+html.is-interlude .layer--page:not(.layer--paged) {
   color: color-mix(in oklab, var(--night-sage) 64%, var(--night-ink));
 }
 
@@ -2203,19 +1999,102 @@ html.is-interlude .layer .step--quote footer {
 }
 
 /*
- * An essay: the sections that are read as one page and not a scroll at a time. Each keeps its
- * numbered heading, set in the page as the heading over a scroll is; its paragraphs are read as
- * paragraphs, to the paragraph's measure, the first of each section on a large capital; and its
- * notes stand in the margins beside them, turn about at the right and at the left (.step--left,
- * which the script says), each beside the end of what it follows, and one that follows a heading
- * beside that heading. In a window with no margins a note is between the paragraphs, drawn in
- * behind a hairline. The page is scrolled freely from its head to its foot.
+ * What is read as a page (.layer--paged): the essays, and an interlude that stands next to one,
+ * one under another, scrolled as any page is. Each section is a part of it (.part), an essay's
+ * under its numbered heading (.essay__head). In a part, what stands between two separations is
+ * read where it lies:
+ *   one paragraph is writing: an essay's (.essay__text), where it is long, set at the left in a
+ *     column wider than a scroll's, the first of its section on a large capital; otherwise a
+ *     beat. It fades in as it is scrolled to (.reveal, and .is-seen, which the script says);
+ *   a line, or several things together, has a window's height to itself (.screen). Several
+ *     things are in one place there (.seq): from when they are scrolled to, each comes in its
+ *     turn (--at) and goes (--out), but the last, which stays;
+ *   a line said over and over is a wheel (below).
+ * An interlude's part is written at the left, as writing is, in the interlude's cooler ink, and
+ * the ground is darker while it is in the middle of the window.
  */
-.layer--essay .essay__head {
+.stage__body .layer--paged {
+  justify-content: flex-start;
+}
+
+.layer--paged .part + .part {
+  margin-top: clamp(3rem, 10vh, 6rem);
+}
+
+.layer--paged .screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(var(--room) - var(--pad-top) - var(--pad-foot));
+}
+
+.layer--paged .screen > .step {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.layer--paged .seq {
+  display: grid;
+  align-content: center;
+}
+
+.layer--paged .seq > .seq__one {
+  grid-area: 1 / 1;
+  align-self: center;
+  opacity: 0;
+}
+
+.layer--paged .seq.is-seen > .seq__one {
+  animation: arrive var(--fade-in) ease calc(var(--at) * 1s) both, depart var(--fade-out) ease calc(var(--out) * 1s) forwards;
+}
+
+.layer--paged .seq.is-seen > .seq__last {
+  animation: arrive var(--fade-in) ease calc(var(--at) * 1s) both;
+}
+
+.layer--paged .reveal {
+  opacity: 0;
+}
+
+.layer--paged .reveal.is-seen,
+.layer--paged .is-seen > .reveal {
+  animation: arrive var(--fade-in) ease both;
+}
+
+/* a beat in a page has room above and below it: it is read by itself as it is scrolled to */
+.layer--paged .part > .beat {
+  margin: clamp(3rem, 14vh, 7rem) 0;
+}
+
+.layer--paged .part > .beat:last-child {
+  margin-bottom: 0;
+}
+
+/* an interlude: at the left, as writing is */
+.layer--paged .part--interlude {
+  color: color-mix(in oklab, var(--night-sage) 64%, var(--night-ink));
+}
+
+.layer--paged .part--interlude .beat {
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.layer--paged .part--interlude .step--lines {
+  margin-left: 0;
+  margin-right: 0;
+  font-size: min(2em, 8.4vw);
+  line-height: 1.16;
+  text-align: left;
+  color: color-mix(in oklab, var(--night-sage) 58%, var(--night-bright));
+}
+
+/* an essay: its heading, as the heading over a scroll is, and its paragraphs in a wider column, at the left */
+.layer--paged .essay__head {
   display: flex;
   align-items: baseline;
   gap: 0.75rem;
-  margin: 0 0 1.5em;
+  margin: 0 calc(var(--gutter) * -1) 1.5em;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid transparent;
   border-image: linear-gradient(90deg, var(--night-gold), var(--night-rule) 34%, transparent) 1;
@@ -2225,65 +2104,151 @@ html.is-interlude .layer .step--quote footer {
   color: var(--night-soft);
 }
 
-.layer--essay .essay__head:not(:first-child) {
-  margin-top: clamp(4rem, 14vh, 7rem);
-}
-
-.layer--essay .essay__head .chapter__number {
+.layer--paged .essay__head .chapter__number {
   font-size: 2.5rem;
   color: var(--night-gold);
 }
 
-.layer--essay .essay__head .chapter__name {
+.layer--paged .essay__head .chapter__name {
   font-size: 1.04rem;
   letter-spacing: 0.26em;
   text-transform: uppercase;
   color: var(--night-ink);
 }
 
-.layer--essay strong {
+.layer--paged .essay__text {
+  margin: 0 calc(var(--gutter) * -1) 1.25em;
+  text-align: left;
+}
+
+.layer--paged .essay__text:last-child {
+  margin-bottom: 0;
+}
+
+/* a section's opening paragraph begins on a large capital, two lines deep, in the gold of its numeral */
+.layer--paged .essay__head + .essay__text::first-letter {
+  float: left;
+  margin: 0.06em 0.035em 0 0;
+  font-size: 3.5em;
+  line-height: 0.78;
+  color: var(--night-gold);
+}
+
+.layer--paged .part--essay strong {
   font-style: italic;
 }
 
-.layer--essay .step--note {
+/* a line alone in an essay is what it is headed by: larger, let out a little, in the middle of its window */
+.layer--paged .part--essay .screen:not(.seq) > .step--lines {
+  font-size: min(1.9em, 7.2vw);
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+}
+
+/* a note in a page is between its paragraphs, drawn in behind a hairline */
+.layer--paged .step--note {
   margin: 1.3em 0 1.5em 1.4em;
   padding-left: 0.9em;
   border-left: 1px solid var(--night-rule);
   font-size: 0.84em;
   line-height: 1.42;
+  color: var(--night-soft);
 }
 
-.layer--essay .step--refrain {
-  clear: both;
-  margin-top: 3.4em;
-  margin-bottom: 0.6em;
+/*
+ * A wheel (.wheel, which the script makes of a line said over and over, in a page): a window in
+ * the middle, at the size of a title, and its sayings set about a drum behind it (--k: which
+ * saying; --step: how far apart they are about the drum; --r: how far from its middle). The
+ * script turns it a notch at a time (--turn: how many notches so far), each bringing the next
+ * saying up into the window while the one before rolls away over the top, and it stops on the
+ * last (.is-stopped), which is then alone there and stays.
+ */
+.layer--paged .wheel {
+  --step: 32deg;
+  --r: 2.6em;
+  position: relative;
+  height: 4.4em;
+  margin: 0 calc(var(--gutter) * -1);
+  overflow: hidden;
+  perspective: 22em;
+  font-size: clamp(1.8rem, min(7vw, 10vh), 4rem);
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  color: var(--night-bright);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 3%, #000 37%, #000 63%, transparent 97%);
+  mask-image: linear-gradient(to bottom, transparent 3%, #000 37%, #000 63%, transparent 97%);
+  opacity: 0;
 }
 
-@media (min-width: 1240px) {
-  .layer--essay .step--note {
-    float: right;
-    clear: right;
-    width: var(--note-essay);
-    margin: -6.2em calc((var(--note-essay) + 2.5rem) * -1) 0 0;
-    padding: 0.75em 0 0;
-    border-left: 0;
-    border-top: 1px solid transparent;
-    border-image: linear-gradient(90deg, var(--night-gold), transparent 3.2rem) 1;
-    font-size: 0.8em;
-  }
+.layer--paged .is-seen > .wheel {
+  animation: arrive var(--fade-in) ease both;
+}
 
-  .layer--essay .step--note.step--left {
-    float: left;
-    clear: left;
-    margin: -6.2em 0 0 calc((var(--note-essay) + 2.5rem) * -1);
-    border-image: linear-gradient(270deg, var(--night-gold), transparent 3.2rem) 1;
-    text-align: right;
-  }
+.layer--paged .wheel__line {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  margin-top: -0.6em;
+  /* the tracking leaves a gap after the last letter; this puts the line back in the middle */
+  padding-left: 0.16em;
+  text-align: center;
+  white-space: nowrap;
+  backface-visibility: hidden;
+  transform: translateZ(calc(var(--r) * -1)) rotateX(calc((var(--turn) - var(--k)) * var(--step))) translateZ(var(--r));
+  transition: transform 1500ms cubic-bezier(0.45, 0, 0.2, 1), opacity var(--fade-out) ease;
+}
 
-  /* (one that follows a heading stands beside what the heading opens, and not beside what was before it) */
-  .layer--essay .essay__head + .step--note {
-    margin-top: 0.2em;
-  }
+.layer--paged .wheel.is-stopped > .wheel__line:not(:last-child) {
+  opacity: 0;
+}
+
+/*
+ * For a reader who has asked for stillness (.is-still, which the script says of every layer
+ * then): everything is there at once, and nothing comes in its turn, swells, blinks or rolls.
+ */
+.stage .layer.is-still {
+  animation: arrive 360ms ease both;
+}
+
+.stage .layer.is-still .in,
+.stage .layer.is-still .point,
+.stage .layer.is-still .reveal,
+.stage .layer.is-still .seq > .seq__one,
+.stage .layer.is-still .wheel {
+  opacity: 1;
+  animation: none;
+}
+
+.stage .layer.is-still .bubble__in,
+.stage .layer.is-still .blink {
+  animation: none;
+}
+
+/* (what is said one at a time in one place is one thing under another) */
+.stage .layer.is-still .seq {
+  display: block;
+}
+
+.stage .layer.is-still .seq > .seq__one + .seq__one {
+  margin-top: 1.3em;
+}
+
+.stage .layer.is-still .wheel {
+  height: auto;
+  overflow: visible;
+  perspective: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.stage .layer.is-still .wheel__line {
+  position: static;
+  display: block;
+  margin: 0.25em 0;
+  white-space: normal;
+  transform: none;
+  transition: none;
 }
 
 /*
@@ -2627,14 +2592,6 @@ html.is-interlude .layer .step--quote footer {
   color: var(--night-gold);
 }
 
-/* a section's opening paragraph begins on a large capital, two lines deep, in the gold of its numeral */
-.versal {
-  float: left;
-  margin: 0.06em 0.035em 0 0;
-  font-size: 3.5em;
-  line-height: 0.78;
-  color: var(--night-gold);
-}
 
 .layer .step--quote {
   margin-top: 2em;
@@ -2701,6 +2658,10 @@ html.is-interlude .layer .step--quote footer {
   font-size: 1em;
   line-height: 1.45;
   color: var(--night-ink);
+}
+
+.layer--head.is-in {
+  animation: arrive var(--fade-in) ease both;
 }
 
 .layer--head {
@@ -2772,6 +2733,9 @@ html.is-interlude .layer .step--quote footer {
   --toc-soft: var(--ink-soft);
   --toc-lit: var(--line);
   --toc-ground: var(--paper);
+  /* and the mark of what is read as a page: dark, and where the reader is there, the interlude's green */
+  --toc-dark: var(--ink);
+  --toc-deep: var(--solid);
   position: fixed;
   z-index: 3;
   top: 50%;
@@ -2787,6 +2751,8 @@ html.is-reading .toc {
   --toc-soft: var(--night-soft);
   --toc-lit: var(--night-gold);
   --toc-ground: var(--night);
+  --toc-dark: color-mix(in srgb, var(--night-sage) 44%, #000);
+  --toc-deep: var(--night-sage);
 }
 
 .toc__list {
@@ -2858,6 +2824,25 @@ html.is-reading .toc {
 .toc__item--home .toc__link {
   height: calc(var(--tick) * 2.3);
   color: var(--toc-soft);
+}
+
+/* what is read as a page, under the scrolls: one mark for all of it, with no numeral and no name, heavier and darker than a tick */
+.toc__item--page .toc__link {
+  height: calc(var(--tick) * 1.4);
+}
+
+.toc__item--page .toc__link::before {
+  width: 0.6rem;
+  height: 3px;
+  margin-top: -1px;
+  background: var(--toc-dark);
+}
+
+.toc__item--page .toc__link:hover::before,
+.toc__item--page .toc__link:focus-visible::before,
+.toc__item--page.is-here .toc__link::before {
+  width: 0.8rem;
+  background: var(--toc-deep);
 }
 
 /* a scroll that is not the first of its section: a tick, close under the one before */
@@ -2968,45 +2953,31 @@ html.is-reading .toc {
   }
 }
 
-/* a narrow window: the links of a chain stand one under another, and the arrow between them points down */
+/* a narrow window: the sides of a unit stand one under the other, the second at the right */
 @media (max-width: 720px) {
-  .chain {
+  .layer .unit {
     flex-direction: column;
-    align-items: center;
-    gap: 1.1rem;
+    align-items: stretch;
+    gap: 2.4rem;
   }
 
-  .layer .chain > .card {
-    max-width: 100%;
-    font-size: 1.3em;
+  .layer .unit > .step--lines {
+    font-size: 1.6em;
   }
 
-  .chain__arrow {
-    width: 1px;
-    height: 2rem;
-    background: linear-gradient(180deg, transparent, var(--night-gold));
-    transform: scaleY(0);
-    transform-origin: top;
+  .layer .unit > .step--lines + .step--lines {
+    align-self: flex-end;
+    font-size: 1.45em;
+    text-align: right;
   }
 
-  .chain__arrow::after {
-    right: auto;
-    left: 50%;
-    top: auto;
-    bottom: 0;
-    margin: 0 0 0 -0.25rem;
-    rotate: 135deg;
+  .layer .step--lines.labelled {
+    font-size: 1.5em;
   }
 
-  /* the opening is a dialogue of six lines: a little smaller, so that it is read without scrolling */
-  .layer--opening .epigraph {
-    font-size: 1.02em;
-    line-height: 1.38;
-  }
-
-  .layer--opening .retort {
-    margin-top: 1.2em;
-    font-size: 1.55em;
+  /* who says it is under what is said, not beside its end */
+  .layer--opening .stack--2 > .voice--who {
+    margin-top: 0.45em;
   }
 }
 
@@ -3026,7 +2997,8 @@ html.is-reading .toc {
   }
 }
 
-/* for a reader who has asked for stillness: the script lets one step fade into the next and moves nothing */
+/* for a reader who has asked for stillness: the script lets one scroll fade into the next, shows each whole, and moves nothing
+   (what is on the stage is told so by the script, .is-still, above) */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -3051,6 +3023,12 @@ html.is-reading .toc {
     transition: opacity 340ms ease;
   }
 
+  .peel.is-above,
+  .peel.is-below {
+    scale: none;
+    filter: none;
+  }
+
   /* what a scroll holds back is simply there once it is open */
   .more__toggle,
   .more__panel {
@@ -3062,50 +3040,18 @@ html.is-reading .toc {
     transition: opacity 340ms ease, visibility 0s;
   }
 
-  /* nothing arrives in its turn, comes on with a flicker, or passes down the window */
+  /* nothing arrives in its turn or comes on with a flicker */
   .more__text .said,
   .more.is-open .said {
     translate: none;
     transition: none;
   }
 
-  /* nor does the opening's answer blink */
-  .layer .more.is-open p.turn.said,
-  .layer--opening.is-whole .retort,
-  .stage.is-entering .stage__head::after,
-  .stage.is-entering .stage__scan {
+  .layer .more.is-open p.turn.said {
     animation: none;
   }
 
-  .stage::before,
-  .stage__notes .step--note,
-  .stage__notes.is-in .step--note,
-  .layer .step--note,
-  .layer.is-in .step--note,
-  .layer.is-in .chain__arrow,
-  .layer.is-in .chain__arrow.spread__arrow {
+  .stage::before {
     transition: opacity 340ms ease;
-  }
-
-  /* the points of a line are under it, one beneath another, and stay */
-  .points > .point,
-  .layer.is-whole .points > .point {
-    grid-area: auto;
-    opacity: 1;
-    animation: none;
-  }
-
-  /* an installation is simply there: its plates with the scroll, its streaks at rest */
-  .layer .wall > .card,
-  .layer.is-in .wall > .card {
-    opacity: 1;
-    transition: none;
-    animation: none;
-  }
-
-  .peel.is-above,
-  .peel.is-below {
-    scale: none;
-    filter: none;
   }
 }
