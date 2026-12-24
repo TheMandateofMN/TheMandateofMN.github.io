@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=60" />
+    <link rel="stylesheet" href="styles.css?v=61" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=20"></script>
+    <script src="assets/manifesto.js?v=21"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -49,8 +49,8 @@
           <span class="initial" aria-hidden="true">G</span>
           <span class="wordmark__rest" aria-hidden="true">esserit</span>
           <span class="visually-hidden">Gesserit:</span>
-          <!-- and what it is the title of, under it -->
-          <span class="wordmark__under">Prelude to a Philosophy of the Future</span>
+          <!-- and what it is the title of, under it, in two lines -->
+          <span class="wordmark__under"><span>Prelude to a</span> <span>Philosophy of the Future</span></span>
         </h1>
       </header>
     </div>
@@ -68,18 +68,22 @@
     <!--
       Under the first page, on a scroll of its own: the opening of what is read, and the first
       thing the arrow leads to. It is a quotation (blockquote.epigraph) and the line that answers
-      it (p.retort). A quotation of several paragraphs is set as a dialogue: the first in the
-      middle, and after it, turn about, what is said at the left and who says it at the right.
-      Where the script runs it is said a line at a time on its one scroll: the first line is
-      there when the scroll is come to; then it goes and each line takes its turn, alone, until
-      the answer, which stays, and blinks once when it has been lettered. Left and come back to,
-      it is said again from its first line, as every scroll is.
+      it (p.retort). Where the script runs it is said on its one scroll, with nobody scrolling:
+      the quotation's first paragraph alone, in the middle; then each thing that is said with
+      who says it, as a stack (a paragraph that opens with ‘ begins one, and what is said runs
+      to the paragraph that closes with ’): what is said at the left, who says it at the right,
+      each line coming under the one before it, all of it staying a while and going together;
+      and last the answer, in the middle, which stays. Nothing in it is lettered. The words
+      "blink" and "blinks" blink, once, when their line is whole, and no other word does. Left
+      and come back to, it is said again from the first, as every scroll is.
+      How long things take is in styles.css (--fade-in, --stay, --fade-out, --gap, --blink).
     -->
     <section class="opening" id="opening" aria-label="Opening">
       <!-- draft:opening -->
       <blockquote class="epigraph">
         <p>“Alas, the time is coming when man will no longer give birth to a star…”</p>
-        <p>‘What is love? What is creation? What is longing? What is a star?’</p>
+        <p>‘What is love? What is creation? What is longing?</p>
+        <p>What is a star?’</p>
         <p>thus asks the last man, and he blinks…</p>
         <p>‘We have invented happiness’</p>
         <p>say the last men, and they blink.</p>
@@ -93,44 +97,60 @@
       The manifesto. Each .chapter is a section, and is read in one of three ways.
         A section with a roman numeral and a name (its .chapter__head) is read a scroll at a time:
           a separation (hr.step--break) ends one scroll of it and begins the next, and what stands
-          between two of them is one scroll, which stays until the reader scrolls on.
+          between two of them is one scroll, which stays until the reader scrolls on. Its title
+          is a scroll of its own before the first, the numeral over the name, large; after that
+          the name is a small heading over each scroll. (Where a section's first lines begin
+          with its name, that line is the title, and stands over the rest of them.)
         An interlude (.chapter--interlude) is read the same way, but has no numeral and no name:
           its head is a rule (hr.chapter__head), and it stands between sections.
-        An essay (.chapter--essay) keeps its numbered heading but is not read a scroll at a time:
-          essays that follow one another are one page, scrolled freely, with no stops in it, and
-          are not in the contents at the right-hand edge.
+        An essay (.chapter--essay) keeps its numbered heading but is not read a scroll at a time.
+          Essays, and an interlude that stands next to one, are together one page, scrolled as
+          any page is, with no stops in it: writing at the left of a column, each paragraph
+          fading in as it is scrolled to. What stands between two separations there is one
+          part: a line alone has a window's height to itself; several things are said in one
+          place, one at a time, from when they are scrolled to, and the last stays. The contents
+          at the right-hand edge have one unlabelled dark mark for the whole of that page, and
+          none for an essay.
       Where the script runs, a scroll that says several things says them one at a time, in the
-      middle of the window: the first is there when the scroll is come to; when it has been read
-      it fades into the next, and the last stays until the reader scrolls on. Nothing is
-      scrolled for that, and a scroll left and come back to is said again from its first thing.
-      (A scroll with a fold in it, hr.step--fold, is all there at once instead, as a spread, and
-      what follows the fold is held back until the reader presses for it; a reader who has asked
-      for stillness is shown every scroll whole.) Without the script everything is said, one
-      thing under another. Each .step is one thing said, and is set according to what it is:
+      middle of the window, with nobody scrolling: each fades in, stays, and fades out before
+      the next fades in, and the last stays until the reader scrolls on. When it has, an arrow
+      is shown at the foot of the window, and is gone when the reader scrolls; while a scroll is
+      still saying its things there is none. Nothing but the first page is lettered or
+      scrambled, save a line of signs (below). A scroll left and come back to is said again
+      from its first thing. (A scroll with a fold in it, hr.step--fold, is all there at once
+      instead, and what follows the fold is held back until the reader presses for it; a reader
+      who has asked for stillness is shown every scroll whole.) Without the script everything
+      is said, one thing under another. Each .step is one thing said, and is set according to
+      what it is:
         a paragraph (p.step), or a passage of several (a div.step with a p for each). It is a
-          beat, said in the middle of the window. The paragraphs of a passage are said one after
-          another, each under the one before it, and all of them stay. A paragraph a passage
-          turns on (a verdict, a question) is p.turn, and is set apart;
+          beat, said in the middle of the window. The paragraphs of a passage are written at
+          the left, from one edge and to one measure, each coming under the one before it, and
+          all of them stay. A paragraph a passage turns on (a verdict, a question) is p.turn,
+          and is set apart;
         what is said a line at a time (.step--lines): each <span> in it is a line of its own, and
-          each p a group of them. It is set large: the line a section comes to. Its groups are
-          said one after another and stay; the lines of one group come together. Where it begins
-          with a term alone (a p that is one <dfn>), it is a card: heavy, at the left, the term
-          underlined over it. More than two of them on one scroll, and nothing else, are plates:
-          each hung alone in its turn and painted by its term; a line of signs with no letter in
-          it keeps changing, and a line said again straight under itself steps in and fades.
-          (Together, for a reader who has asked for stillness, two are a chain, side by side
-          with an arrow between them, and more an installation, all on one wall);
-        a note for the margin (aside.step--note), written as lines are: it stands in the margin
-          beside what it follows on its scroll, for as long as that is there (under it on a
-          narrow window), small, and is not lettered or moved; one that comes before anything
-          said on its scroll is there for the whole of it. With .step--full it is set at the
-          size of the text. A note whose lines each begin with a point (•) is not for the
-          margin: its lines are the points of what it follows, lit under that one at a time,
-          each once, while the line itself stays;
+          each p a group of them. Its groups come one after another, each under the one before,
+          and stay; the lines of one group come together. Where it is one word to a line, it is
+          a column: large, at the left, and what is in <em> there is bold as well. Where it
+          begins with a term alone (a p that is one <dfn>), the term is a small label over what
+          follows it, at the left, with no box about it. On a scroll where everything is lines
+          and some have such a term, those before the first that has one are said together,
+          side by side, as one thing: in it a line of signs with no letter keeps changing, and
+          a line said again straight under itself swells and trembles, the last saying of it
+          bursting;
+        a note for the margin (aside.step--note), written as lines are: small, it fades in
+          beside what it follows (under it on a narrow window) a moment after that is whole,
+          and stays for as long as that does. With .step--full it is set at the size of the
+          text. A note whose lines each begin with a point (•) is
+          not for the margin: its lines are the points of what it follows, set about that line
+          (above it at the left and the right, below it at the left and the right, and under
+          it), each fading in in its turn; they stay a while and go together, and the line
+          itself stays;
         a quotation (.step--quote), with whose it is in its <footer>; a tenet with a roman
           numeral (.step--tenet);
         terms and what they mean (.step--lexicon), set as the entries of a dictionary;
-        a line said over and over (.step--refrain), each saying of it on a line of its own.
+        a line said over and over (.step--refrain), each saying of it on a line of its own. In
+          the page that is scrolled it is a wheel: one saying in a window, each notch bringing
+          the next, and it stops on the last, which stays.
       (A paragraph that goes on to quote someone can also be one step, .step--cited, with the
       quotation in a blockquote under it.)
       A page is words and nothing else. The signs that stood over some steps (.sign: a hieroglyph,
@@ -160,19 +180,20 @@
           </p>
         </div>
 
-        <div class="step step--lines">
-          <p><dfn>degradation</dfn></p>
-          <p>the Life, it’s dying…</p>
-        </div>
+        <p class="step step--lines">the Life, it’s dying…</p>
+
+        <p class="step step--lines"><dfn>degradation</dfn></p>
 
         <div class="step step--lines">
           <p><dfn>uprootedness, atomization</dfn></p>
-          <p>where</p>
-          <p>did</p>
-          <p>everyone</p>
-          <p>go</p>
-          <p>…</p>
-          <p>?</p>
+          <p>
+            <span>where</span>
+            <span>did</span>
+            <span>everyone</span>
+            <span>go</span>
+            <span>…</span>
+            <span>?</span>
+          </p>
         </div>
 
         <div class="step step--lines">
@@ -194,6 +215,12 @@
           <span>ARE</span>
           <span><em>EATING</em></span>
           <span>US</span>
+        </p>
+
+        <hr class="step step--break" />
+
+        <p class="step">
+          We were born into indentured servitude to debts incurred by men of the past who sold out our futures.
         </p>
 
         <hr class="step step--break" />
@@ -252,8 +279,8 @@
 
         <div class="step">
           <p>
-            Right now our specific problem is the AI situation spiralling out of control, in large part due to a lack of
-            leadership.
+            Right now, our specific problem is the AI situation spiralling out of control, in large part due to a lack
+            of leadership.
           </p>
           <p>
             The technocracy yearns for apocalypse because it thinks Machinic Desire is the greatest good in the universe
@@ -267,14 +294,7 @@
 
         <hr class="step step--break" />
 
-        <p class="step">
-          We propose a counterforce to Machinic Desire: Machinic Love, a force in the universe that drives biological
-          life and enables complexity despite being massively inefficient.
-        </p>
-
-        <hr class="step step--break" />
-
-        <p class="step">Technocapitalists think they are winners but…</p>
+        <p class="step">Technocapitalists think they are winners, but…</p>
 
         <hr class="step step--break" />
 
@@ -377,9 +397,9 @@
           concubines, advise, and stay politically awake a few levels below scrutiny.
         </p>
 
-        <aside class="step step--note">
-          <p>Soft power, not hard.</p>
-        </aside>
+        <hr class="step step--break" />
+
+        <p class="step step--lines"><strong>Beautiful ideas always win.</strong></p>
       </section>
 
       <section class="chapter chapter--essay" id="section-4">
@@ -398,20 +418,19 @@
         </p>
       </section>
 
-      <section class="chapter" id="section-5">
+      <section class="chapter chapter--essay" id="section-5">
         <h2 class="chapter__head"><span class="chapter__number">V.</span> <span class="chapter__name">The Creator</span></h2>
 
-        <aside class="step step--note">
-          <p>
-            The concept of the feminine was once tied to the animal. Now it is defined both by technologically
-            overcoming the body and by returning to the body, embodying.
-          </p>
-        </aside>
+        <p class="step step--lines">HISTORY IS A NEGOTIATION SPACE OVER THE BOUNDARIES OF HUMAN POTENTIAL</p>
 
-        <div class="step step--lines">
-          <p>HISTORY IS A NEGOTIATION SPACE OVER THE BOUNDARIES OF HUMAN POTENTIAL</p>
-          <p>We must take authorship of our destinies.</p>
-        </div>
+        <hr class="step step--break" />
+
+        <p class="step">
+          The concept of the feminine was once tied to the animal. Now it is defined both by technologically overcoming
+          the body and by returning to the body, embodying.
+        </p>
+
+        <p class="step">We must take the heroes license, and author our destinies.</p>
 
         <hr class="step step--break" />
 
@@ -429,14 +448,15 @@
 
         <p class="step step--lines">variation, selection, retention, <em>resurrection</em>!</p>
 
-        <aside class="step step--note">
-          <p><em>Designing one’s own body. Designing one’s own soul.</em></p>
-        </aside>
+        <p class="step"><em>Designing one’s own body. Designing one’s own soul.</em></p>
+      </section>
 
-        <hr class="step step--break" />
+      <section class="chapter chapter--interlude">
+        <hr class="chapter__head" />
 
         <p class="step step--refrain">
           <span>LIFE IMITATE</span> <span>ART IMITATE</span> <span>LIFE IMITATE</span> <span>ART IMITATE</span>
+          <span>LIFE IMITATE</span> <span>ART IMITATE</span>
         </p>
       </section>
       <!-- /draft:sections -->

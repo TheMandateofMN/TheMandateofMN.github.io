@@ -65,9 +65,9 @@ const shelfHead = (shelf, unnamed = "") =>
 
 /* how a section is read, said under its name */
 const MANNER_HINTS = {
-  "": "Read a scroll at a time: each separation begins a new scroll, which stays until the reader scrolls on. Where a scroll has several blocks they are said one at a time: each fades into the next when it has been read, and the last stays. Inside one block, a blank line is where the next thing appears beneath and both stay. A margin note stands beside the block it follows, for as long as that block is there; what comes after a fold waits until the reader presses for it.",
-  [INTERLUDE]: "An interlude: it has no number and no heading, and is read a scroll at a time on a darker ground. A name given to it is not shown; it is only how the interlude is told from another.",
-  [ESSAY]: "An essay: it keeps its number and its heading, and is read as one page that scrolls as a page does, its margin notes beside it. It is not in the page's contents, and its separations do not stop the reader.",
+  "": "Read a scroll at a time, after a scroll that is its title: each separation begins a new scroll, which stays until the reader scrolls on. Where a scroll has several blocks they are said one at a time: each fades in, stays and fades out before the next, and the last stays. Inside one block, a blank line is where the next thing appears beneath and both stay. A margin note fades in beside the block it follows, and stays for as long as that block does; what comes after a fold waits until the reader presses for it.",
+  [INTERLUDE]: "An interlude: it has no number and no heading, and is on a darker ground. Between two sections it is read a scroll at a time; next to an essay it is part of the page that scrolls as a page does. A name given to it is not shown; it is only how the interlude is told from another.",
+  [ESSAY]: "An essay: it keeps its number and its heading, and is read as one page that scrolls as a page does, with no stops. It has no mark of its own in the page's contents. A separation ends one part of it: a lines block alone in its part has a window to itself, and several blocks in one part are said in one place, one at a time, the last staying.",
 };
 
 const kindSelect = (id, chosen, kinds = KINDS, name = "kind") => html`<select id="${id}" name="${name}">
