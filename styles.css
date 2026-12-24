@@ -102,6 +102,10 @@
   --gap: 1.4s;
   --blink: 1.25s;
   --pop: 0.7s;
+  /* (in a unit, side by side, things go a little slower: how far apart the lines of its first side pop up, and how
+     long the side after it takes to fade in) */
+  --pop-unit: 1s;
+  --unit-fade: 2.3s;
 }
 
 * {
@@ -1866,10 +1870,12 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
  * A unit (.unit, which the script says of lines with more than one term in them): a side to
  * each term (.side: the term, and what follows it as far as the next), side by side, the first
  * at the left and larger, the next beside it, about level with its middle. The first pops up a
- * line at a time; each side after it fades in whole, when the one before is there. On a narrow
+ * line at a time; each side after it fades in whole, when the one before is there. Both a
+ * little slower than elsewhere (--pop-unit, --unit-fade). On a narrow
  * window one is under the other, the second at the right.
  */
 .layer .step--lines.unit {
+  --pop: var(--pop-unit);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1888,6 +1894,10 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
 
 .layer .unit > .side + .side {
   font-size: 1.75em;
+}
+
+.layer.is-in .unit > .side.in {
+  animation-duration: var(--unit-fade);
 }
 
 .layer .unit > .side > p + p {
@@ -1927,11 +1937,11 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
 }
 
 .layer.is-in .bubble__in {
-  animation: swell 2s ease-in-out calc(var(--at) * 1s + var(--pop) + var(--n) * 0.3s) infinite;
+  animation: swell 2.6s ease-in-out calc(var(--at) * 1s + var(--pop) + var(--n) * 0.4s) infinite;
 }
 
 .layer.is-in .bubble--last > .bubble__in {
-  animation: burst 2.7s ease-in calc(var(--at) * 1s + var(--pop) + var(--n) * 0.3s) 1 forwards;
+  animation: burst 3.5s ease-in calc(var(--at) * 1s + var(--pop) + var(--n) * 0.4s) 1 forwards;
 }
 
 @keyframes swell {

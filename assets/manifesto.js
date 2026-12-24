@@ -161,6 +161,9 @@
     const GAP = pace("--gap", 1400);
     /* how long after one line of what stands under a term the next pops up */
     const POP = pace("--pop", 700);
+    /* and, in a unit, how long after one line of its first side the next pops up, and how long the side after it takes to fade in */
+    const UNIT_POP = pace("--pop-unit", 1000);
+    const UNIT_FADE = pace("--unit-fade", 2300);
     /* how long a page's letters take to go, and to come, at the most */
     const span = (how) => how.length + how.columns + how.lines + how.jitter;
     const SCATTER = span(LEAVE);
@@ -403,11 +406,11 @@
         // the first side a line at a time, and each side after it whole, when the one before is
         let at = from;
         [...block.querySelectorAll(":scope > .side")].forEach((side, n) => {
-          if (!n) at = popped(side, from, together);
+          if (!n) at = popped(side, from, together, UNIT_POP);
           else {
             side.classList.add("in");
             side.style.setProperty("--at", secs(together ? from : at));
-            at = (together ? from : at) + IN;
+            at = (together ? from : at) + UNIT_FADE;
           }
         });
         return at;
@@ -431,19 +434,19 @@
 
     /**
      * What stands under a term (a block of lines, or one side of a unit) pops up a line at a
-     * time: the term, and then each line under it, a moment apart (`POP`). Gives back when the
+     * time: the term, and then each line under it, a moment apart (`apart`). Gives back when the
      * last of them is there.
      */
-    function popped(box, from = 0, together = false) {
+    function popped(box, from = 0, together = false, apart = POP) {
       const rows = [...box.querySelectorAll(":scope > p")].flatMap((group) => {
         const lines = [...group.children];
         return lines.length > 1 && lines.every((line) => line.matches("span")) ? lines : [group];
       });
       rows.forEach((row, n) => {
         row.classList.add("in", "pop");
-        row.style.setProperty("--at", secs(together ? from : from + n * POP));
+        row.style.setProperty("--at", secs(together ? from : from + n * apart));
       });
-      return from + (together ? 1 : Math.max(1, rows.length)) * POP;
+      return from + (together ? 1 : Math.max(1, rows.length)) * apart;
     }
 
     /**
