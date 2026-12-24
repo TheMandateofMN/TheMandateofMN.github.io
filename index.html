@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=63" />
+    <link rel="stylesheet" href="styles.css?v=64" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=23"></script>
+    <script src="assets/manifesto.js?v=24"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -108,9 +108,13 @@
           any page is, with no stops in it: writing at the left of a column, each paragraph
           fading in as it is scrolled to. What stands between two separations there is one
           part: a line alone has a window's height to itself; several things are said in one
-          place, one at a time, from when they are scrolled to, and the last stays. The contents
-          at the right-hand edge have one unlabelled dark mark for the whole of that page, and
-          none for an essay.
+          place, one at a time, from when they are scrolled to, and the last stays. Such a part
+          and the short paragraphs next to it are close together, in one window's height, and
+          come in the order they are written, each when the one before it has been said. The
+          contents at the right-hand edge have one unlabelled dark mark for the whole of that
+          page, and none for an essay.
+        An interlude that says nothing but a line said over and over is the closing screen: a
+          scroll of its own, the last.
       Where the script runs, a scroll that says several things says them one at a time, centred
       a little above the middle of the window, with nobody scrolling: each fades in, stays, and
       fades out before the next fades in, and the last stays until the reader scrolls on. When
@@ -118,7 +122,10 @@
       scrolls; while a scroll is still saying its things there is none. Within a section
       everything fades; between one section and the next the page is lettered, as the first
       page is: what is left is taken apart letter by letter and what comes is put together so
-      (but what is asked for by name in the contents is simply there, at once). A scroll left
+      (but what is asked for by name in the contents is there at once: what is left fades,
+      carried a very little the way the page would have scrolled, and what comes, comes from
+      the other side). A scroll left by a step of the wheel or a key stays where it was read
+      while it fades. A scroll left
       and come back to is said again from its first thing. (A scroll with a fold in it, hr.step--fold, is all there at once
       instead, and what follows the fold is held back until the reader presses for it; a reader
       who has asked for stillness is shown every scroll whole.) Without the script everything
@@ -153,9 +160,8 @@
         a quotation (.step--quote), with whose it is in its <footer>; a tenet with a roman
           numeral (.step--tenet);
         terms and what they mean (.step--lexicon), set as the entries of a dictionary;
-        a line said over and over (.step--refrain), each saying of it on a line of its own. In
-          the page that is scrolled it is a wheel: one saying in a window, each notch bringing
-          the next, and it stops on the last, which stays.
+        a line said over and over (.step--refrain), each saying of it on a line of its own,
+          one under another, each fainter than the one before it.
       (A paragraph that goes on to quote someone can also be one step, .step--cited, with the
       quotation in a blockquote under it.)
       A page is words and nothing else. The signs that stood over some steps (.sign: a hieroglyph,
@@ -425,7 +431,7 @@
       <section class="chapter chapter--essay" id="section-5">
         <h2 class="chapter__head"><span class="chapter__number">V.</span> <span class="chapter__name">The Creator</span></h2>
 
-        <p class="step step--lines">HISTORY IS A NEGOTIATION SPACE OVER THE BOUNDARIES OF HUMAN POTENTIAL</p>
+        <p class="step step--lines">History is a negotiation over the boundaries of human potential.</p>
 
         <hr class="step step--break" />
 

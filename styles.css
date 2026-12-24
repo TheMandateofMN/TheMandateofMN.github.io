@@ -1175,14 +1175,13 @@ html.is-arriving *::after {
 
 .stage {
   /* what the script says of the things on it, and what each is until it does: how tall the room is that a page is read
-     in; when a thing comes and goes, in seconds from when its page is laid; which of several it is; and, of a wheel,
-     which saying and how many notches it has been turned */
+     in; when a thing comes and goes, in seconds from when its page is laid; which of several it is; and which way
+     the page would have scrolled to what was asked for by name (1 down to it, -1 up) */
   --room: 100vh;
   --at: 0;
   --out: 0;
   --n: 0;
-  --k: 0;
-  --turn: 0;
+  --way: 0;
   /* how much room a page keeps under it, so that what it says is centred a little above the middle of the window
      (the script measures it), and how far a word adrift sways */
   --pad-rest: 0px;
@@ -1254,7 +1253,7 @@ html.is-interlude .stage::before {
   inset: 0;
   z-index: -1;
   background: radial-gradient(
-    48% 40% at calc(50% - var(--rail) / 2) 42%,
+    48% 40% at calc(50% - var(--rail) / 2) 46%,
     var(--night-light),
     color-mix(in srgb, var(--night-light) 40%, transparent) 52%,
     transparent
@@ -1401,6 +1400,17 @@ html.is-interlude .stage::after {
 
 .layer--prompt.is-in .in {
   animation-duration: 420ms;
+}
+
+/* (and it comes a very little from the way the page would have scrolled to it: --way, 1 from below and -1 from above) */
+.layer--prompt.is-in:not(.is-still) {
+  animation: glide 520ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+@keyframes glide {
+  from {
+    translate: 0 calc(var(--way) * 1rem);
+  }
 }
 
 .layer.is-out {
@@ -1591,7 +1601,7 @@ html.is-interlude .stage::after {
  * them, in two layers: the gold's, or the green's where they are in the green.
  */
 .layer .held,
-.layer--paged .wheel {
+.layer .layer__flow > .step--refrain {
   text-shadow: var(--held-glow);
 }
 
@@ -1666,8 +1676,8 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
 
 /*
  * A section's title (.title, which the script makes of its numeral and its name): the numeral
- * over the name, larger than it, in the middle of the window; the name in capitals, its letters
- * no further apart than they are written. It is alone on the section's first scroll;
+ * over the name, larger than it, in the middle of the window; the name as it is written, in
+ * capitals and small letters, its letters no further apart than they are written. It is alone on the section's first scroll;
  * where the section's first lines begin with its name, it stands for that line, over the rest.
  */
 .layer .title {
@@ -1686,9 +1696,9 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
 
 .layer .title > .chapter__name {
   display: block;
-  font-size: clamp(1.9rem, min(7.2vw, 9.6vh), 4rem);
+  font-size: clamp(2rem, min(7.6vw, 10vh), 4.2rem);
   letter-spacing: normal;
-  text-transform: uppercase;
+  text-transform: none;
   text-wrap: balance;
   color: var(--night-bright);
 }
@@ -2213,7 +2223,9 @@ html.is-interlude .layer .step--quote footer {
  *   a line, or several things together, has a window's height to itself (.screen). Several
  *     things are in one place there (.seq): from when they are scrolled to, each comes in its
  *     turn (--at) and goes (--out), but the last, which stays;
- *   a line said over and over is a wheel (below).
+ *   things said in one place and the short paragraphs next to them are a run (.run): one
+ *     under another, as close as the paragraphs of one piece of writing, with a window's
+ *     height to themselves together.
  * An interlude's part is written at the left, as writing is, in the interlude's cooler ink, and
  * the ground is darker while it is in the middle of the window.
  */
@@ -2245,6 +2257,10 @@ html.is-interlude .layer .step--quote footer {
   align-content: center;
 }
 
+.layer--paged .run {
+  gap: clamp(1.3rem, 4vh, 2.1rem);
+}
+
 .layer--paged .seq > .seq__one {
   grid-area: 1 / 1;
   align-self: center;
@@ -2268,9 +2284,9 @@ html.is-interlude .layer .step--quote footer {
   animation: arrive var(--fade-in) ease both;
 }
 
-/* a beat in a page has room above and below it: it is read by itself as it is scrolled to */
+/* a beat in a page has room above and below it, as a paragraph of writing has, and a little more */
 .layer--paged .part > .beat {
-  margin: clamp(3rem, 14vh, 7rem) 0;
+  margin: clamp(1.6rem, 5.4vh, 2.8rem) 0;
 }
 
 .layer--paged .part > .beat:last-child {
@@ -2363,56 +2379,48 @@ html.is-interlude .layer .step--quote footer {
 }
 
 /*
- * A wheel (.wheel, which the script makes of a line said over and over, in a page): a window in
- * the middle, at the size of a title, and its sayings set about a drum behind it (--k: which
- * saying; --step: how far apart they are about the drum; --r: how far from its middle). The
- * script turns it a notch at a time (--turn: how many notches so far), each bringing the next
- * saying up into the window while the one before rolls away over the top, and it stops on the
- * last (.is-stopped), which is then alone there and stays.
+ * The closing screen: a line said over and over (.step--refrain), alone on a scroll of its own.
+ * Its sayings are one under another in the middle of the window, at the size of a title, each
+ * fainter than the one before it, as a thing said again and again trails off. (It is put
+ * together letter by letter, as whatever a section begins on is.)
  */
-.layer--paged .wheel {
-  --step: 32deg;
-  --r: 2.6em;
-  position: relative;
-  height: 4.4em;
+.layer .layer__flow > .step--refrain {
   margin: 0 calc(var(--gutter) * -1);
-  overflow: hidden;
-  perspective: 22em;
-  font-size: clamp(1.8rem, min(7vw, 10vh), 4rem);
-  line-height: 1.2;
-  letter-spacing: 0.16em;
+  /* the tracking leaves a gap after the last letter of a line; this puts the line back in the middle */
+  padding-left: 0.2em;
+  font-size: clamp(1.4rem, min(5.6vw, 5.2vh), 2.9rem);
+  line-height: 1.62;
+  letter-spacing: 0.2em;
   color: var(--night-bright);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 3%, #000 37%, #000 63%, transparent 97%);
-  mask-image: linear-gradient(to bottom, transparent 3%, #000 37%, #000 63%, transparent 97%);
-  opacity: 0;
 }
 
-.layer--paged .is-seen > .wheel {
-  animation: arrive var(--fade-in) ease both;
+.layer .layer__flow > .step--refrain > span {
+  opacity: 1;
 }
 
-.layer--paged .wheel__line {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  margin-top: -0.6em;
-  /* the tracking leaves a gap after the last letter; this puts the line back in the middle */
-  padding-left: 0.16em;
-  text-align: center;
-  white-space: nowrap;
-  backface-visibility: hidden;
-  transform: translateZ(calc(var(--r) * -1)) rotateX(calc((var(--turn) - var(--k)) * var(--step))) translateZ(var(--r));
-  transition: transform 1050ms cubic-bezier(0.45, 0, 0.2, 1), opacity var(--fade-out) ease;
+.layer .layer__flow > .step--refrain > span:nth-child(2) {
+  opacity: 0.84;
 }
 
-.layer--paged .wheel.is-stopped > .wheel__line:not(:last-child) {
-  opacity: 0;
+.layer .layer__flow > .step--refrain > span:nth-child(3) {
+  opacity: 0.68;
+}
+
+.layer .layer__flow > .step--refrain > span:nth-child(4) {
+  opacity: 0.54;
+}
+
+.layer .layer__flow > .step--refrain > span:nth-child(5) {
+  opacity: 0.42;
+}
+
+.layer .layer__flow > .step--refrain > span:nth-child(n + 6) {
+  opacity: 0.32;
 }
 
 /*
  * For a reader who has asked for stillness (.is-still, which the script says of every layer
- * then): everything is there at once, and nothing comes in its turn, swells, blinks or rolls.
+ * then): everything is there at once, and nothing comes in its turn, swells or blinks.
  */
 .stage .layer.is-still {
   animation: arrive 360ms ease both;
@@ -2421,8 +2429,7 @@ html.is-interlude .layer .step--quote footer {
 .stage .layer.is-still .in,
 .stage .layer.is-still .point,
 .stage .layer.is-still .reveal,
-.stage .layer.is-still .seq > .seq__one,
-.stage .layer.is-still .wheel {
+.stage .layer.is-still .seq > .seq__one {
   opacity: 1;
   animation: none;
 }
@@ -2442,22 +2449,6 @@ html.is-interlude .layer .step--quote footer {
   margin-top: 1.3em;
 }
 
-.stage .layer.is-still .wheel {
-  height: auto;
-  overflow: visible;
-  perspective: none;
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-.stage .layer.is-still .wheel__line {
-  position: static;
-  display: block;
-  margin: 0.25em 0;
-  white-space: normal;
-  transform: none;
-  transition: none;
-}
 
 /*
  * What a scroll holds back, under what it shows. Shut, it is a small arrow and nothing else. It
