@@ -48,16 +48,23 @@
  *     together and what follows it only when the reader presses for it.
  *
  * As a page: every part (what stands between two separations) is read where it lies. A paragraph
- * fades in as it is scrolled to. A line, or a part that says several things, has a window's
- * height to itself, and the several things are said there one at a time, in one place, as on a
- * scroll, from when it is scrolled to. A line said over and over (.step--refrain) is a wheel:
- * its sayings roll past in one place, and it stops on the last.
+ * fades in as it is scrolled to. A line alone has a window's height to itself. A part that says
+ * several things says them one at a time, in one place, as on a scroll, from when it is scrolled
+ * to; and such a part and the short paragraphs next to it are a run, one close under another in
+ * one window's height. Things come in the order they are written: one that is in the window
+ * with the one before it waits for that to have been said.
+ *
+ * The closing screen is an interlude that says nothing but a line said over and over
+ * (.step--refrain): it is a scroll of its own, the last, its sayings one under another, each
+ * fainter than the one before.
  *
  * Within a section everything fades. Between one section and the next the page is lettered, as
- * the cover's own word is: what is left is taken apart letter by letter, and what the next says
- * first is put together so. (Not the page that is scrolled, which fades; and not for a reader
- * who asks for a place by name, in the contents or by its address: that is simply there, at
- * once.) How long a fade takes, how long a thing stays, how long the window is left empty
+ * the cover's own word is: what is left is taken apart letter by letter (of the page that is
+ * scrolled, what is in the window), and what the next says first is put together so. A reader
+ * who asks for a place by name, in the contents or by its address, is not kept waiting: what
+ * is left fades, carried a very little the way the page would have scrolled, and what was
+ * asked for comes from the other side. A scroll that is left by a step (a wheel, a key) stays
+ * where it was read while it fades: only a finger's scrolling carries it. How long a fade takes, how long a thing stays, how long the window is left empty
  * between two and how long after one line the next pops up are said in styles.css (--fade-in,
  * --fade-out, --stay, --gap, --pop) and read from there.
  *
@@ -115,14 +122,16 @@
   const NOISE = 120;
   /* how many letters a paragraph may run to before it is an essay's and not a thing said (and, held back, is said a sentence at a time) */
   const LONG = 260;
-  /* a wheel: how long from one notch of it to the next (styles.css turns it in less, so that each saying rests a moment) */
-  const NOTCH_TIME = 1600;
+  /* how far, in pixels, what is left for a place asked for by name is carried as it goes: up for a place further on, down for one before */
+  const GLIDE = 16;
+  /* how far up the window, as a part of its height, the foot of a thing in a page may be scrolled before what follows it stops waiting for it */
+  const PATIENT = 0.12;
   /* how long the window is left empty between one section's letters going and the next's coming */
   const BREATH = 220;
   /* how long what is come to by the contents (or by its address) takes to come: the reader asked for it, and is not kept waiting */
   const PROMPT = 420;
   /* where in the window what is read is centred, as a part of its height from the top: a little above the middle */
-  const CENTRE = 0.42;
+  const CENTRE = 0.46;
   /* how many lines a paragraph may run to and still be set in the middle: a longer one is written from the left */
   const SHORT = 2;
 
@@ -189,7 +198,10 @@
     const chapters = [...track.querySelectorAll(":scope > .chapter")];
     const isEssay = (chapter) => Boolean(chapter) && chapter.classList.contains("chapter--essay");
     const isInterlude = (chapter) => Boolean(chapter) && chapter.classList.contains("chapter--interlude");
-    const paged = chapters.map((chapter, n) => isEssay(chapter) || (isInterlude(chapter) && (isEssay(chapters[n - 1]) || isEssay(chapters[n + 1]))));
+    // (But an interlude that says nothing except a line over and over is the closing screen: a scroll of its own.)
+    const says = (chapter) => [...chapter.children].filter((child) => !child.classList.contains("chapter__head") && !silent(child));
+    const closing = (chapter) => isInterlude(chapter) && says(chapter).length > 0 && says(chapter).every((each) => each.classList.contains("step--refrain"));
+    const paged = chapters.map((chapter, n) => isEssay(chapter) || (isInterlude(chapter) && !closing(chapter) && (isEssay(chapters[n - 1]) || isEssay(chapters[n + 1]))));
 
     // Of a section read a scroll at a time, the first part is shown at its head's stop (an interlude's is a rule),
     // and each part after it at the separation it begins with. A separation with nothing before it in its
@@ -683,8 +695,10 @@
      * otherwise a beat), which fades in as it is scrolled to (.reveal). A line, or several
      * things together, has a window's height to itself (.screen); the several things are in one
      * place there (.seq) and are said one at a time from when it is scrolled to, each coming
-     * (--at) and going (--out) but the last, which stays. A line said over and over is a wheel.
-     * `layer.items` are what is watched as the page is scrolled (see `look`).
+     * (--at) and going (--out) but the last, which stays. Things said in one place and the short
+     * paragraphs beside them are one run (.run), close together, in one window's height.
+     * `layer.items` are what is watched as the page is scrolled (see `look`): each waits for the
+     * one before it in its section (`after`), so that they come in the order they are written.
      */
     function pageLayer(i) {
       const stop = stops[i];
@@ -711,80 +725,78 @@
           else if (beats.at(-1).length) beats.push([]);
         }
         let notes = 0;
-        for (const beat of beats) {
-          const said = beat.filter((each) => !each.classList.contains("step--note")).map(copyOf);
-          // its notes stand in the margins turn about, the first of them at the right (below a window with margins, between the paragraphs)
-          const asides = beat
-            .filter((each) => each.classList.contains("step--note"))
-            .map((each) => {
-              const copy = copyOf(each);
-              copy.classList.toggle("step--left", notes++ % 2 === 1);
-              return copy;
-            });
-          for (const each of said) {
-            dress(each);
-            // (lines, in a page, are what it comes to rest on)
-            if (isLines(each) && !each.matches(".unit, .labelled, .lone")) each.classList.add("held");
-          }
-          const wheel = said.length === 1 && said[0].classList.contains("step--refrain") && said[0].children.length > 2;
-          if (wheel) {
-            const screen = make("div", "screen");
-            const turned = wheelOf(said[0]);
-            screen.append(turned.el);
-            part.append(screen);
-            watch(screen, { screen: true, wheel: turned, length: (turned.count + 1) * NOTCH_TIME });
-          } else if (said.length > 1) {
+        // what was last watched in this section: what follows it waits for it to have been said, where both are in the window
+        let before = null;
+        const next = (of, more = {}) => (before = watch(of, { after: before, ...more }));
+        const made = beats
+          .map((beat) => {
+            const said = beat.filter((each) => !each.classList.contains("step--note")).map(copyOf);
+            // its notes stand in the margins turn about, the first of them at the right (below a window with margins, between the paragraphs)
+            const asides = beat
+              .filter((each) => each.classList.contains("step--note"))
+              .map((each) => {
+                const copy = copyOf(each);
+                copy.classList.toggle("step--left", notes++ % 2 === 1);
+                return copy;
+              });
+            const writing = said.length === 1 && plainStep(said[0]);
+            for (const each of said) {
+              dress(each);
+              // (lines, in a page, are what it comes to rest on)
+              if (isLines(each) && !each.matches(".unit, .labelled, .lone")) each.classList.add("held");
+            }
+            return { said, asides, several: said.length > 1, writing, short: writing && words(said[0]).length < LONG };
+          })
+          .filter((one) => one.said.length);
+        const set = (one, run) => {
+          const into = run || part;
+          const { said } = one;
+          if (one.several) {
             // several things, in one place: each in its turn, and the last stays
-            const screen = make("div", "screen seq");
+            const slot = make("div", run ? "seq" : "screen seq");
             const each = IN + STAY + OUT + GAP;
             said.forEach((member, n) => {
               member.classList.add("seq__one");
               member.style.setProperty("--at", secs(n * each));
               if (n < said.length - 1) member.style.setProperty("--out", secs(n * each + IN + STAY));
               else member.classList.add("seq__last");
-              screen.append(member);
+              slot.append(member);
             });
-            part.append(screen);
-            watch(screen, { screen: true, timed: true, length: (said.length - 1) * each + IN });
-          } else if (said.length && !plainStep(said[0])) {
+            into.append(slot);
+            next(slot, { screen: !run, timed: true, length: (said.length - 1) * each + IN });
+          } else if (!one.writing) {
             // a line alone: a window's height to itself
             const screen = make("div", "screen");
             said[0].classList.add("reveal");
             screen.append(said[0]);
-            part.append(screen);
-            watch(screen, { screen: true });
-          } else if (said.length) {
+            into.append(screen);
+            next(screen, { screen: true });
+          } else {
             const text = said[0];
             text.classList.remove("beat", "prose");
-            text.classList.add("reveal", words(text).length >= LONG ? "essay__text" : "beat");
-            part.append(text);
-            watch(text);
+            text.classList.add("reveal", one.short ? "beat" : "essay__text");
+            into.append(text);
+            next(text);
           }
-          part.append(...asides);
+          into.append(...one.asides);
+        };
+        // Things said in one place and the short paragraphs next to them are a run (.run): one under another, close
+        // as the paragraphs of one piece of writing are, with a window's height to themselves together.
+        const near = (one) => Boolean(one) && (one.several || one.short);
+        for (let n = 0; n < made.length; ) {
+          let end = n;
+          if (near(made[n])) while (near(made[end + 1])) end++;
+          const members = made.slice(n, end + 1);
+          const run = members.length > 1 && members.some((one) => one.several) ? make("div", "screen run") : null;
+          for (const one of members) set(one, run);
+          if (run) part.append(run);
+          n = end + 1;
         }
         flow.append(part);
       });
       el.append(flow);
       layer.noise = [...flow.querySelectorAll(".glyphs")];
       return layer;
-    }
-
-    /**
-     * A line said over and over, as a wheel: its sayings set about a drum, of which the window
-     * shows one at a time. It is turned a notch at a time (--turn: how many), each notch bringing
-     * the next saying up into the window, and stops on the last.
-     */
-    function wheelOf(refrain) {
-      const el = make("div", "wheel");
-      const lines = [...refrain.children];
-      lines.forEach((line, n) => {
-        const one = make("span", "wheel__line");
-        one.append(...line.cloneNode(true).childNodes);
-        one.style.setProperty("--k", n + 1);
-        el.append(one);
-      });
-      el.style.setProperty("--turn", 0);
-      return { el, count: lines.length };
     }
 
     /**
@@ -1128,10 +1140,21 @@
     let under = 0; // and how much it keeps under what it says where it can, so that this is centred a little above the middle of the window
     let at = 0; // where the scrolling is, in stops and parts of the way from one to the next
 
-    /** carries the layers a little way with the scrolling, so that the page is felt to move under the hand */
+    /** carries the layers a little way with the scrolling, so that the page is felt to move under the hand (a finger's scrolling: a step is all at once) */
     function carry() {
       if (still.matches) return;
-      for (const layer of layers) if (layer.index !== null && !layer.paged) layer.el.style.translate = `0 ${(between(-1, layer.index - at, 1) * pull).toFixed(1)}px`;
+      for (const layer of layers) {
+        if (layer.index === null || layer.paged) continue;
+        const off = layer.index - at;
+        // (what the scrolling has left all at once, by a step or for a place asked for by name, stays where it was
+        // read, and only fades: it is not thrown up or down the window as it goes)
+        if (layer.stayed || Math.abs(off) >= 1 || Math.abs(off - (layer.off ?? off)) > 0.5) {
+          layer.stayed = true;
+          continue;
+        }
+        layer.off = off;
+        layer.el.style.translate = `0 ${(off * pull).toFixed(1)}px`;
+      }
     }
 
     /**
@@ -1165,9 +1188,9 @@
      * Lays a layer on the stage: what is in it comes as styles.css has it come, each part in its
      * turn. Where it is `lettered` (a section come to from another), what it says first is put
      * together letter by letter instead; where it is `prompt` (the reader asked for it by name),
-     * it comes at once.
+     * it comes at once, a little from the `way` it lies.
      */
-    function lay(layer, { lettered = false, prompt = false } = {}) {
+    function lay(layer, { lettered = false, prompt = false, way = 0 } = {}) {
       const el = layer.el;
       (layer.index === null ? headBox : bodyBox).append(el);
       layers.add(layer);
@@ -1176,6 +1199,8 @@
       el.classList.toggle("is-still", still.matches);
       layer.prompt = prompt && !lettered;
       el.classList.toggle("layer--prompt", layer.prompt);
+      // (and it comes from the way the page would have: from below for a place further on, from above for one before)
+      el.style.setProperty("--way", layer.prompt ? way : 0);
       align(layer);
       settle(layer);
       if (lettered && !still.matches && !layer.paged) {
@@ -1214,19 +1239,26 @@
         el.remove();
       };
       layer.gone = gone;
+      for (const item of layer.items || []) clearTimeout(item.timer);
       el.classList.add("is-out");
       // (letters that were still coming are made whole first; what is not yet seen, or already gone, stays so)
       moving.delete(layer);
       unsplit(layer);
-      layer.words = wordify(el.querySelector(".layer__flow") || el);
+      // (of a page that is scrolled, only what is in the window, or near it)
+      const within = (part) => {
+        const box = part.getBoundingClientRect();
+        return box.bottom > -NEAR && box.top < innerHeight + NEAR;
+      };
+      const flow = el.querySelector(".layer__flow") || el;
+      layer.words = layer.paged ? [...flow.querySelectorAll(":scope > .part > *")].filter(within).flatMap(wordify) : wordify(flow);
       split(layer, 1);
       move(layer, -1, LEAVE, gone);
       layer.going = setTimeout(gone, SCATTER + 400);
       return SCATTER;
     }
 
-    /** takes a layer off the stage: it fades, over `ms`, and is then gone */
-    function leave(layer, ms) {
+    /** takes a layer off the stage: it fades, over `ms`, and is then gone (carried `by` pixels as it goes, where it is) */
+    function leave(layer, ms, by = 0) {
       const el = layer.el;
       if (leaving.has(layer)) return;
       leaving.add(layer);
@@ -1240,7 +1272,10 @@
       const from = getComputedStyle(el).opacity;
       el.classList.add("is-out");
       if (el.animate) {
-        layer.fading = el.animate([{ opacity: from }, { opacity: 0 }], { duration: ms, easing: "ease", fill: "forwards" });
+        // (from where it is: a finger may have carried it a little already)
+        const lies = parseFloat((getComputedStyle(el).translate || "").split(" ")[1]) || 0;
+        const away = by ? [{ opacity: from, translate: `0 ${lies}px` }, { opacity: 0, translate: `0 ${lies + by}px` }] : [{ opacity: from }, { opacity: 0 }];
+        layer.fading = el.animate(away, { duration: ms, easing: "ease", fill: "forwards" });
         layer.going = setTimeout(gone, ms + 40);
       } else {
         el.style.opacity = "0";
@@ -1319,14 +1354,15 @@
           // What is left goes as slowly as it came, and the window is left empty a moment; unless the reader is only
           // passing through, is going back to the cover, or asked for where they are going by name. The cover itself
           // is taken apart, and the night falls. And what is left for another section is taken apart too, letter by
-          // letter, as the cover is (a page read by scrolling is only faded: most of it is not in the window).
+          // letter, as the cover is (of a page read by scrolling, what is in the window). What is left for a place
+          // asked for by name is carried a little the way the page would have gone, as it fades.
           const passing = live && live !== cover && performance.now() - live.since < PASSING;
           const quick = asked === 0 || passing || asap;
-          const apart = !still.matches && !quick && live && live !== cover && !live.paged && crossing(from, asked);
+          const apart = !still.matches && !quick && live && live !== cover && crossing(from, asked);
           const out = still.matches ? FADE : from === 0 ? DUSK : quick ? QUICK : apart ? SCATTER : OUT;
           if (live === cover) uncover();
           else if (live && apart) scatter(live);
-          else if (live) leave(live, out);
+          else if (live) leave(live, out, asap && !still.matches ? -Math.sign(asked - from) * GLIDE : 0);
           live = null;
           behead(asked, out);
           let whole = await rest(out);
@@ -1348,7 +1384,7 @@
             // (come to from another section, it is put together letter by letter; asked for by name, it is simply there)
             const soon = asap || prompt;
             prompt = false;
-            live = lay(bodyLayer(to), { lettered: crossing(from, to) && whole && !soon, prompt: soon });
+            live = lay(bodyLayer(to), { lettered: crossing(from, to) && whole && !soon, prompt: soon, way: Math.sign(to - from) });
           }
           shown = to;
         } while (shown !== want);
@@ -1490,46 +1526,31 @@
     function start(item) {
       item.on = true;
       item.done = false;
+      item.waiting = false;
       item.el.classList.add("is-seen");
       clearTimeout(item.timer);
       const end = () => {
         item.done = true;
         look();
       };
-      if (item.wheel && !still.matches) {
-        const { el, count } = item.wheel;
-        let turned = 0;
-        const notch = () => {
-          turned += 1;
-          el.style.setProperty("--turn", turned);
-          if (turned < count) item.timer = setTimeout(notch, NOTCH_TIME);
-          else
-            item.timer = setTimeout(() => {
-              el.classList.add("is-stopped");
-              end();
-            }, NOTCH_TIME);
-        };
-        item.timer = setTimeout(notch, 500);
-      } else item.timer = setTimeout(end, still.matches ? 0 : item.length);
+      item.timer = setTimeout(end, still.matches ? 0 : item.length);
     }
 
     /** and puts it back as it was before, once it has been scrolled out of the window: come back to, it begins again */
     function reset(item) {
       item.on = false;
       item.done = false;
+      item.waiting = false;
       clearTimeout(item.timer);
       item.el.classList.remove("is-seen");
-      if (item.wheel) {
-        item.wheel.el.classList.remove("is-stopped");
-        item.wheel.el.style.setProperty("--turn", 0);
-      }
     }
 
     /**
      * Looks at the page that is read as one: begins whatever has been scrolled to, puts back what
      * has been scrolled away from, and says which of its sections is at the middle of the window
      * (an interlude is on a darker ground, and the address names the section). The arrow is shown
-     * while nothing in the window is still to come, and there is more below.
+     * while nothing in the window is still to come, and there is more below. Things come in the
+     * order they are written: one that is in the window with the one before it waits for that.
      */
     function look() {
       const layer = live;
@@ -1541,11 +1562,23 @@
         // (a part with a window to itself is seen when what it says is well within the window)
         const said = item.screen && item.el.firstElementChild ? item.el.firstElementChild.getBoundingClientRect() : null;
         const middle = said ? (said.top + said.bottom) / 2 : 0;
-        const seen = said ? middle > tall * 0.14 && middle < tall * 0.72 : box.top < tall * 0.86 && box.bottom > tall * 0.08;
+        item.middle = (box.top + box.bottom) / 2;
+        item.foot = box.bottom;
+        // (and things said in one place, in a run, when the place is: they are not begun while it is still at the foot of the window)
+        const seen = said
+          ? middle > tall * 0.14 && middle < tall * 0.72
+          : item.timed
+            ? item.middle > tall * 0.1 && item.middle < tall * 0.8
+            : box.top < tall * 0.86 && box.bottom > tall * 0.08;
         const gone = box.bottom < -20 || box.top > tall + 20;
-        if (!item.on && seen) start(item);
+        // (it waits for the one before it in its section, where that is in the window and still has something to say:
+        // unless the reader has scrolled on, and that one is all but out of the top of the window)
+        const first = item.after;
+        const waits = Boolean(first) && (first.waiting || (first.on && !first.done)) && first.foot > tall * PATIENT;
+        item.waiting = !item.on && seen && waits;
+        if (!item.on && seen && !waits) start(item);
         else if (item.on && gone) reset(item);
-        if (item.on && !item.done && (item.timed || item.wheel)) busy = true;
+        if (item.waiting || (item.on && !item.done && item.timed)) busy = true;
       }
       const part = layer.parts[partAt(layer.index)];
       root.classList.toggle("is-interlude", Boolean(part && part.interlude));
