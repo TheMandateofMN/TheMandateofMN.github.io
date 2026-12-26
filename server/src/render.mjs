@@ -41,6 +41,25 @@ export function useLookup(next) {
   lookup = { ...lookup, ...next };
 }
 
+/**
+ * Sets something with names resolved another way, and then puts back the way they were
+ * resolved: `work` is what is set, and what it gives is given back. It is how a text is set for
+ * the middle shell (src/shells.mjs), where a name leads only to what has been released there.
+ * Besides the above, `next` may say:
+ *   post(title)  -> the same, with `href`, where the article is to be read, if not at /p/<id>
+ *   link(href)   -> where a link that leads into the forum is to lead instead, or null for one
+ *                   that is to lead nowhere, and is then set as the words it was put on
+ */
+export function withLookup(next, work) {
+  const was = lookup;
+  lookup = { ...lookup, ...next };
+  try {
+    return work();
+  } finally {
+    lookup = was;
+  }
+}
+
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
@@ -238,8 +257,11 @@ marked.use({
       renderer({ ref, label, raw }) {
         const target = lookup.post(ref);
         const shown = target
-          ? `<a class="wikilink" href="/p/${target.id}">${escapeHtml(label || target.title)}</a>`
-          : `<span class="wikilink wikilink--missing" title="There is no article by this name yet">${escapeHtml(label || ref)}</span>`;
+          ? `<a class="wikilink" href="${escapeHtml(target.href ?? `/p/${target.id}`)}">${escapeHtml(label || target.title)}</a>`
+          : // (where it is not to be let on whether there is such a piece, the name is words and nothing more)
+            lookup.plain
+            ? escapeHtml(label || ref)
+            : `<span class="wikilink wikilink--missing" title="There is no article by this name yet">${escapeHtml(label || ref)}</span>`;
         return held(raw, shown, "article");
       },
     },
@@ -281,9 +303,12 @@ marked.use({
       const named = [unseen && "unseen", title && "title"].filter(Boolean).join(" ");
       return `<h${level}${named ? ` class="${named}"` : ""}${opens ? " data-opens" : ""}>${text.replace(ASKED, "")}</h${level}>\n`;
     },
-    link({ href, title, tokens }) {
+    link({ href: written, title, tokens }) {
       const text = this.parser.parseInline(tokens);
-      if (!SAFE_LINK.test(href || "")) return text;
+      if (!SAFE_LINK.test(written || "")) return text;
+      // a link into the forum may be made to lead elsewhere, or nowhere, for whoever this is set for (see withLookup)
+      const href = lookup.link ? lookup.link(written) : written;
+      if (!href) return text;
       const attrs = [`href="${escapeHtml(href)}"`];
       if (title) attrs.push(`title="${escapeHtml(title)}"`);
       if (isExternal(href)) attrs.push(`rel="noopener noreferrer"`);

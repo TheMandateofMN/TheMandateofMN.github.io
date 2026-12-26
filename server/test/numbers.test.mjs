@@ -55,7 +55,7 @@ before(async () => {
     ["zan", "Zan Huang", "admin"],
     ["mira", "Mira Okafor", "member"],
   ]) {
-    const id = users.create({ username, name, role, passwordHash: await auth.hashPassword(`${username}-password`) });
+    const id = users.create({ username, name, role, shell: "core", passwordHash: await auth.hashPassword(`${username}-password`) });
     const token = auth.createSession(id);
     people[username] = { id, cookie: `session=${token}`, csrf: auth.findSession(token).csrf };
   }
@@ -148,9 +148,13 @@ function sentTo(response) {
 
 const read = async (path, who) => (await get(path, who)).text();
 
-/** puts someone down as an admin does, and gives back their row */
+/**
+ * Puts someone down as an admin does, and gives back their row. Those who are put down here are
+ * for the hidden core, which is what these tests are about: what a member of it is told of and
+ * comes to. (Left unsaid they would be sisters, of the middle shell: test/shells.test.mjs.)
+ */
 async function putDown(name, number) {
-  assert.equal(sentTo(await post("/invitations", "lillian", { name, number })), "/invitations?done=added");
+  assert.equal(sentTo(await post("/invitations", "lillian", { name, number, shell: "core" })), "/invitations?done=added");
   return numbers.contacts.all().find((each) => each.name === name);
 }
 
@@ -643,7 +647,7 @@ let handed;
 
 test("an admin puts someone down without a number and is given their link, once, to pass on", async () => {
   const before = carried.length;
-  const made = await post("/invitations", "zan", { name: "Ivo Kern", then: "link" });
+  const made = await post("/invitations", "zan", { name: "Ivo Kern", shell: "core", then: "link" });
   assert.equal(made.status, 201);
   const page = await made.text();
   handed = issuedOn(page);
@@ -691,7 +695,8 @@ test("an admin puts someone down without a number and is given their link, once,
   // who did what is on the record, by name and never by number
   const record = adminLog.latest(50).filter((entry) => entry.action.startsWith("invite-"));
   const did = (action, by, detail) => record.some((entry) => entry.action === action && entry.by_username === by && entry.detail === detail);
-  assert.ok(did("invite-added", "zan", "Ivo Kern"));
+  // (and that he was invited to the hidden core, which is more than is given unless it is said)
+  assert.ok(did("invite-added", "zan", "Ivo Kern, for the core"));
   assert.ok(did("invite-link", "zan", "Ivo Kern"));
   assert.ok(did("invite-link", "lillian", "Ivo Kern"));
   assert.ok(did("invite-removed", "zan", "Kit Vale"));
@@ -770,7 +775,7 @@ test("someone is invited with a screen name proposed for them, an address and a 
   assert.equal(numbers.contacts.all().filter((each) => each.name === "Nel Ward").length, 0);
 
   const before = carried.length;
-  const made = await post("/invitations", "lillian", { name: "Nel Ward", screen_name: "SisterNel", email: "nel@example.org", role: "Sister (QUB)", then: "link" });
+  const made = await post("/invitations", "lillian", { name: "Nel Ward", screen_name: "SisterNel", email: "nel@example.org", role: "Sister (QUB)", shell: "core", then: "link" });
   assert.equal(made.status, 201);
   const page = await made.text();
   const link = issuedOn(page);
@@ -1212,7 +1217,7 @@ test("without a key no number is taken, and without a texting account nothing is
     assert.equal(numbers.open(numbers.contacts.byId(cy.id).number), "+14155550113");
 
     // a link needs neither a key nor a texting account
-    const made = await ask("/invitations", { name: "Hal Ives", then: "link" });
+    const made = await ask("/invitations", { name: "Hal Ives", shell: "core", then: "link" });
     assert.equal(made.status, 201);
     const link = (await made.text()).match(/<code id="issued-link">([^<]+)<\/code>/)?.[1];
     assert.match(link, new RegExp(`^${at}/welcome/[\\w-]{24}$`));

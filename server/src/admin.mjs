@@ -11,8 +11,8 @@
  * can run programs on the forum's machine, and so may do what no page of the
  * forum lets even an admin do, such as make another admin. What it keeps to
  * is what holds the forum together: there is always an admin, nobody who has
- * been removed holds anything, and no password is shown twice or written
- * down. What it does to members goes into the same record as what admins do.
+ * been removed holds anything, a sister holds nothing of the core's, and no
+ * password is shown twice or written down. What it does to members goes into the same record as what admins do.
  *
  * It tells of what members did (wrote, noted, said, signed in), never of
  * what they wrote: titles, but no text, and nothing said in a conversation.
@@ -24,7 +24,7 @@ import { PROTOCOL } from "./admin-wire.mjs";
 import { destroySessionOf, destroySessionsFor, generatePassword, hashPassword } from "./auth.mjs";
 import { config } from "./config.mjs";
 import { adminLog, db, now, users } from "./db.mjs";
-import { isSubAdmin, permissionKeys, PERMISSIONS, standing } from "./permissions.mjs";
+import { isSister, isSubAdmin, permissionKeys, PERMISSIONS, shellOf, standing } from "./permissions.mjs";
 import { canDraw } from "./tex.mjs";
 
 /** a request that cannot be done, and why, in words for whoever asked */
@@ -52,7 +52,7 @@ function members() {
   const main = users.main()?.id ?? null;
   const rows = db
     .prepare(
-      `SELECT users.id, users.username, users.name, users.role, users.permissions, users.active,
+      `SELECT users.id, users.username, users.name, users.role, users.permissions, users.active, users.shell, users.mentat,
               users.created_at, users.signed_in_at,
               (SELECT COUNT(*) FROM sessions WHERE sessions.user_id = users.id AND sessions.expires_at > ?) AS sessions,
               (SELECT MAX(seen_at) FROM sessions WHERE sessions.user_id = users.id AND sessions.expires_at > ?) AS seen_at,
@@ -68,7 +68,10 @@ function members() {
       ...row,
       active: Boolean(row.active),
       main: row.id === main,
-      permissions: row.role === "admin" ? [] : permissionKeys(row.permissions),
+      // which layer of the inner site they are of, and whether they are the Mentat (src/shells.mjs)
+      shell: shellOf(row),
+      mentat: Boolean(row.mentat) && Boolean(row.active) && !isSister(row),
+      permissions: row.role === "admin" || isSister(row) ? [] : permissionKeys(row.permissions),
       standing: standing(row),
     })),
     // what a sub-admin can be given, as this forum knows it
@@ -84,10 +87,12 @@ async function add(request) {
   if (!/^[A-Za-z0-9._-]{2,32}$/.test(username))
     refuse("A screen name is 2 to 32 letters, digits, dots, dashes or underscores.");
   if (users.byUsername(username)) refuse("That screen name is taken.");
+  // whoever is added is a sister, of the middle shell, unless it is said that they are of the core; an admin is
+  const shell = role === "admin" || request.shell === "core" ? "core" : "middle";
   const password = generatePassword();
-  const id = users.create({ username, name, role, passwordHash: await hashPassword(password) });
-  adminLog.record({ action: "added", member: id, detail: role === "admin" ? "as an admin" : null });
-  return { issued: { id, name, username, role, password } };
+  const id = users.create({ username, name, role, shell, passwordHash: await hashPassword(password) });
+  adminLog.record({ action: "added", member: id, detail: role === "admin" ? "as an admin" : shell === "core" ? "to the hidden core" : "as a sister" });
+  return { issued: { id, name, username, role, shell, password } };
 }
 
 /** a new password, shown this once; wherever they were signed in, they no longer are */
@@ -124,10 +129,38 @@ function permissions(request) {
   const member = theMember(request);
   if (member.role === "admin") refuse("An admin can already do everything.");
   if (!member.active) refuse("Restore them first: someone who has been removed can do nothing here.");
+  if (isSister(member)) refuse("A sister holds nothing in the core. Bring them into the core first.");
   const keys = permissionKeys(Array.isArray(request.keys) ? request.keys : []);
   users.setPermissions(member.id, keys);
   adminLog.record({ action: "permissions", member: member.id, detail: keys.join(" ") });
   return { member: member.id, name: member.name, permissions: keys };
+}
+
+/**
+ * Which layer of the inner site a member is of: brought into the hidden core, or made a sister
+ * of the middle shell, who holds nothing the core gave and is not the Mentat.
+ */
+function shell(request) {
+  const member = theMember(request);
+  const to = request.shell === "core" ? "core" : request.shell === "middle" ? "middle" : refuse("A member is of the core or of the middle shell.");
+  if (member.role === "admin") refuse("An admin is of the hidden core. Make them a member first.");
+  if (shellOf(member) === to) return { member: member.id, name: member.name, shell: to };
+  users.setShell(member.id, to);
+  if (to === "middle") users.setPermissions(member.id, []);
+  adminLog.record({ action: "shell", member: member.id, detail: to === "core" ? "into the hidden core" : "to the middle shell" });
+  return { member: member.id, name: member.name, shell: to };
+}
+
+/** names the Mentat, by whose leave alone a piece is released to the next layer; or, with mentat false, says there is none */
+function mentat(request) {
+  const member = theMember(request);
+  const named = request.mentat !== false;
+  if (named && (!member.active || isSister(member))) refuse("The Mentat is one of the hidden core, who can sign in.");
+  if (named !== Boolean(member.mentat)) {
+    users.setMentat(member.id, named);
+    adminLog.record({ action: "mentat", member: member.id, detail: named ? "named" : "no longer" });
+  }
+  return { member: member.id, name: member.name, mentat: named };
 }
 
 /** names the main admin, whose writing is the canon */
@@ -144,6 +177,7 @@ function remove(request) {
   if (member.role === "admin") refuse("Make them a member first: an admin cannot be removed.");
   users.setActive(member.id, false);
   users.setPermissions(member.id, []);
+  users.setMentat(member.id, false);
   destroySessionsFor(member.id);
   adminLog.record({ action: "removed", member: member.id });
   return { member: member.id, name: member.name };
@@ -291,6 +325,8 @@ const ACTIONS = {
   password,
   role,
   permissions,
+  shell,
+  mentat,
   main,
   remove,
   restore,

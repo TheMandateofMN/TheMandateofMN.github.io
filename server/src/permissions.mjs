@@ -55,17 +55,34 @@ export function permissionKeys(value) {
   return KEYS.filter((key) => named.has(key));
 }
 
-/** what a member holds, as the permissions themselves: for an admin, every one */
+/**
+ * Which layer of the inner site a member is of (src/shells.mjs says what each is): "core", the
+ * hidden core, for an admin and for whoever is said to be of it; and "middle", the middle shell,
+ * for everyone else, who are the sisters. Whoever is not said to be of the core is not of it.
+ */
+export const shellOf = (user) => (user && (user.role === "admin" || user.shell === "core") ? "core" : "middle");
+
+/** whether a member is of the hidden core */
+export const inCore = (user) => shellOf(user) === "core";
+
+/** whether a member is a sister, of the middle shell: one who reads what is released to her, and nothing else */
+export const isSister = (user) => Boolean(user) && shellOf(user) === "middle";
+
+/** what a member holds, as the permissions themselves: for an admin, every one; for a sister, none */
 export const held = (user) => {
-  const keys = user.role === "admin" ? KEYS : permissionKeys(user.permissions);
+  const keys = user.role === "admin" ? KEYS : inCore(user) ? permissionKeys(user.permissions) : [];
   return PERMISSIONS.filter((permission) => keys.includes(permission.key));
 };
 
-/** whether a member may do what a permission lets its holder do: an admin always may */
+/**
+ * Whether a member may do what a permission lets its holder do: an admin always may. A
+ * permission is held in the hidden core and nowhere else: a sister may do none of it, whatever
+ * is kept of what she was once given.
+ */
 export function can(user, key) {
   // a permission misspelt where it is asked about would otherwise be refused to everyone but the admins, and go unnoticed
   if (!KEYS.includes(key)) throw new RangeError(`There is no permission called "${key}".`);
-  return Boolean(user) && (user.role === "admin" || permissionKeys(user.permissions).includes(key));
+  return Boolean(user) && (user.role === "admin" || (inCore(user) && permissionKeys(user.permissions).includes(key)));
 }
 
 /**
@@ -75,8 +92,9 @@ export function can(user, key) {
  */
 export const scribes = (user) => ["write", "edit"].some((key) => can(user, key));
 
-/** a member who is not an admin but has been given some of what an admin may do */
-export const isSubAdmin = (user) => user.role !== "admin" && permissionKeys(user.permissions).length > 0;
+/** a member of the core who is not an admin but has been given some of what an admin may do */
+export const isSubAdmin = (user) => user.role !== "admin" && inCore(user) && permissionKeys(user.permissions).length > 0;
 
-/** what someone is here, in a word: "Admin", "Sub-admin" or "Member" */
-export const standing = (user) => (user.role === "admin" ? "Admin" : isSubAdmin(user) ? "Sub-admin" : "Member");
+/** what someone is here, in a word: "Admin", "Sub-admin" or "Member", of the hidden core; and "Sister", of the middle shell */
+export const standing = (user) =>
+  user.role === "admin" ? "Admin" : !inCore(user) ? "Sister" : isSubAdmin(user) ? "Sub-admin" : "Member";

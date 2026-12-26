@@ -153,14 +153,43 @@ const READING = ["reading"];
  * what is said of it. (Here only, as above: the forum itself never takes a table away.)
  */
 function beforeTheThirtyThird(db) {
+  beforeTheThirtyFourth(db);
   for (const table of DRAFT) db.exec(`DROP TABLE IF EXISTS ${table}`);
 }
 
 /* the tables the thirty-third step added */
 const DRAFT = ["outer_notes", "outer_versions"];
 
-/** what everything() gives, without the tables the thirty-third step added */
-const beforeDraft = (all) => Object.fromEntries(Object.entries(all).filter(([table]) => !DRAFT.includes(table)));
+/**
+ * And back to how one stood before the thirty-fourth, which added the two layers of the inner
+ * site: which of them a member is of and whether they are the Mentat, which of them someone
+ * invited is to be of, what is released from one layer to the next, and what is said in the
+ * middle shell. (Here only, as above: the forum itself never takes a table or a column away.)
+ */
+function beforeTheThirtyFourth(db) {
+  for (const table of SHELLS) db.exec(`DROP TABLE IF EXISTS ${table}`);
+  for (const [table, added] of Object.entries(SHELL_COLUMNS)) {
+    const columns = db.prepare(`PRAGMA table_info("${table}")`).all().map((column) => column.name);
+    for (const column of added) if (columns.includes(column)) db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+  }
+}
+
+/* the tables the thirty-fourth step added (those that hang from another first), and what it added to the tables there were */
+const SHELLS = ["middle_comments", "release_answers", "releases"];
+const SHELL_COLUMNS = { users: ["shell", "mentat"], contacts: ["shell"] };
+
+/** what everything() gives, as it was before the thirty-fourth step: without its tables, and without what it added to a row */
+const beforeShells = (all) => {
+  const rest = Object.fromEntries(Object.entries(all).filter(([table]) => !SHELLS.includes(table)));
+  for (const [table, added] of Object.entries(SHELL_COLUMNS)) {
+    if (!(table in rest)) continue;
+    rest[table] = rest[table].map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => !added.includes(column))))).sort();
+  }
+  return rest;
+};
+
+/** what everything() gives, without the tables the thirty-third step added, and as it was before the step after it */
+const beforeDraft = (all) => Object.fromEntries(Object.entries(beforeShells(all)).filter(([table]) => !DRAFT.includes(table)));
 
 /** what everything() gives, with every piece as it was before the thirty-second step */
 const beforeReading = (all, kept = beforeDraft(all)) => ({
@@ -450,7 +479,7 @@ test("the twentieth step begins the stream of thought with what is remembered of
   const after = read();
 
   // one table more, and every table there was is exactly as it was, to the row: what was sent, how it went, its files
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER, ...NEWER, ...NEWEST, ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), "thoughts", ...LATER, ...NEWER, ...NEWEST, ...DRAFT, ...SHELLS].sort());
   assert.deepEqual(beforeThoughts(after), before);
   for (const table of ["dispatches", "deliveries", "dispatch_files", "outside_chats"]) assert.ok(before[table].length > 0, table);
 
@@ -535,7 +564,7 @@ test("the twenty-first and twenty-second steps make the roles a list that is kep
   const after = read();
 
   // three tables more, and every table there was is exactly as it was, to the row: every member and their role, everyone invited
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER, ...NEWER, ...NEWEST, ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...LATER, ...NEWER, ...NEWEST, ...DRAFT, ...SHELLS].sort());
   for (const table of Object.keys(before)) if (table !== "thoughts") assert.deepEqual(beforeReview(after)[table], before[table], table);
   // a thought is what it was, and is said to have come from nowhere else
   assert.deepEqual(rowsOf(after.thoughts).map(({ origin: _origin, ...rest }) => rest), rowsOf(before.thoughts));
@@ -595,7 +624,7 @@ test("the twenty-third, twenty-fourth and twenty-fifth steps let a piece wait fo
   const after = read();
 
   // four tables more (and the one a later step adds), each empty: nothing is put in them by the forum, no comment, no room, no name and no sum
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWER, ...NEWEST, ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWER, ...NEWEST, ...DRAFT, ...SHELLS].sort());
   for (const table of [...NEWER, ...NEWEST]) assert.deepEqual(after[table], [], table);
   // every table there was is exactly as it was, to the row; a piece is what it was, and none is said to wait for review
   for (const table of Object.keys(before)) assert.deepEqual(beforeReview(after)[table], before[table], table);
@@ -657,7 +686,7 @@ test("the twenty-sixth step adds who reviews a piece, the text and the paper of 
   const after = read();
 
   // one table more, with nothing in it, and no table gone
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWEST, ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...NEWEST, ...DRAFT, ...SHELLS].sort());
   for (const table of NEWEST) assert.deepEqual(after[table], [], table);
   // every table there was has the rows it had, each exactly as it was, to the letter, but for what the step added to it
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
@@ -725,7 +754,7 @@ test("the twenty-seventh step gives a paper that is kept the name others see it 
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT, ...SHELLS].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   const unnamed = { ...beforeMarks(after), documents: after.documents.map((row) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(row)).filter(([column]) => column !== "title")))) };
   assert.deepEqual(unnamed, before);
@@ -774,7 +803,7 @@ test("the twenty-eighth step lets a title be marked and noted in the list of eve
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added to a piece
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT, ...SHELLS].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   assert.deepEqual(beforeMarks(after), before);
   // and what it added says nothing yet: no title is marked, nothing is noted, and no work is found anywhere but at its link
@@ -841,7 +870,7 @@ test("the twenty-ninth and thirtieth steps let a piece be moved to the foundatio
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT, ...SHELLS].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   assert.deepEqual(beforeMoves(after), before);
   // and what it added says nothing yet: no piece was moved, none has a text put by, and no comment was reworded
@@ -927,7 +956,7 @@ test("the thirty-first step lets a work be said to be a founding text, and chang
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT, ...SHELLS].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   assert.deepEqual(beforeFounding(after), before);
   // and what it added says nothing yet: nothing is foundational until it is said to be
@@ -985,7 +1014,7 @@ test("the thirty-second step lets a founding text be given its place in the orde
   const after = read();
 
   // no table more and none gone, and every table has the rows it had, each exactly as it was, to the letter, but for what the step added
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT, ...SHELLS].sort());
   for (const table of Object.keys(before)) assert.equal(after[table].length, before[table].length, `${table} has the rows it had`);
   assert.deepEqual(beforeReading(after), before);
   // and what it added says nothing yet: no work has a place in the order until it is given one
@@ -1045,7 +1074,7 @@ test("the thirty-third step adds the draft of the outer site and what is said of
   const after = read();
 
   // two tables more and none gone, and every table there was has the rows it had, each exactly as it was, to the letter
-  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT].sort());
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...DRAFT, ...SHELLS].sort());
   assert.deepEqual(beforeDraft(after), before);
   // and the two it added hold nothing: the forum drafts nothing by itself, and brings nothing in on starting
   for (const table of DRAFT) assert.deepEqual(after[table], [], table);
@@ -1080,4 +1109,112 @@ test("the thirty-third step adds the draft of the outer site and what is said of
   const later = read();
   assert.equal(later.outer_versions.length, 3);
   for (const row of kept.outer_versions) assert.ok(later.outer_versions.includes(row), "an earlier version is as it was");
+});
+
+test("the thirty-fourth step makes everyone there is one of the hidden core, names zan the Mentat, adds what is released and what the sisters say, empty, and changes nothing else", () => {
+  // someone of that screen name is here, and someone who was invited and has not come
+  forum(`
+    const { adminLog, db, users } = await import("./src/db.mjs");
+    const zan = users.create({ username: "zan", name: "Zan Huang", role: "admin", passwordHash: "x" });
+    adminLog.record({ action: "added", member: zan, detail: "as an admin" });
+    db.prepare("INSERT INTO contacts (position, name, created_at) VALUES (1, 'Nel Ward', '2026-01-01T00:00:00.000Z')").run();
+  `);
+  // everything the forum holds by now, as it stood before the step: one layer, and nobody called anything in it
+  const db = new DatabaseSync(join(scratch, "gesserit.db"));
+  const latest = db.prepare("PRAGMA user_version").get().user_version;
+  assert.ok(latest >= 34);
+  db.exec("PRAGMA user_version = 33");
+  // (here only, to a scratch database: the forum itself never takes a table or a column away)
+  beforeTheThirtyFourth(db);
+  const before = everything(db);
+  for (const table of SHELLS) assert.ok(!(table in before), table);
+  for (const [table, added] of Object.entries(SHELL_COLUMNS)) for (const column of added) assert.ok(!(column in JSON.parse(before[table][0])), `${table}.${column}`);
+  for (const table of ["posts", "users", "contacts", "roles", "settings", "post_comments", "admin_log", "outer_versions"]) assert.ok(before[table].length > 0, table);
+  // members who are not admins are among them, one who cannot sign in too
+  assert.ok(rowsOf(before.users).filter((member) => member.role === "member").length >= 3);
+  assert.ok(rowsOf(before.users).some((member) => !member.active));
+  db.close();
+
+  // the forum, started, brings it up to date
+  assert.equal(forum(`const { db } = await import("./src/db.mjs"); console.log(db.prepare("PRAGMA user_version").get().user_version);`).trim(), String(latest));
+  const read = () => {
+    const now = new DatabaseSync(join(scratch, "gesserit.db"), { readOnly: true });
+    try {
+      return everything(now);
+    } finally {
+      now.close();
+    }
+  };
+  const after = read();
+
+  // three tables more and none gone, and they hold nothing: nothing is released by the step, and nothing said
+  assert.deepEqual(Object.keys(after), [...Object.keys(before), ...SHELLS].sort());
+  for (const table of SHELLS) assert.deepEqual(after[table], [], table);
+  // every member there was is of the hidden core, admin or not, and sees what they saw
+  const members = rowsOf(after.users);
+  assert.equal(members.length, before.users.length);
+  for (const member of members) assert.equal(member.shell, "core", member.username);
+  // zan is the Mentat and nobody else is, and the log says so, in one line that nobody signed
+  assert.deepEqual(members.filter((member) => member.mentat).map((member) => member.username), ["zan"]);
+  const zan = members.find((member) => member.username === "zan").id;
+  const said = rowsOf(after.admin_log).filter((line) => line.action === "mentat");
+  assert.deepEqual(said.map(({ by_id, member_id, detail }) => ({ by_id, member_id, detail })), [{ by_id: null, member_id: zan, detail: "named, as the layers were made" }]);
+  // whoever was invited and has not come is to be a sister when they do
+  for (const contact of rowsOf(after.contacts)) assert.equal(contact.shell, "middle", contact.name);
+  // and but for that one line, every table there was has the rows it had, each exactly as it was, to the letter
+  const butTheLine = (all) => ({ ...beforeShells(all), admin_log: all.admin_log.filter((row) => JSON.parse(row).action !== "mentat") });
+  assert.deepEqual(butTheLine(after), before);
+
+  // started again, the forum changes nothing: nobody is named a second time
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), after);
+
+  // whoever is added from now on is a sister unless it is said that they are of the core, or they are an admin
+  const made = JSON.parse(
+    forum(`
+      const { users } = await import("./src/db.mjs");
+      const { shellOf } = await import("./src/permissions.mjs");
+      const of = (fields) => shellOf(users.byId(users.create({ passwordHash: "x", ...fields })));
+      console.log(JSON.stringify([
+        of({ username: "newcomer", name: "A Newcomer" }),
+        of({ username: "chosen", name: "One Chosen", shell: "core" }),
+        of({ username: "another", name: "Another Admin", role: "admin" }),
+      ]));
+    `)
+  );
+  assert.deepEqual(made, ["middle", "core", "core"]);
+
+  // what is released and what is said of it are kept through another start, and nothing else is touched by them
+  const done = JSON.parse(
+    forum(`
+      const { posts, users } = await import("./src/db.mjs");
+      const { comments, releases } = await import("./src/shells.mjs");
+      const zan = users.byUsername("zan");
+      const piece = posts.create({ authorId: zan.id, title: "Opened", body: "For the sisters.", status: "published", layer: "apocrypha" });
+      const proposed = releases.propose({ postId: piece, target: "middle", by: zan.id });
+      const open = proposed.state;
+      const granted = releases.grant({ id: proposed.id, by: zan.id });
+      const sister = users.byUsername("newcomer");
+      comments.add({ postId: piece, userId: sister.id, body: "Read, and kept." });
+      console.log(JSON.stringify({ piece, id: proposed.id, open, state: granted.state, how: granted.decided_how }));
+    `)
+  );
+  assert.deepEqual([done.open, done.state, done.how], ["open", "released", "mentat"]);
+  const kept = read();
+  assert.deepEqual([kept.releases.length, kept.middle_comments.length], [1, 1]);
+  forum(`await import("./src/db.mjs");`);
+  assert.deepEqual(read(), kept, "and they are kept through another start");
+
+  // nothing stands released that nobody decided: the database itself refuses it
+  const last = new DatabaseSync(join(scratch, "gesserit.db"));
+  try {
+    const at = "2026-01-01T00:00:00.000Z";
+    const open = Number(last.prepare("INSERT INTO releases (post_id, target, title, body, proposed_at) VALUES (?, 'middle', 'x', 'x', ?)").run(done.piece, at).lastInsertRowid);
+    assert.throws(() => last.prepare("UPDATE releases SET state = 'released' WHERE id = ?").run(open), /CHECK constraint failed/);
+    assert.throws(() => last.prepare("UPDATE releases SET state = 'released', decided_how = 'somebody', decided_at = ? WHERE id = ?").run(at, open), /CHECK constraint failed/);
+    assert.throws(() => last.prepare("UPDATE users SET shell = 'outer' WHERE username = 'newcomer'").run(), /CHECK constraint failed/);
+    last.prepare("DELETE FROM releases WHERE id = ?").run(open);
+  } finally {
+    last.close();
+  }
 });

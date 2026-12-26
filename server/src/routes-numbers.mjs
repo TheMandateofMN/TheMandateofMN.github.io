@@ -45,6 +45,7 @@ import {
   TEXT_KEYS,
   wantsOf,
 } from "./numbers.mjs";
+import { isSister } from "./permissions.mjs";
 import { addRole, arrangeRoles, EDIT_ROLES, readRole, removeRole, renameRole, roleById, roleList, roles } from "./roles.mjs";
 import * as texts from "./texts.mjs";
 import { invitationsPage, invitePage, numberPage, pieceTextPage, rolesPage, textsPage, welcomePage } from "./views-numbers.mjs";
@@ -161,6 +162,9 @@ function readContact(ctx, except = 0) {
   const number = values.number ? dialled(values.number) : null;
   const email = values.email ? addressed(values.email) : null;
   const role = readRole((name) => ctx.form.get(name));
+  // which layer they are to be of: the middle shell, as a sister, unless it is said that they are for the core.
+  // A form that does not ask says nothing of it (undefined), and what is kept of them stays
+  const shell = ctx.form.has("shell") ? (field(ctx, "shell") === "core" ? "core" : "middle") : undefined;
   const error =
     !values.name || values.name.length > 80
       ? "Give their name, up to 80 characters."
@@ -177,7 +181,7 @@ function readContact(ctx, except = 0) {
                 : values.email && !email
                   ? "That is not an email address."
                   : role.error;
-  return { values: { ...values, title: role.title }, number, email, title: role.title, error };
+  return { values: { ...values, title: role.title, shell }, number, email, title: role.title, shell, error };
 }
 
 /**
@@ -256,10 +260,10 @@ export function numberRoutes(router) {
    * handed there and then.
    */
   router.post("/invitations", admins, form, (ctx) => {
-    const { values, number, email, title, error } = readContact(ctx);
+    const { values, number, email, title, shell, error } = readContact(ctx);
     if (error) return send(ctx.res, 422, inviteView(ctx, { error, values }));
-    const id = contacts.add({ name: values.name, number, email, screenName: values.screenName, title });
-    adminLog.record({ by: ctx.session.user.id, action: "invite-added", detail: values.name });
+    const id = contacts.add({ name: values.name, number, email, screenName: values.screenName, title, shell });
+    adminLog.record({ by: ctx.session.user.id, action: "invite-added", detail: `${values.name}${shell === "core" ? ", for the core" : ""}` });
     if (field(ctx, "then") !== "link") return redirect(ctx.res, "/invitations?done=added");
     send(ctx.res, 201, invitationsView(ctx, { issued: linkFor(ctx, contacts.byId(id)) }));
   });
@@ -405,7 +409,7 @@ export function numberRoutes(router) {
 
   router.post("/invitations/:id", admins, form, (ctx) => {
     const contact = contactFor(ctx);
-    const { values, number, email, title, error } = readContact(ctx, contact.id);
+    const { values, number, email, title, shell, error } = readContact(ctx, contact.id);
     const place = field(ctx, "place");
     const problem = error ?? (/^[1-9]\d{0,4}$/.test(place) ? null : "Their place is a number, counting from 1.");
     if (problem) return send(ctx.res, 422, editView(ctx, contact, { error: problem, values: { ...values, place } }));
@@ -417,7 +421,11 @@ export function numberRoutes(router) {
       // the screen name and the role are a member's own once they have come, and are changed where the members are
       screenName: contact.accepted_at ? undefined : values.screenName,
       title: contact.accepted_at ? undefined : title,
+      // and so is the layer they are of: for one who has not come, it is what the form says, where the form says
+      shell: contact.accepted_at ? undefined : shell,
     });
+    if (!contact.accepted_at && shell !== undefined && shell !== contact.shell)
+      adminLog.record({ by: ctx.session.user.id, action: "invite-shell", detail: `${values.name}${shell === "core" ? ", for the core" : ", as a sister"}` });
     contacts.move(contact.id, Number(place));
     redirect(ctx.res, "/invitations?done=saved");
   });
@@ -497,7 +505,8 @@ export function numberRoutes(router) {
     if (users.byUsername(username))
       return send(ctx.res, 422, welcomePage({ found, token: ctx.params.token, error: "That screen name is taken. Choose another.", values: { username } }));
     const userId = accept(still, { username, passwordHash });
-    redirect(ctx.res, firstPage(), { "Set-Cookie": sessionCookie(createSession(userId, ctx.req.headers["user-agent"])) });
+    // a sister comes in to the reading room, which is all there is for her; one of the core, to the corpus
+    redirect(ctx.res, isSister(users.byId(userId)) ? "/apocrypha" : firstPage(), { "Set-Cookie": sessionCookie(createSession(userId, ctx.req.headers["user-agent"])) });
   });
 
   /* ------------------------------------------ what a member asks to be told of */

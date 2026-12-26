@@ -136,17 +136,19 @@ export const contacts = {
    * Puts someone down, after everyone who is there already. `number` and
    * `email` are null for someone who has none here; `screenName` is the one
    * proposed for them, and `title` the role they are to have, either of
-   * which may be left out.
+   * which may be left out. `shell` is which layer of the inner site they are
+   * to be of when they come: the middle shell, as a sister, unless it says
+   * "core".
    */
-  add({ name, number = null, email = null, screenName = null, title = null }) {
+  add({ name, number = null, email = null, screenName = null, title = null, shell = null }) {
     const position = db.prepare("SELECT COALESCE(MAX(position), 0) + 1 AS next FROM contacts").get().next;
     return Number(
       db
         .prepare(
-          `INSERT INTO contacts (position, name, number, number_mark, email, screen_name, title, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO contacts (position, name, number, number_mark, email, screen_name, title, created_at, shell)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(position, name, number && seal(number), number && markOf(number), email && seal(email), screenName || null, title || null, now())
+        .run(position, name, number && seal(number), number && markOf(number), email && seal(email), screenName || null, title || null, now(), shell === "core" ? "core" : "middle")
         .lastInsertRowid
     );
   },
@@ -173,9 +175,10 @@ export const contacts = {
    * Changes what is kept of someone. With `number` left out their number
    * stays as it is; null deletes it; and so with `email`, `screenName` and
    * `title`. That a number asked for nothing more is not held against
-   * another put in its place.
+   * another put in its place. `shell`, where it is said, is which layer they
+   * are to be of when they come.
    */
-  change(id, { name, number, email, screenName, title }) {
+  change(id, { name, number, email, screenName, title, shell }) {
     transaction(() => {
       db.prepare("UPDATE contacts SET name = ? WHERE id = ?").run(name, id);
       if (number !== undefined) {
@@ -189,6 +192,7 @@ export const contacts = {
       if (email !== undefined) db.prepare("UPDATE contacts SET email = ? WHERE id = ?").run(email && seal(email), id);
       if (screenName !== undefined) db.prepare("UPDATE contacts SET screen_name = ? WHERE id = ?").run(screenName || null, id);
       if (title !== undefined) db.prepare("UPDATE contacts SET title = ? WHERE id = ?").run(title || null, id);
+      if (shell !== undefined) db.prepare("UPDATE contacts SET shell = ? WHERE id = ?").run(shell === "core" ? "core" : "middle", id);
     });
   },
 
@@ -219,7 +223,8 @@ export const contacts = {
    * Those with a number here who are to be told of something by a text: of
    * every new piece, those who are told of `pieces`; of any other change to
    * the corpus, those who asked to be told of the `corpus`, who are told of
-   * a new piece as well.
+   * a new piece as well. They are of the hidden core, all of them: a sister
+   * is told of nothing that is published there.
    */
   wanting(key = "pieces") {
     const asked = (each) => `(' ' || users.texts || ' ') LIKE '% ${each} %'`;
@@ -227,7 +232,7 @@ export const contacts = {
     return db
       .prepare(
         `${CONTACT} WHERE contacts.number IS NOT NULL AND contacts.accepted_at IS NOT NULL AND contacts.stopped_at IS NULL
-           AND users.active = 1 AND (${wanted}) ${IN_ORDER}`
+           AND users.active = 1 AND (users.role = 'admin' OR users.shell = 'core') AND (${wanted}) ${IN_ORDER}`
       )
       .all();
   },
@@ -281,7 +286,7 @@ export function invitation(token) {
   return (
     db
       .prepare(
-        `SELECT invitations.contact_id, contacts.name, contacts.screen_name, contacts.title
+        `SELECT invitations.contact_id, contacts.name, contacts.screen_name, contacts.title, contacts.shell
          FROM invitations JOIN contacts ON contacts.id = invitations.contact_id
          WHERE invitations.token_hash = ? AND invitations.expires_at > ? AND contacts.accepted_at IS NULL`
       )
@@ -291,12 +296,14 @@ export function invitation(token) {
 
 /**
  * The account is taken up: it is made, with the screen name and the
- * password its member chose and the role that was set down for them, and
- * the link that led to it is spent. Gives back the new member's id.
+ * password its member chose and the role that was set down for them, in
+ * the layer that was set down for them, which is the middle shell unless an
+ * admin said the core; and the link that led to it is spent. Gives back the
+ * new member's id.
  */
 export function accept(found, { username, passwordHash }) {
   return transaction(() => {
-    const userId = users.create({ username, name: found.name, passwordHash, title: found.title });
+    const userId = users.create({ username, name: found.name, passwordHash, title: found.title, shell: found.shell === "core" ? "core" : "middle" });
     db.prepare("UPDATE contacts SET user_id = ?, accepted_at = ? WHERE id = ?").run(userId, now(), found.contact_id);
     db.prepare("DELETE FROM invitations WHERE contact_id = ?").run(found.contact_id);
     return userId;

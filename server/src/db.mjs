@@ -993,6 +993,88 @@ const MIGRATIONS = [
   );
   CREATE INDEX outer_notes_open ON outer_notes (removed_at, settled_at, id);
   `,
+
+  // 34: the two layers of the inner site, the Mentat, what is released from one layer to the next, and what is said in the middle shell
+  `
+  -- The inner site has two layers (src/shells.mjs). The hidden core is the forum as it was. The
+  -- middle shell stands between it and the outer site: its members, the sisters, read what of
+  -- the Apocrypha has been released to them, say what they have to say of it, and have nothing
+  -- else. shell says which of the two a member is of. Everyone who is a member as this step runs
+  -- is of the core, and stays there; whoever is added afterwards is of the middle shell unless
+  -- it is said that they are of the core, which is why that is what the column says by itself.
+  -- An admin is of the core whatever it says.
+  ALTER TABLE users ADD COLUMN shell TEXT NOT NULL DEFAULT 'middle' CHECK (shell IN ('core', 'middle'));
+  UPDATE users SET shell = 'core';
+
+  -- The Mentat, by whose permission alone a piece may pass from one layer to the next. It is
+  -- not a title, which any admin gives. There is one Mentat or none. The place is the Mentat's
+  -- to hand on or lay down; when there is none the main admin names one, and the server's own
+  -- tools name one whatever stands (bin/add-user.mjs --mentat).
+  ALTER TABLE users ADD COLUMN mentat INTEGER NOT NULL DEFAULT 0;
+  -- The owner's word as the layers were made: zan is the Mentat. So the member of that screen
+  -- name, where there is one, is the Mentat from this step on, and the log says so. (Where
+  -- there is none, nobody is, and nothing is released but by everyone's consent.)
+  UPDATE users SET mentat = 1 WHERE username = 'zan' AND active = 1;
+  INSERT INTO admin_log (at, by_id, action, member_id, detail)
+    SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), NULL, 'mentat', id, 'named, as the layers were made' FROM users WHERE mentat = 1;
+
+  -- And which of the two someone invited is to be of when they come: the middle shell, unless
+  -- an admin says the core. It says nothing of those who have come already.
+  ALTER TABLE contacts ADD COLUMN shell TEXT NOT NULL DEFAULT 'middle' CHECK (shell IN ('core', 'middle'));
+
+  -- What is released from one layer to the next: a piece of the Apocrypha from the core to the
+  -- middle shell (target 'middle'), and one that stands released there from the middle shell
+  -- to the outer site (target 'outer'). title and body are the wording that was proposed, kept
+  -- here whole: it is what is consented to, what is released and what is read, whatever the
+  -- piece says in the core afterwards. It begins open; it is released by the Mentat's
+  -- permission or by the consent of everyone in the inner circle (decided_how), and that is
+  -- the only way its state becomes 'released'. Refused, taken back or replaced by a later
+  -- release of the same piece, it is kept as it was, with who ended it and when.
+  CREATE TABLE releases (
+    id          INTEGER PRIMARY KEY,
+    post_id     INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    target      TEXT NOT NULL CHECK (target IN ('middle', 'outer')),
+    title       TEXT,
+    body        TEXT NOT NULL,
+    state       TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'released', 'refused', 'withdrawn', 'superseded')),
+    proposed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    proposed_at TEXT NOT NULL,
+    decided_how TEXT CHECK (decided_how IS NULL OR decided_how IN ('mentat', 'unanimous')),
+    decided_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    decided_at  TEXT,
+    ended_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    ended_at    TEXT,
+    -- nothing stands released without it being said how it was decided, and when
+    CHECK (state <> 'released' OR (decided_how IS NOT NULL AND decided_at IS NOT NULL AND ended_at IS NULL))
+  );
+  CREATE INDEX releases_by_post ON releases (post_id, target, state);
+  CREATE INDEX releases_by_state ON releases (target, state, id);
+
+  -- What each member of the inner circle has answered to a release that is proposed: that they
+  -- consent, or that they object. One answer each, which they may change while it is open.
+  CREATE TABLE release_answers (
+    release_id INTEGER NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    answer     TEXT NOT NULL CHECK (answer IN ('consent', 'object')),
+    at         TEXT NOT NULL,
+    PRIMARY KEY (release_id, user_id)
+  );
+
+  -- What is said of a piece in the middle shell, by the sisters and by those of the core who
+  -- answer them there. It is kept apart from everything said of a piece in the core (notes,
+  -- post_comments), none of which is ever shown in the middle shell. One taken away is kept,
+  -- with who took it away and when.
+  CREATE TABLE middle_comments (
+    id         INTEGER PRIMARY KEY,
+    post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id),
+    body       TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    removed_at TEXT,
+    removed_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+  );
+  CREATE INDEX middle_comments_by_post ON middle_comments (post_id, id);
+  `,
 ];
 
 // the folder holds every member's writing and password hash: it is for this server's user alone
@@ -1051,6 +1133,9 @@ export const settings = {
 
 /* --------------------------------------------------------------- members */
 
+/* who is of the hidden core, as SQL says it of a row of users: an admin, whatever else is kept of them, and whoever is said to be */
+const IN_CORE = "(users.role = 'admin' OR users.shell = 'core')";
+
 export const users = {
   byId: (id) => db.prepare("SELECT * FROM users WHERE id = ?").get(id),
   byUsername: (username) => db.prepare("SELECT * FROM users WHERE username = ?").get(username),
@@ -1070,23 +1155,54 @@ export const users = {
   /** the main admin, whose writing is the canon; nobody, while there is no admin at all */
   main: () => db.prepare(`SELECT * FROM users WHERE id = ${MAIN_ADMIN}`).get() ?? null,
   setMain: (id) => settings.set("main_admin", id),
-  /** those who can sign in, as others may know them: no hashes */
+  /**
+   * Those of the hidden core who can sign in, as the others there may know them: no hashes. It
+   * is who can be tagged, written to and chosen for something in the core, and so it has
+   * nobody of the middle shell in it: a sister is named nowhere in the core but the Member Log.
+   */
   active: () =>
-    db.prepare("SELECT id, username, name FROM users WHERE active = 1 ORDER BY name COLLATE NOCASE").all(),
+    db
+      .prepare(`SELECT id, username, name FROM users WHERE active = 1 AND ${IN_CORE} ORDER BY name COLLATE NOCASE`)
+      .all(),
+  /** the inner circle: everyone of the hidden core who can sign in, whose consent a release wants where the Mentat has not given leave */
+  circle: () =>
+    db
+      .prepare(`SELECT id, username, name, role, mentat FROM users WHERE active = 1 AND ${IN_CORE} ORDER BY position, id`)
+      .all(),
   count: () => db.prepare("SELECT COUNT(*) AS n FROM users").get().n,
   /**
    * `title` is the role they are given, in its keeper's words; a new member is told of every new
-   * piece until they say otherwise, and goes to the foot of the list of members.
+   * piece until they say otherwise, and goes to the foot of the list of members. `shell` is
+   * which layer of the inner site they are of: an admin is of the hidden core, and anyone else
+   * of the middle shell, a sister, unless it is said here that they are of the core.
    */
-  create({ username, name, passwordHash, role = "member", title = null }) {
+  create({ username, name, passwordHash, role = "member", title = null, shell = null }) {
+    const layer = role === "admin" || shell === "core" ? "core" : "middle";
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO users (username, name, password_hash, role, title, theme, texts, position, created_at)
-         VALUES (?, ?, ?, ?, ?, 'paper', 'pieces', (SELECT COALESCE(MAX(position), 0) + 1 FROM users), ?)`
+        `INSERT INTO users (username, name, password_hash, role, title, theme, texts, position, created_at, shell)
+         VALUES (?, ?, ?, ?, ?, 'paper', ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM users), ?, ?)`
       )
-      .run(username, name, passwordHash, role, title || null, now());
+      // (a sister is told of nothing that is published in the core)
+      .run(username, name, passwordHash, role, title || null, layer === "core" ? "pieces" : "", now(), layer);
     return Number(lastInsertRowid);
   },
+  /** which layer of the inner site a member is of, "core" or "middle": only an admin says, from the Member Log */
+  setShell: (id, shell) =>
+    shell === "core"
+      ? db.prepare("UPDATE users SET shell = 'core' WHERE id = ?").run(id)
+      : // the Mentat is one of the core: made a sister, a member is the Mentat no longer, and is not again by coming back
+        db.prepare("UPDATE users SET shell = 'middle', mentat = 0 WHERE id = ?").run(id),
+  /**
+   * Who is the Mentat (server.mjs and bin/add-user.mjs say who may say). There is one, or none:
+   * naming someone takes it from whoever was, and with `mentat` false they are it no longer.
+   */
+  setMentat(id, mentat) {
+    if (mentat) db.prepare("UPDATE users SET mentat = (id = ?) WHERE mentat = 1 OR id = ?").run(id, id);
+    else db.prepare("UPDATE users SET mentat = 0 WHERE id = ?").run(id);
+  },
+  /** the Mentat, if one is named, can sign in and is of the hidden core; otherwise nobody */
+  mentat: () => db.prepare(`SELECT * FROM users WHERE mentat = 1 AND active = 1 AND ${IN_CORE} ORDER BY id LIMIT 1`).get() ?? null,
   setPassword: (id, passwordHash) =>
     db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, id),
   setName: (id, name) => db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, id),
@@ -1110,7 +1226,11 @@ export const users = {
   setActive: (id, active) =>
     db.prepare("UPDATE users SET active = ? WHERE id = ?").run(active ? 1 : 0, id),
   /** "admin" or "member"; only the server's own tools change it, never a page of the forum */
-  setRole: (id, role) => db.prepare("UPDATE users SET role = ? WHERE id = ?").run(role, id),
+  setRole: (id, role) =>
+    role === "admin"
+      ? // an admin is of the hidden core, and stays of it if made a member again
+        db.prepare("UPDATE users SET role = 'admin', shell = 'core' WHERE id = ?").run(id)
+      : db.prepare("UPDATE users SET role = ? WHERE id = ?").run(role, id),
   /** what a member may do besides what any member may: the keys of their permissions, or none of them */
   setPermissions: (id, keys) =>
     db.prepare("UPDATE users SET permissions = ? WHERE id = ?").run(keys.join(" "), id),
