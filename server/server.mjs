@@ -90,7 +90,7 @@ import {
 } from "./src/http.mjs";
 import { hangUp } from "./src/chat.mjs";
 import { admin, allowed, field, form, isAdmin, isMainAdmin, may, member, NOT_FOUND, numericId, publisher, publishes, slowDown, text } from "./src/gate.mjs";
-import { isSubAdmin, permissionKeys, scribes } from "./src/permissions.mjs";
+import { isSister, isSubAdmin, permissionKeys, scribes, shellOf } from "./src/permissions.mjs";
 import { projects } from "./src/projects.mjs";
 import { chatRoutes } from "./src/routes-chat.mjs";
 import { corpusRoutes, editWork, saveWork } from "./src/routes-corpus.mjs";
@@ -98,7 +98,9 @@ import { projectRoutes } from "./src/routes-projects.mjs";
 import { invitationsView, keepMemberNumber, memberNumber, numberRoutes, textsOf } from "./src/routes-numbers.mjs";
 import { pushRoutes } from "./src/routes-push.mjs";
 import { houseRoutes } from "./src/routes-house.mjs";
+import { middleRoutes } from "./src/routes-middle.mjs";
 import { outerRoutes } from "./src/routes-outer.mjs";
+import { releaseRoutes } from "./src/routes-releases.mjs";
 import { relayRoutes } from "./src/routes-relay.mjs";
 import * as relay from "./src/relay.mjs";
 import { markNamed, markNote, markSvg, markWords } from "./src/mark.mjs";
@@ -107,6 +109,7 @@ import { lapse, SCREEN_NAME, SCREEN_NAME_SAYS } from "./src/numbers.mjs";
 import { paced, sweepPace } from "./src/pace.mjs";
 import { editable, renderPost, typeset } from "./src/render.mjs";
 import { find } from "./src/search.mjs";
+import { releasedDrawings, releasedPictures, sisterMay } from "./src/shells.mjs";
 import { EDIT_ROLES, NEW_ROLE, readRole, roles } from "./src/roles.mjs";
 import { MOST_NOTE, MOST_REVIEWER, readStage, REVIEW, stageOf } from "./src/status.mjs";
 import { svgOf } from "./src/tex.mjs";
@@ -228,6 +231,8 @@ router.post("/logout", member, form, (ctx) => {
  */
 router.get("/", member, (ctx) => {
   const { user } = ctx.session;
+  // a sister has one place to go, and it is not here
+  if (isSister(user)) return redirect(ctx.res, "/apocrypha");
   if (!scribes(user)) return redirect(ctx.res, "/corpus");
   send(
     ctx.res,
@@ -798,6 +803,8 @@ router.get("/media/:name", member, async (ctx) => {
   const { session } = ctx;
   // a browser says when an address is being gone to and not fetched for a page: in a tab, a frame or an app's own window
   const { "sec-fetch-dest": dest, "sec-fetch-mode": mode } = ctx.req.headers;
+  // a sister is sent the pictures of what is released to the middle shell, and no other: the rest are not there to her
+  if (isSister(session.user) && !releasedPictures().has(name)) throw new HttpError(404, "That picture is not here.");
   if (dest === "document" || mode === "navigate") {
     if (!pictureKept(name)) throw new HttpError(404, "That picture is not here.");
     return send(ctx.res, 200, picturePage({ session, src: `/media/${name}` }));
@@ -819,7 +826,10 @@ router.get("/mark/:name", member, (ctx) => {
 });
 
 router.get("/tex/:file", member, (ctx) => {
-  const svg = /^[0-9a-f]{32}\.svg$/.test(ctx.params.file) ? svgOf(ctx.params.file.slice(0, 32)) : null;
+  const known = /^[0-9a-f]{32}\.svg$/.test(ctx.params.file);
+  // and so with the drawings: a sister is sent those of what is released, and no other
+  const hers = !isSister(ctx.session.user) || (known && releasedDrawings().has(ctx.params.file.slice(0, 32)));
+  const svg = known && hers ? svgOf(ctx.params.file.slice(0, 32)) : null;
   if (!svg) throw new HttpError(404, "That drawing is not here.");
   send(ctx.res, 200, svg, {
     "Content-Type": "image/svg+xml; charset=utf-8",
@@ -964,6 +974,9 @@ const memberEditView = (ctx, target, extra = {}) =>
     roles: roles(),
     notes: users.notes(target.id),
     main: users.main()?.id === target.id,
+    // who is the Mentat, if anyone, and whether whoever is looking would name one where there is none
+    mentat: users.mentat(),
+    iAmMain: isMainAdmin(ctx),
     ...memberNumber(target),
     ...extra,
   });
@@ -1067,6 +1080,8 @@ function grantee(ctx) {
   const target = otherMember(ctx);
   if (target.role === "admin") throw new HttpError(400, "An admin can already do everything.");
   if (!target.active) throw new HttpError(400, "Restore them first: someone who has been removed can do nothing here.");
+  // what a sub-admin holds is held in the core: a sister is given nothing to wait for her there
+  if (isSister(target)) throw new HttpError(400, "A sister holds nothing in the core. Bring them into the core first.");
   return target;
 }
 
@@ -1082,6 +1097,52 @@ router.post("/members/:id/permissions", admin, form, (ctx) => {
   users.setPermissions(target.id, keys);
   adminLog.record({ by: ctx.session.user.id, action: "permissions", member: target.id, detail: keys.join(" ") });
   redirect(ctx.res, `/invitations?changed=${target.id}`);
+});
+
+/**
+ * Which layer of the inner site a member is of: an admin brings a sister into the hidden core,
+ * or makes one of the core a sister. An admin is of the core, and nobody moves themselves. Made
+ * a sister, a member holds nothing a sub-admin holds and is not the Mentat: what the core gave
+ * them is the core's to give again.
+ */
+router.post("/members/:id/shell", admin, form, (ctx) => {
+  const target = otherMember(ctx);
+  if (target.role === "admin") throw new HttpError(400, "An admin is of the hidden core.");
+  const shell = field(ctx, "shell");
+  if (!["core", "middle"].includes(shell)) throw new HttpError(400, "There is no such layer.");
+  if (shell !== shellOf(target)) {
+    users.setShell(target.id, shell);
+    if (shell === "middle") {
+      users.setPermissions(target.id, []);
+      users.setMentat(target.id, false);
+      // a page of theirs that is listening to a conversation was let in as one of the core, and would go on being
+      // told what is said: every such page is let go of, and comes back by itself, theirs to be refused
+      hangUp();
+    }
+    adminLog.record({ by: ctx.session.user.id, action: "shell", member: target.id, detail: shell === "core" ? "into the hidden core" : "to the middle shell" });
+  }
+  redirect(ctx.res, "/invitations");
+});
+
+/*
+ * Who is the Mentat, by whose leave alone something may be released from one layer to the
+ * next. While there is one, the place is theirs: to hand to another of the core or to lay
+ * down, and no other admin takes it from them, the main admin included. When there is none,
+ * the main admin names one. (And the server names one whatever stands: add-user --mentat.)
+ */
+router.post("/members/:id/mentat", admin, form, (ctx) => {
+  const holder = users.mentat();
+  if (holder && holder.id !== ctx.session.user.id) throw new HttpError(403, `${holder.name} is the Mentat, and the place is theirs to hand on.`);
+  if (!holder && !isMainAdmin(ctx)) throw new HttpError(403, "Only the main admin names the Mentat.");
+  const target = users.byId(numericId(ctx.params.id));
+  if (!target) throw new HttpError(404, "No such member.");
+  const named = field(ctx, "mentat") === "1";
+  if (named && (isSister(target) || !target.active)) throw new HttpError(400, "The Mentat is one of the hidden core, who can sign in.");
+  if (named !== Boolean(target.mentat)) {
+    users.setMentat(target.id, named);
+    adminLog.record({ by: ctx.session.user.id, action: "mentat", member: target.id, detail: named ? (holder ? "handed on" : "named") : "no longer" });
+  }
+  redirect(ctx.res, "/invitations");
 });
 
 router.post("/members/:id/password", keeper, form, async (ctx) => {
@@ -1100,8 +1161,10 @@ router.post("/members/:id/remove", keeper, form, (ctx) => {
   const target = otherMember(ctx);
   if (target.role === "admin") throw new HttpError(400, "An admin cannot be removed here.");
   users.setActive(target.id, false);
-  // whoever comes back comes back as a member: what a sub-admin could do is an admin's to give again
+  // whoever comes back comes back as a member: what a sub-admin could do is an admin's to give again,
+  // and who is the Mentat is to be said again
   users.setPermissions(target.id, []);
+  users.setMentat(target.id, false);
   destroySessionsFor(target.id);
   adminLog.record({ by: ctx.session.user.id, action: "removed", member: target.id });
   redirect(ctx.res, "/invitations");
@@ -1187,6 +1250,8 @@ numberRoutes(router);
 relayRoutes(router);
 houseRoutes(router);
 outerRoutes(router);
+middleRoutes(router);
+releaseRoutes(router);
 // the projects have a conversation each, which is there when the conversations are
 if (config.messages) chatRoutes(router);
 if (config.projects) projectRoutes(router);
@@ -1225,8 +1290,19 @@ async function handle(req, res) {
     }
     const { url } = ctx;
     ctx.session = findSession(sessionToken(req));
+    if (ctx.session) {
+      // which layer of the inner site they are of, and whether they are the Mentat, as it stands now and not as it
+      // stood when they signed in: whoever is not said to be of the core is not of it
+      const kept = users.byId(ctx.session.user.id);
+      ctx.session.user.shell = shellOf(kept);
+      ctx.session.user.mentat = Boolean(kept?.mentat) && ctx.session.user.shell === "core";
+    }
 
     const route = router.match(req.method, url.pathname);
+    // A sister has the few pages of the middle shell (src/shells.mjs) and nothing else. Whatever else is asked
+    // for is not there to her, and she is told so before any of it is run: it is the list of what is open
+    // that is kept, so that nothing added to the forum is hers until it is put on that list.
+    if (ctx.session && isSister(ctx.session.user) && !sisterMay(route)) throw new HttpError(404, NOT_FOUND);
     if (!route) throw new HttpError(404, NOT_FOUND);
     if (route.methodNotAllowed) throw new HttpError(405, "That action is not allowed here.");
     if (req.method === "POST" && !sameOrigin(req))

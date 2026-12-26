@@ -10,7 +10,7 @@ import { config, REPO_ROOT, SERVER_ROOT } from "./config.mjs";
 import { wordCount } from "./diff.mjs";
 import { markAddress } from "./mark.mjs";
 import { paperFor } from "./papers.mjs";
-import { can, held, isSubAdmin, PERMISSIONS, scribes } from "./permissions.mjs";
+import { can, held, isSister, isSubAdmin, PERMISSIONS, scribes } from "./permissions.mjs";
 import { clip, escapeHtml, excerpt, firstSentence, renderNote, renderPost, timeTag, titledIn, typeset } from "./render.mjs";
 import { isPublished, MOST_NOTE, MOST_REVIEWER, REVIEW, stageName, stageOf, STAGES } from "./status.mjs";
 import { byline, moreLinksOf, outwardLink, typeOf } from "./works.mjs";
@@ -174,6 +174,9 @@ const PLACE = {
   members: "invitations",
   outer: "outer",
   "outer-versions": "outer",
+  releases: "releases",
+  release: "releases",
+  middle: "releases",
   account: "preferences",
 };
 
@@ -198,6 +201,9 @@ const vine = (side) =>
  */
 export function page({ title, session, main, width = "", current = "", scripts = [], math = false }) {
   const { user } = session;
+  // a sister has the pages of the middle shell and no other: whatever page this is, it is set for her as one of those,
+  // with nothing of the core's menu about it
+  if (isSister(user)) return veiled({ title, session, main, width, current, scripts, math });
   // the entry a page stands under is marked; if the page is that entry's own, as the page it is
   const item = (place, own, href, label) =>
     html`<a href="${href}" ${PLACE[current] === place && raw(`aria-current="${current === own ? "page" : "true"}"`)}>${label}</a>`;
@@ -234,6 +240,12 @@ export function page({ title, session, main, width = "", current = "", scripts =
           ${item("stream", "stream", "/stream", "Stream")}
           ${/* where the landing page is drafted: every member's, or theirs who keep the corpus, or put away (OUTER_DESIGN) */ ""}
           ${(config.outerDesign === "members" || (config.outerDesign === "keepers" && keeps)) && item("outer", "outer", "/outer", "Outer Site")}
+          ${/* what passes from the core to the middle shell and from there to the outer site, and the inner circle's say in it */ ""}
+          <a href="/releases" ${PLACE[current] === "releases" && raw(`aria-current="${current === "releases" ? "page" : "true"}"`)}
+            >Releases${session.awaiting > 0 &&
+            html` <span class="badge" aria-hidden="true">${session.awaiting}</span
+              ><span class="visually-hidden">, ${plural(session.awaiting, "release")} waiting for your answer</span>`}</a
+          >
         </nav>
         <div class="masthead__you">
           ${messages}
@@ -258,6 +270,55 @@ export function page({ title, session, main, width = "", current = "", scripts =
         <a href="${config.landingUrl}">gesserit.org</a>
       </footer>
       ${/* who is reading, laid over the whole page too faintly to be seen: it takes no part in the page, and a screenshot carries it */ ""}
+      <div class="mark" aria-hidden="true" style="background-image:url(${markAddress(session)})"></div>
+    `,
+  });
+}
+
+/* a small star of eight points, which stands where the middle shell is ruled off */
+const STAR = html`<svg class="veil__star" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+  <path d="M12 1.5 13.6 8.1 18.4 3.9 15.9 10.4 22.5 12 15.9 13.6 18.4 20.1 13.6 15.9 12 22.5 10.4 15.9 5.6 20.1 8.1 13.6 1.5 12 8.1 10.4 5.6 3.9 10.4 8.1z" />
+</svg>`;
+
+/** the rule the middle shell's pages are divided with: a line, the star, a line */
+export const veilRule = html`<div class="veil__rule" aria-hidden="true">${STAR}</div>`;
+
+/**
+ * A page of the middle shell, as a sister has it: the sign over it, the one place there is to
+ * go, which is the Apocrypha, her preferences and the way out, and nothing that names anything
+ * of the core. Every page a sister is sent is set this way, whatever page it is (see `page`).
+ */
+function veiled({ title, session, main, width = "", current = "", scripts = [], math = false }) {
+  const { user } = session;
+  return shell({
+    title,
+    scripts,
+    session,
+    theme: user.theme || "paper",
+    math: math || main.value.includes('class="katex'),
+    bodyClass: "veil",
+    bodyStyle: `--sigil:url(${asset("sigil.webp")})`,
+    body: html`
+      <a class="skip" href="#main">Skip to the page</a>
+      <header class="veil__head">
+        <a class="veil__mark" href="/apocrypha">${monogram}</a>
+        <nav class="veil__nav" aria-label="Site">
+          <a href="/apocrypha" ${["middle", "middle-piece"].includes(current) && raw(`aria-current="${current === "middle" ? "page" : "true"}"`)}>Apocrypha</a>
+          <a href="/account" ${current === "account" && raw('aria-current="page"')}>Preferences</a>
+          <form method="post" action="/logout">
+            ${csrfField(session)}
+            <button class="veil__out" type="submit" title="Sign out (${user.name})">Depart</button>
+          </form>
+        </nav>
+        ${veilRule}
+      </header>
+      <div class="veil__leaf">
+        <main class="column${width === "piece" ? " column--piece" : ""}" id="main">${main}</main>
+      </div>
+      <footer class="footer veil__foot">
+        <span class="footer__rule" aria-hidden="true"></span>
+        <p class="veil__says">What is opened to you here is not spoken of outside.</p>
+      </footer>
       <div class="mark" aria-hidden="true" style="background-image:url(${markAddress(session)})"></div>
     `,
   });
@@ -1103,7 +1164,7 @@ const plainWords = (text) =>
  * heading, or plain). Where it does, the title is not set over the text a second time.
  */
 /** what the page of a text brings besides the forum's own script: what makes its contents, what moves a picture made of squares, and what folds one that is a net */
-const scriptsFor = (text) =>
+export const scriptsFor = (text) =>
   [
     config.contents && Boolean(text?.trim()) && "contents",
     /\]\(<?\/media\/[^)\s]*[#,]grid=\d/.test(text || "") && "mosaic",
@@ -2120,7 +2181,9 @@ export function accountPage({ session, error, nameError, username, said, texts =
         <button class="button button--small" type="submit">Change</button>
       </form>
 
-      <h2 class="section-title" id="notifications">Notifications (TBD)</h2>
+      ${/* a sister is told of nothing: what is published in the core is not hers to hear of */ ""}
+      ${!isSister(session.user) &&
+      html`<h2 class="section-title" id="notifications">Notifications (TBD)</h2>
       <form class="form form--small" method="post" action="/account/texts">
         ${csrfField(session)}
         ${/* set as the boxes that say what is so of a piece are, on the form it is changed with */ ""}
@@ -2136,7 +2199,7 @@ export function accountPage({ session, error, nameError, username, said, texts =
         texts.reached &&
         html`<p class="hint">Sent as a text to the number you were invited by. With neither ticked you are sent nothing.</p>`}
         <p class="form__end"><button class="button button--small" type="submit">Save</button></p>
-      </form>
+      </form>`}
       </div>
       </div>
     `,

@@ -21,6 +21,7 @@ for (const name of ["OUTER_REPO", "OUTER_BRANCH", "OUTER_PATH", "OUTER_TOKEN"]) 
 
 const { posts, users } = await import("../src/db.mjs");
 const outer = await import("../src/outer.mjs");
+const { outward, releases } = await import("../src/shells.mjs");
 
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -133,12 +134,32 @@ test("nothing is sent: the sending is not built, and says so, whatever is set", 
 
   // the command shows what would go, writes it into a folder to be looked at when asked, and changes nothing in the forum
   const folder = mkdtempSync(join(tmpdir(), "gesserit-outer-out-"));
+  const show = (...args) => spawnSync(process.execPath, ["bin/outer.mjs", ...args], { cwd: SERVER_ROOT, env, encoding: "utf8" });
   try {
-    const shown = spawnSync(process.execPath, ["bin/outer.mjs", "--out", folder], { cwd: SERVER_ROOT, env, encoding: "utf8" });
+    // marked Missionaria, a piece is only put forward: nothing would go that has not been released to the outer site
+    const none = show();
+    assert.equal(none.status, 0, none.stderr);
+    assert.match(none.stdout, /2 pieces are published and marked Missionaria, and not released to the outer site, so would not go:\n {2}For those outside\n {2}Also for those outside/);
+    assert.match(none.stdout, /No piece stands released to the outer site, so there is nothing to send\./);
+    assert.doesNotMatch(none.stdout, /would go:/);
+    assert.deepEqual(outward(), []);
+
+    // released to the middle shell and from there to the outer site (by the one who is all of the inner circle here), they would
+    const [first, second] = posts.outward();
+    for (const piece of [first, second]) assert.equal(releases.propose({ postId: piece.id, target: "middle", by: keeper }).state, "released");
+    assert.equal(releases.propose({ postId: first.id, target: "outer", by: keeper }).state, "released");
+    const one = show();
+    assert.match(one.stdout, /1 piece is published and marked Missionaria, and not released to the outer site, so would not go:\n {2}Also for those outside/);
+    assert.match(one.stdout, /1 piece would go:/);
+    assert.equal(releases.propose({ postId: second.id, target: "outer", by: keeper }).state, "released");
+    assert.deepEqual(outward().map((piece) => piece.id), posts.outward().map((piece) => piece.id));
+
+    const shown = show("--out", folder);
     assert.equal(shown.status, 0, shown.stderr);
     assert.match(shown.stdout, /repository {2}someone\/site/);
     assert.match(shown.stdout, /token {7}set/);
     assert.match(shown.stdout, /2 pieces would go:/);
+    assert.doesNotMatch(shown.stdout, /would not go/);
     assert.match(shown.stdout, /Nothing was sent\./);
     assert.doesNotMatch(shown.stdout + shown.stderr, /a-secret-token/);
     assert.deepEqual(readdirSync(join(folder, "missionaria")).sort(), [...posts.outward().map((piece) => `piece-${piece.id}.json`), "index.json"].sort());

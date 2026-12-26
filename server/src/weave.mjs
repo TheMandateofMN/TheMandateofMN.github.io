@@ -11,6 +11,7 @@
 import { config } from "./config.mjs";
 import { activity, links, mentions, posts, revisions, transaction, users } from "./db.mjs";
 import { changes } from "./diff.mjs";
+import { inCore } from "./permissions.mjs";
 import { tellOfTag } from "./push.mjs";
 import { diagrams, excerpt, references, taggedIn, useLookup } from "./render.mjs";
 import { draw, drawn } from "./tex.mjs";
@@ -20,9 +21,11 @@ import { byline, numeral, toneOf, typeOf } from "./works.mjs";
 // database, and diagrams are shown as they have been drawn
 useLookup({
   post: (title) => posts.byTitle(title) ?? null,
+  // (those of the hidden core, and nobody of the middle shell: a sister is not tagged in what the core writes, is
+  // told of nothing there, and is named nowhere in it)
   member(name) {
     const user = users.byUsername(name);
-    return user ? { id: user.id, username: user.username, name: user.name } : null;
+    return user && inCore(user) ? { id: user.id, username: user.username, name: user.name } : null;
   },
   drawing: drawn,
   origin: config.publicUrl,

@@ -64,7 +64,7 @@ before(async () => {
     ["zan", "Zan Huang", "admin"],
     ["mira", "Mira Okafor", "member"],
   ]) {
-    const id = users.create({ username, name, role, passwordHash: await auth.hashPassword(`${username}-password`) });
+    const id = users.create({ username, name, role, shell: "core", passwordHash: await auth.hashPassword(`${username}-password`) });
     const token = auth.createSession(id);
     people[username] = { id, cookie: `session=${token}`, csrf: auth.findSession(token).csrf };
   }

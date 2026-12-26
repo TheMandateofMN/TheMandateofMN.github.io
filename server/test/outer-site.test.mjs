@@ -500,7 +500,7 @@ test("nothing is drafted until someone brings the landing page in: the forum sta
     ["edith", "Edith Marrow", "member"],
     ["mira", "Mira Okafor", "member"],
   ]) {
-    const id = users.create({ username, name, role, passwordHash: await auth.hashPassword(`${username}-password`) });
+    const id = users.create({ username, name, role, shell: "core", passwordHash: await auth.hashPassword(`${username}-password`) });
     const token = auth.createSession(id);
     people[username] = { id, cookie: `session=${token}`, csrf: auth.findSession(token).csrf };
   }
@@ -856,7 +856,7 @@ test("any member comments and suggests; those who edit take a suggestion up, whi
   assert.equal(count("outer_versions"), versions + 2);
 
   // a comment is resolved by whoever made it or one who edits, and not by another member
-  const other = users.create({ username: "petra", name: "Petra Vance", role: "member", passwordHash: "x" });
+  const other = users.create({ username: "petra", name: "Petra Vance", role: "member", shell: "core", passwordHash: "x" });
   const token = auth.createSession(other);
   people.petra = { id: other, cookie: `session=${token}`, csrf: auth.findSession(token).csrf };
   assert.equal((await post(`/outer/notes/${comment}/settle`, "petra", { to: "resolved" })).status, 403);

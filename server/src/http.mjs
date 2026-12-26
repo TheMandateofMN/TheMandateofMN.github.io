@@ -29,7 +29,7 @@ export class Router {
       names.push(name);
       return "([^/]+)";
     });
-    this.#routes.push({ method, regex: new RegExp(`^${pattern}$`), names, handlers });
+    this.#routes.push({ method, path, regex: new RegExp(`^${pattern}$`), names, handlers });
   }
 
   get(path, ...handlers) {
@@ -49,7 +49,8 @@ export class Router {
       if (route.method !== method && !(method === "HEAD" && route.method === "GET")) continue;
       const params = {};
       route.names.forEach((name, i) => (params[name] = decodeURIComponent(hit[i + 1])));
-      return { handlers: route.handlers, params };
+      // with the route as it was written ("GET", "/p/:id"), which is how it is known again by whoever asks which route this is
+      return { handlers: route.handlers, params, method: route.method, path: route.path };
     }
     return pathKnown ? { methodNotAllowed: true } : null;
   }

@@ -17,9 +17,10 @@
  *
  * How it is meant to go, once it is finished:
  *
- *   1. `bundle(posts.outward())` makes the files: one for each piece, and a
- *      list of them (index.json), all under one folder of the outer
- *      repository (OUTER_PATH, "missionaria" unless said otherwise).
+ *   1. `bundle(outward())` makes the files: one for each piece that stands
+ *      released to the outer site (src/shells.mjs), in the wording that was
+ *      released, and a list of them (index.json), all under one folder of
+ *      the outer repository (OUTER_PATH, "missionaria" unless said otherwise).
  *   2. What that folder holds there now is asked of GitHub: for each file its
  *      path and the hash git knows it by, and the list that was sent last.
  *   3. `plan` sets the two side by side. A file is added, updated or left as
@@ -34,16 +35,18 @@
  * it did not put there (`plan` calls that a clash). It reads the forum's
  * database and changes nothing in it. See .cursor/rules/preserve-site-data.mdc.
  *
+ * WHAT MAY GO. Ticking Missionaria, in Editorial or on a work's form, is
+ * never what publishes: a box is ticked by accident. It marks a piece as
+ * meant for those outside and nothing more. A piece goes only when it
+ * stands RELEASED to the outer site (src/shells.mjs): proposed there on
+ * purpose, after it has been released to the middle shell, and let through
+ * by the Mentat's leave or by the consent of everyone in the inner circle.
+ * So `posts.outward()` is only what is marked, and `outward()` of
+ * src/shells.mjs is what may go, each piece in the wording that was
+ * released. `send` is to take that and nothing else.
+ *
  * WHAT IS LEFT TO DECIDE, for whoever finishes it:
  *
- *   - Accepting a piece. Ticking Missionaria, in Editorial or on a work's
- *     form, must never be what publishes: a box is ticked by accident. It
- *     proposes the piece and nothing more. What its keeper has asked for is
- *     a Missionaria layer where the pieces proposed are listed and each is
- *     accepted there, on purpose, before it can go. So `posts.outward()`
- *     is what is proposed, and `send` is to take only what was accepted,
- *     which wants a column of its own (added, never by reusing
- *     `missionaria`). Nothing of that is built: nothing is sent at all.
  *   - Who may send, and from where: a button for the main admin, or the
  *     command alone. `send` should be recorded in the admin log either way.
  *   - How the landing page shows what it is sent. The files are data (JSON,
@@ -130,8 +133,9 @@ export function inward(html) {
 const text = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 /**
- * The files that would be sent for these pieces (`posts.outward()`: published, Missionaria, in the
- * order they are kept in), under `path`: one for each piece, and the list of them last.
+ * The files that would be sent for these pieces (`outward()` of src/shells.mjs: what stands released
+ * to the outer site, each as it was worded then, in the order the pieces are kept in), under `path`:
+ * one for each piece, and the list of them last.
  *
  * A piece's file is named by its number here, which never changes, and not by its title, which
  * can: a piece renamed is then the same file changed, and leaves no other behind. No date is

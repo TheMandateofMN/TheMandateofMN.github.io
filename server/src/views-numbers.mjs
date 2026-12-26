@@ -10,7 +10,7 @@
 
 import { config } from "./config.mjs";
 import { canLink, canTell, linkStands } from "./numbers.mjs";
-import { held, isSubAdmin, standing } from "./permissions.mjs";
+import { held, isSister, isSubAdmin, standing } from "./permissions.mjs";
 import { timeTag } from "./render.mjs";
 import { EDIT_ROLES, NEW_ROLE } from "./roles.mjs";
 import { MOST_WORDS, partsOf, WORDS } from "./texts.mjs";
@@ -126,6 +126,17 @@ const cell = ({ action, name, shown, value, fetch = false, label, kind = "" }) =
     >${shown || html`<span class="members__none">—</span>`}</span
   >`;
 
+/**
+ * Which layer of the inner site someone is to be of when they come: the middle shell, as a
+ * sister, which is what is chosen unless an admin chooses otherwise; or the hidden core.
+ */
+export const shellField = (shell) =>
+  html`<label for="shell">Layer</label>
+    <select id="shell" name="shell">
+      <option value="middle" ${shell !== "core" && raw("selected")}>Middle shell: a sister, who reads what is released</option>
+      <option value="core" ${shell === "core" && raw("selected")}>Hidden core: the inner circle, who see everything</option>
+    </select>`;
+
 const roleForm = ({ session, action, id, title, roles, label }) =>
   html`<form class="role" method="post" action="${action}" data-autosave>
     ${csrfField(session)} ${roleField({ id, title, roles, label })}
@@ -184,8 +195,10 @@ export function invitationsPage({
     const self = member.id === session.user.id;
     const sub = isSubAdmin(member);
     // what they may do, where it is more than a member may: said small, under the role
+    const sister = isSister(member);
     const more = [
-      member.role === "admin" ? "Admin" : sub && "Sub-admin",
+      member.role === "admin" ? "Admin" : sister ? "Sister" : sub && "Sub-admin",
+      Boolean(member.mentat) && !sister && "Mentat",
       ...(sub ? held(member).map((permission) => permission.name) : []),
       !member.active && "removed",
     ].filter(Boolean);
@@ -217,6 +230,7 @@ export function invitationsPage({
         ${admin &&
         !self &&
         member.role !== "admin" &&
+        !sister &&
         Boolean(member.active) &&
         html`<a class="link" href="/members/${member.id}/permissions">${sub ? "Permissions" : "Make sub-admin"}</a>`}
         ${/* an admin gives a new password from the page a member is edited on; a sub-admin, who has no such page, from here */ ""}
@@ -262,6 +276,8 @@ export function invitationsPage({
     <td class="numbers__number">${reached(contact, `/invitations/${contact.id}/number`, contact.name)}</td>
     <td class="members__role">
       ${roleForm({ session, action: `/invitations/${contact.id}/role`, id: `role-c${contact.id}`, title: contact.title || "", roles, label: `Role of ${contact.name}` })}
+      ${/* which layer they come in to, which is changed under Edit */ ""}
+      <span class="members__can">${contact.shell === "core" ? "For the core" : "Sister"}</span>
     </td>
     <td>${stands(contact, last.get(contact.id))}</td>
     <td class="members__actions">
@@ -518,6 +534,8 @@ export function invitePage({ session, roles, blocked, error, values = {} }) {
                 or Canada.
               </p>`}
         <div class="role role--field">${roleField({ id: "role", title: values.title || "", roles, label: "Role", plain: true })}</div>
+        ${shellField(values.shell)}
+        <p class="hint">A sister sees only the Apocrypha that has been released to the middle shell, and may comment there.</p>
         ${/* someone can still be put down without a link being made (the form sent with no "then"), though no button here does it now */ ""}
         <div class="compose__actions">
           <button class="button button--small" type="submit" name="then" value="link">Add Member</button>
@@ -677,7 +695,8 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
         ${!came &&
         html`<div class="role role--field">
           ${roleField({ id: "role", title: values.title ?? contact.title ?? "", roles, label: "Role", plain: true })}
-        </div>`}
+        </div>
+        ${shellField(values.shell ?? contact.shell)}`}
         ${config.texts
           ? html`<label for="place">Their place in the list</label>
               <p class="hint">From 1 to ${total}. When the announcement is texted to everyone, it goes in this order.</p>
@@ -713,7 +732,12 @@ export function numberPage({ session, contact, number, email, roles, keeps, plac
  * every role there is, and `notes` what has been noted. Whether a number can be kept is said only
  * when one is typed and cannot be.
  */
-export function memberEditPage({ session, member, number = "", roles = [], notes = "", main = false, error, values = {} }) {
+export function memberEditPage({ session, member, number = "", roles = [], notes = "", main = false, mentat = null, iAmMain = false, error, values = {} }) {
+  const self = member.id === session.user.id;
+  const sister = isSister(member);
+  const isMentat = Boolean(mentat) && mentat.id === member.id;
+  // who is the Mentat is theirs to hand on or lay down while there is one; when there is none, the main admin names one
+  const iNameMentat = mentat ? mentat.id === session.user.id : iAmMain;
   return page({
     title: member.name,
     session,
@@ -750,6 +774,48 @@ export function memberEditPage({ session, member, number = "", roles = [], notes
             <a class="compose__cancel" href="/invitations">Cancel</a>
           </div>
         </form>
+        ${/* which layer of the inner site they are of (src/shells.mjs), which is an admin's to say of anyone but an admin
+             and themselves: a sister is brought into the core, or one of the core made a sister */ ""}
+        <p class="hint sheet-form__layer">
+          ${sister
+            ? html`${member.name} is a sister, of the middle shell: they read the Apocrypha that has been released there, say what they have to
+                say beneath it, and see nothing else.`
+            : html`${member.name} is of the hidden core${member.role === "admin" && ", as every admin is"}${Boolean(member.active) &&
+                ", and of the inner circle that is asked before anything is released"}${isMentat && html`; and is <strong>the Mentat</strong>, by whose leave alone a piece is released`}.`}
+        </p>
+        ${!self &&
+        member.role !== "admin" &&
+        html`<form class="sheet-form__more" method="post" action="/members/${member.id}/shell">
+          ${csrfField(session)}
+          <input type="hidden" name="shell" value="${sister ? "core" : "middle"}" />
+          <button
+            class="link link--quiet"
+            type="submit"
+            data-confirm="${sister
+              ? `Bring ${member.name} into the hidden core? They will see everything the core has: every piece, published or not, the members and the rest.`
+              : `Make ${member.name} a sister, of the middle shell? They will see only the Apocrypha that has been released there.${isSubAdmin(member) ? " They stop being a sub-admin." : ""}${isMentat ? " They stop being the Mentat." : ""}`}"
+          >
+            ${sister ? "Bring into core" : "Make sister"}
+          </button>
+        </form>`}
+        ${iNameMentat &&
+        !sister &&
+        Boolean(member.active) &&
+        html`<form class="sheet-form__more" method="post" action="/members/${member.id}/mentat">
+          ${csrfField(session)}
+          <input type="hidden" name="mentat" value="${isMentat ? "0" : "1"}" />
+          <button
+            class="link link--quiet"
+            type="submit"
+            data-confirm="${isMentat
+              ? `${self ? "You" : member.name} will no longer be the Mentat. Nothing is then released but by everyone’s consent, until the main admin names another.`
+              : mentat
+                ? `Hand the place of the Mentat to ${member.name}? By their leave alone a piece may then be released to the middle shell, or from it to the outer site, and no longer by yours.`
+                : `Name ${member.name} the Mentat? By their leave alone a piece may then be released to the middle shell, or from it to the outer site.`}"
+          >
+            ${isMentat ? "Lay down Mentat" : mentat ? "Hand on Mentat" : "Name Mentat"}
+          </button>
+        </form>`}
         ${/* a new password is given from here, and is shown once in the log it leads back to. Nobody gives one to themselves this
              way, nor to the main admin, whose password is theirs alone to change */ ""}
         ${member.id !== session.user.id &&

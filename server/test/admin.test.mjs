@@ -78,9 +78,69 @@ test("nobody is added with a name the forum would not take, or twice", async () 
   assert.match(await refused({ do: "add", name: "Someone", username: "has spaces" }), /screen name/);
   assert.match(await refused({ do: "add", name: "Another Zan", username: "zan" }), /taken/);
   // anything but "admin" is a member: a role is not taken on trust
-  const { issued } = await done({ do: "add", name: "Mira Okafor", username: "mira", role: "owner" });
+  const { issued } = await done({ do: "add", name: "Mira Okafor", username: "mira", role: "owner", shell: "core" });
   assert.equal(issued.role, "member");
   assert.equal((await listed(issued.id)).standing, "Member");
+});
+
+test("whoever is added is a sister unless it is said that they are of the core; a sister holds nothing, and the Mentat is one of the core", async () => {
+  // which layer is not taken on trust either: anything but "core" is the middle shell
+  const { issued } = await done({ do: "add", name: "Darwi Odrade", username: "odrade", shell: "innermost" });
+  assert.equal(issued.shell, "middle");
+  let odrade = await listed(issued.id);
+  assert.deepEqual([odrade.standing, odrade.shell, odrade.mentat], ["Sister", "middle", false]);
+  const mira = users.byUsername("mira");
+  const zan = users.byUsername("zan");
+  assert.deepEqual([(await listed(mira.id)).shell, (await listed(zan.id)).shell], ["core", "core"]);
+
+  // a sister is given nothing of the core's, and is not named the Mentat; an admin is not made a sister
+  assert.match(await refused({ do: "permissions", id: issued.id, keys: ["edit"] }), /A sister holds nothing in the core/);
+  assert.match(await refused({ do: "mentat", id: issued.id }), /one of the hidden core/);
+  assert.match(await refused({ do: "shell", id: zan.id, shell: "middle" }), /An admin is of the hidden core/);
+  assert.match(await refused({ do: "shell", id: issued.id, shell: "outer" }), /of the core or of the middle shell/);
+
+  // brought into the core she can be given what a sub-admin holds, and be the Mentat: one, whoever was
+  await done({ do: "mentat", id: zan.id });
+  await done({ do: "shell", id: issued.id, shell: "core" });
+  await done({ do: "permissions", id: issued.id, keys: ["edit"] });
+  await done({ do: "mentat", id: issued.id });
+  odrade = await listed(issued.id);
+  assert.deepEqual([odrade.standing, odrade.shell, odrade.mentat, odrade.permissions], ["Sub-admin", "core", true, ["edit"]]);
+  assert.equal((await listed(zan.id)).mentat, false);
+  assert.equal(users.mentat().id, issued.id);
+
+  // made a sister again, she holds none of it, and does not find it waiting if she is brought back
+  await done({ do: "shell", id: issued.id, shell: "middle" });
+  odrade = await listed(issued.id);
+  assert.deepEqual([odrade.standing, odrade.shell, odrade.mentat, odrade.permissions], ["Sister", "middle", false, []]);
+  assert.equal(users.mentat(), null);
+  await done({ do: "shell", id: issued.id, shell: "core" });
+  odrade = await listed(issued.id);
+  assert.deepEqual([odrade.standing, odrade.mentat, odrade.permissions], ["Member", false, []]);
+
+  // nor does one who was removed: the Mentat is to be named again
+  await done({ do: "mentat", id: issued.id });
+  await done({ do: "remove", id: issued.id });
+  await done({ do: "restore", id: issued.id });
+  assert.equal((await listed(issued.id)).mentat, false);
+  assert.equal(users.mentat(), null);
+
+  // a sister made an admin is of the core, and stays of it when she is a member again
+  await done({ do: "shell", id: issued.id, shell: "middle" });
+  await done({ do: "role", id: issued.id, role: "admin" });
+  assert.equal((await listed(issued.id)).shell, "core");
+  await done({ do: "role", id: issued.id, role: "member" });
+  assert.deepEqual([(await listed(issued.id)).standing, (await listed(issued.id)).shell], ["Member", "core"]);
+
+  await done({ do: "mentat", id: zan.id });
+  await done({ do: "mentat", id: zan.id, mentat: false });
+  assert.equal(users.mentat(), null);
+  // and what was done is in the record, as what admins do is
+  assert.deepEqual(
+    adminLog.latest(60).filter((line) => line.action === "shell" && line.member_id === issued.id).map((line) => line.detail).reverse(),
+    ["into the hidden core", "to the middle shell", "into the hidden core", "to the middle shell"]
+  );
+  assert.equal(adminLog.latest(60).find((line) => line.action === "added" && line.member_id === issued.id).detail, "as a sister");
 });
 
 test("a member is made a sub-admin with what the forum knows how to give, and no more", async () => {

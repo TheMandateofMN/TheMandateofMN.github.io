@@ -634,6 +634,18 @@ code {
   color: var(--ink);
 }
 
+/* where the window is only just wide enough for all the places an admin has, they stand a little
+   closer, so that the two signs at the end are not put onto a line of their own */
+@media (max-width: 62rem) {
+  .masthead {
+    column-gap: 0.9rem;
+  }
+
+  .masthead__nav {
+    column-gap: 0.85rem;
+  }
+}
+
 /* on a narrow page the places take a line of their own beneath the mark */
 @media (max-width: 34rem) {
   .masthead {
@@ -9200,6 +9212,17 @@ input.cell__input.is-wrong {
   font-size: 0.88rem;
 }
 
+/* which layer of the inner site a member is of, said under what is kept of them, with what can be done about it after */
+.sheet-form__layer {
+  margin: 2rem 0 0;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.sheet-form__layer ~ .sheet-form__more {
+  margin-top: 0.7rem;
+}
+
 .sheet-form--roles .roles__add input {
   flex: 0 1 13rem;
 }
@@ -11186,4 +11209,424 @@ textarea.sheet-form__notes {
   .outer-block__kind {
     display: none;
   }
+}
+
+/* the middle shell --------------------------------------------------------- */
+
+/*
+ * The pages a sister has. They are the forum's own paper and ink, and a little stiller: what is
+ * on them stands at the middle, under the sign and a star, with a glow at the head of the page as
+ * of a lamp over it, and the sign again behind everything, faint as a watermark is in paper.
+ */
+.veil {
+  /* the picture of the sign, which the page names */
+  --sigil: none;
+  background:
+    radial-gradient(ellipse 72% 34rem at 50% -7rem, var(--gilt-wash), transparent 74%),
+    var(--paper);
+}
+
+.veil::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: var(--sigil) center 56% / auto min(62vh, 30rem) no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.07;
+  pointer-events: none;
+}
+
+/* by candlelight the sign would be a pale square on the dark: the lamp alone is kept */
+:root[data-theme="night"] .veil::before {
+  display: none;
+}
+
+:root[data-theme="night"] .veil {
+  background:
+    radial-gradient(ellipse 72% 34rem at 50% -7rem, color-mix(in srgb, var(--gold) 13%, transparent), transparent 74%),
+    var(--paper);
+}
+
+.veil__head,
+.veil__leaf,
+.veil__foot {
+  position: relative;
+}
+
+.veil__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1.6rem var(--gutter) 0;
+}
+
+.veil__mark {
+  font-size: 2.3rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.veil__mark:hover {
+  color: inherit;
+}
+
+/* the places a sister has are two, and the way out: small capitals, spaced wide */
+.veil__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.2rem 2.2rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.veil__nav a {
+  text-decoration-color: transparent;
+}
+
+.veil__nav a:hover {
+  text-decoration-color: currentColor;
+}
+
+.veil__nav a[aria-current] {
+  text-decoration-color: var(--gilt);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.45em;
+}
+
+.veil__nav form {
+  display: flex;
+}
+
+.veil__out {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.veil__out:hover {
+  color: var(--hover);
+}
+
+/* a line, the star, a line: what the middle shell is ruled off with */
+.veil__rule {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: min(22rem, 100%);
+  margin: 1.1rem auto 0;
+  color: var(--gilt);
+}
+
+.veil__rule::before,
+.veil__rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gilt));
+}
+
+.veil__rule::after {
+  transform: scaleX(-1);
+}
+
+.veil__star {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: currentColor;
+}
+
+.veil__leaf {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  --page-top: clamp(2rem, 6vw, 3.25rem);
+  --column: calc(var(--measure) + 2 * var(--gutter));
+}
+
+.veil__says {
+  margin: 0;
+  font-style: italic;
+  text-align: center;
+}
+
+/* the reading room: what has been opened, each piece numbered as a chapter is */
+.room {
+  text-align: center;
+}
+
+.room__rubric {
+  margin: 0 0 0.6rem;
+  letter-spacing: 0.3em;
+}
+
+.room__title {
+  margin-bottom: 1rem;
+  font-size: clamp(2rem, 6vw, 2.6rem);
+  letter-spacing: 0.04em;
+}
+
+.room__lede {
+  max-width: 30rem;
+  margin: 0 auto;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.room .veil__rule {
+  margin: 2rem auto 2.2rem;
+}
+
+.room__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room__piece {
+  padding: 1.5rem 0 1.6rem;
+}
+
+.room__piece + .room__piece {
+  border-top: 1px solid var(--rule);
+  border-image: linear-gradient(90deg, transparent, var(--rule) 25%, var(--rule) 75%, transparent) 1;
+}
+
+.room__n {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.95rem;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.25em;
+  color: var(--gilt);
+}
+
+.room__name {
+  font-size: 1.6rem;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.room__opening {
+  max-width: 32rem;
+  margin: 0.5rem auto 0;
+  color: var(--ink-soft);
+}
+
+.room__said {
+  margin: 0.5rem 0 0;
+  font-size: var(--text-small);
+  font-style: italic;
+  color: var(--accent);
+}
+
+.room__none {
+  margin: 1rem 0 3rem;
+}
+
+/* a piece of it: its title at the middle, and under that the piece as it was released */
+.room-piece__head {
+  text-align: center;
+}
+
+/* (larger and lighter than a title is set in the core, as the name of the room is) */
+.room-piece__title.post__title--text {
+  margin-top: 0.5rem;
+  font-size: clamp(1.6rem, 4.2vw, calc(var(--text-reading) * 20 / 11));
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+/* what those of the core are told over it: that this is the sisters' reading, and where it was decided */
+.room-piece__core {
+  max-width: var(--measure);
+  margin: 1rem auto 0;
+  padding: 0.6rem 0.9rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  font-size: var(--text-small);
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.room-piece + .veil__rule {
+  margin: 3.2rem auto 2.6rem;
+}
+
+/* what is said beneath a piece */
+.voices {
+  max-width: var(--measure);
+  margin: 0 auto;
+}
+
+.voices__title {
+  margin-top: 0;
+  text-align: center;
+}
+
+.voices__list {
+  margin: 0 0 2.2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.voice {
+  padding: 1.1rem 0 1.2rem;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 1rem;
+}
+
+.voice:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.voice:target {
+  background: linear-gradient(90deg, var(--gilt-wash), transparent 70%);
+}
+
+.voice__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.7rem;
+  margin: 0 0 0.25rem;
+}
+
+.voice__who strong {
+  font-weight: 500;
+}
+
+.voice__who time {
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+
+.voice__body {
+  overflow-wrap: break-word;
+}
+
+.voice__body p {
+  margin: 0 0 0.5em;
+}
+
+.voice__body p:last-child {
+  margin-bottom: 0;
+}
+
+.voice__acts {
+  margin-top: 0.35rem;
+  font-size: var(--text-small);
+}
+
+.voices__none {
+  text-align: center;
+}
+
+/* releases ------------------------------------------------------------------ */
+
+.releases__lede {
+  margin-top: 0;
+}
+
+.releases__circle {
+  max-width: var(--measure);
+}
+
+.releases__table td:first-child {
+  width: 42%;
+}
+
+/* what else is said of where a release stands: how many have consented */
+.releases__more {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--accent);
+}
+
+.releases__propose {
+  max-width: 28rem;
+  margin-bottom: 1.6rem;
+}
+
+.releases__propose select {
+  width: 100%;
+  margin-bottom: 0.7rem;
+}
+
+.releases__stands {
+  margin: -0.6rem 0 1.4rem;
+  color: var(--ink-soft);
+}
+
+/* the checks a release has to pass, each with whether it has */
+.release-checks {
+  margin: 0 0 1.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.release-checks__item {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr);
+  padding: 0.55rem 0 0.6rem;
+  border-top: 1px solid var(--rule);
+}
+
+.release-checks__item:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.release-checks__mark {
+  font-variant-numeric: lining-nums;
+  color: var(--ink-soft);
+}
+
+.release-checks__item--ok .release-checks__mark {
+  color: var(--well);
+}
+
+.releases__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.4rem;
+  margin-top: 0.3rem;
+  font-size: var(--text-small);
+  color: var(--ink-soft);
+}
+
+.releases__answer--consent {
+  color: var(--well);
+}
+
+.releases__answer--object {
+  color: var(--alarm);
+}
+
+.releases__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem 1.2rem;
+  margin: 0 0 2rem;
+}
+
+.releases__acts form {
+  display: flex;
+}
+
+/* the wording in question, set as it is read beyond the core, and ruled off from what is said of it */
+.releases__wording {
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--rule);
 }

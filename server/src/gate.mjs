@@ -10,8 +10,9 @@ import { config } from "./config.mjs";
 import { users } from "./db.mjs";
 import { HttpError, readForm, redirect, wantsJson } from "./http.mjs";
 import { paced } from "./pace.mjs";
-import { can } from "./permissions.mjs";
+import { can, inCore } from "./permissions.mjs";
 import { subscriptions } from "./push.mjs";
+import { releases } from "./shells.mjs";
 
 export const NOT_FOUND = "That page could not be found.";
 
@@ -48,6 +49,8 @@ export function member(ctx) {
     ctx.session.pushed = config.notifications && subscriptions.on(ctx.session.tokenHash);
     // the main admin has a place in the menu that nobody else has
     ctx.session.main = users.main()?.id === ctx.session.user.id;
+    // and to the inner circle the menu says how many releases are waiting for their answer
+    ctx.session.awaiting = inCore(ctx.session.user) ? releases.awaiting(ctx.session.user.id) : 0;
     return;
   }
   // the page's own script is told plainly, so it can say so and keep what was being written

@@ -55,7 +55,8 @@ before(async () => {
     ["mira", "Mira Okafor", "member"],
     ["tomas", "Tomás Lindqvist", "member"],
   ]) {
-    const id = users.create({ username, name, role, passwordHash: await auth.hashPassword(`${username}-password`) });
+    // (everyone here is of the hidden core, which is the forum these tests are about: the middle shell is tested in shells.test.mjs)
+    const id = users.create({ username, name, role, shell: "core", passwordHash: await auth.hashPassword(`${username}-password`) });
     const token = auth.createSession(id);
     people[username] = { id, cookie: `session=${token}`, csrf: auth.findSession(token).csrf };
   }
@@ -2469,15 +2470,17 @@ test("the menu is the corpus and preferences, and for those who keep the corpus 
       new RegExp(`<a class="masthead__icon masthead__settings" href="/account" title="Preferences" ${current}\\s*>\\s*<svg[\\s\\S]*?</svg><span class="visually-hidden">Preferences</span></a\\s*>`)
     );
   // a member comes to the corpus first, and has besides it the stream, which everyone reads, the page the outer site is
-  // drafted on, which everyone may comment on, and their preferences
+  // drafted on, which everyone may comment on, what is released to the layers beyond the core, on which everyone of the
+  // core is asked, and their preferences
   assert.equal(sentTo(await get("/", "mira")), "/corpus");
   const hers = await read("/corpus", "mira");
   assert.deepEqual(menu(hers), [
     ["/corpus", "Corpus"],
     ["/stream", "Stream"],
     ["/outer", "Outer"],
+    ["/releases", "Releases"],
   ]);
-  assert.match(hers, /<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<\/nav>/);
+  assert.match(hers, /<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<a href="\/releases"\s*>Releases<\/a\s*>\s*<\/nav>/);
   wheel(hers);
   assert.match(hers, /<a href="\/corpus" aria-current="page">Corpus<\/a>/);
   // the mark that leads home is the one letter, illuminated as a piece's first letter is, which is read out as the name
@@ -2502,8 +2505,9 @@ test("the menu is the corpus and preferences, and for those who keep the corpus 
     ["/house", "House"],
     ["/stream", "Stream"],
     ["/outer", "Outer"],
+    ["/releases", "Releases"],
   ]);
-  assert.match(his, /<a href="\/invitations"\s*>Member Log<\/a>\s*<a href="\/house"\s*>House Management<\/a>\s*<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<\/nav>/);
+  assert.match(his, /<a href="\/invitations"\s*>Member Log<\/a>\s*<a href="\/house"\s*>House Management<\/a>\s*<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<a href="\/releases"\s*>Releases<\/a\s*>\s*<\/nav>/);
   wheel(his);
   assert.match(his, /<a href="\/" aria-current="page">Editorial<\/a>/);
   assert.match(his, /<a class="masthead__mark" href="\/">/);
@@ -3576,7 +3580,7 @@ test("a long conversation shows its latest messages, and leads back to the earli
 
 /** someone new, signed in, for the tests that would otherwise disturb the others */
 async function newcomer(username, name, role = "member") {
-  const id = users.create({ username, name, role, passwordHash: await auth.hashPassword(`${username}-password`) });
+  const id = users.create({ username, name, role, shell: "core", passwordHash: await auth.hashPassword(`${username}-password`) });
   const token = auth.createSession(id, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15");
   people[username] = { id, cookie: `session=${token}`, csrf: auth.findSession(token).csrf };
   return people[username];
@@ -4223,7 +4227,7 @@ test("a sub-admin who manages the members reaches members, and no admin or other
   // she has the page in her menu, after the corpus; the page the corpus is kept from is not hers, and she publishes nothing
   assert.equal(sentTo(await get("/", "odile")), "/corpus");
   const kept = await read("/corpus", "odile");
-  assert.match(kept, /<a href="\/corpus" aria-current="page">Corpus<\/a>\s*<a href="\/invitations"\s*>Member Log<\/a>\s*<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<\/nav>/);
+  assert.match(kept, /<a href="\/corpus" aria-current="page">Corpus<\/a>\s*<a href="\/invitations"\s*>Member Log<\/a>\s*<a href="\/stream"\s*>Stream<\/a>\s*<a href="\/outer"\s*>Outer Site<\/a>\s*<a href="\/releases"\s*>Releases<\/a\s*>\s*<\/nav>/);
   assert.doesNotMatch(kept, /href="\/write"|href="\/stream\/chats"|>Editorial</);
 
   // nobody is added from the list, by her or by anyone

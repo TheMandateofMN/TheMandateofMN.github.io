@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /*
  * Shows what would be sent from the forum to the landing page: the pieces
- * marked Missionaria that are published, and the files they would be
- * written as. It sends nothing; the sending is not built yet (src/outer.mjs
- * says what is here and what is left).
+ * that stand released to the outer site (src/shells.mjs), each as it was
+ * worded when it was released, and the files they would be written as. A
+ * piece that is published and marked Missionaria is only proposed by that:
+ * it is listed here as not released, and is no part of what would go. It
+ * sends nothing; the sending is not built yet (src/outer.mjs says what is
+ * here and what is left).
  *
  *   npm run outer                    what would go, and what is set
  *   npm run outer -- --out <folder>  writes the files into a folder on this
@@ -22,6 +25,7 @@ notAsRoot("outer");
 // the database is opened when these are loaded, so not before the check above
 const { posts } = await import("../src/db.mjs");
 const { OuterError, bundle, readiness, send } = await import("../src/outer.mjs");
+const { outward } = await import("../src/shells.mjs");
 
 const args = process.argv.slice(2);
 const at = args.indexOf("--out");
@@ -41,9 +45,17 @@ try {
   console.log(`  token       ${state.token ? "set" : "not set (OUTER_TOKEN)"}`);
   console.log("");
 
-  const made = bundle(posts.outward(), state.path ? { path: state.path } : { path: "missionaria" });
+  // only what stands released to the outer site would go, as it was worded when it was released
+  const released = outward();
+  const made = bundle(released, state.path ? { path: state.path } : { path: "missionaria" });
+  const held = posts.outward().filter((post) => !released.some((piece) => piece.id === post.id));
+  if (held.length > 0) {
+    console.log(`${held.length} ${held.length === 1 ? "piece is" : "pieces are"} published and marked Missionaria, and not released to the outer site, so would not go:`);
+    for (const post of held) console.log(`  ${post.title || "[Untitled]"}`);
+    console.log("");
+  }
   if (made.pieces.length === 0) {
-    console.log("No piece is both published and marked Missionaria, so there is nothing to send.");
+    console.log("No piece stands released to the outer site, so there is nothing to send.");
   } else {
     console.log(`${made.pieces.length} ${made.pieces.length === 1 ? "piece" : "pieces"} would go:`);
     for (const piece of made.pieces) {

@@ -37,7 +37,7 @@ for (const dir of [HERE, THERE, FOLDER]) mkdirSync(dir);
 process.env.DATA_DIR = HERE;
 const auth = await import("../src/auth.mjs");
 const { users } = await import("../src/db.mjs");
-const { permissionKeys } = await import("../src/permissions.mjs");
+const { permissionKeys, shellOf } = await import("../src/permissions.mjs");
 
 /* ------------------------------------------------------- the stand-in */
 
@@ -408,6 +408,15 @@ test("members are made admins and sub-admins, signed out, removed and restored f
   const zan = users.byUsername("zan");
   await submit("/members/here/add", { name: "Mira Okafor", username: "mira", role: "member" });
   const mira = users.byUsername("mira");
+  // whoever is added as a member is a sister, of the middle shell, and a sister is given nothing of the core's.
+  // Which layer a member is of is said in the forum's Member Log, which is done here by hand
+  assert.equal(shellOf(mira), "middle");
+  assert.match(
+    await read(sentTo(await fetch(`${base}/members/here/${mira.id}/permissions`, { method: "POST", redirect: "manual", headers: { Cookie: cookie, Origin: base }, body: new URLSearchParams([["_csrf", csrf], ["can", "edit"]]) }))),
+    /notice--error[^>]*>A sister holds nothing in the core\. Bring them into the core first\./
+  );
+  assert.equal(users.byId(mira.id).permissions, "");
+  users.setShell(mira.id, "core");
 
   // there is always an admin
   assert.match(await submit(`/members/here/${zan.id}/role`, { role: "member" }), /notice--error[^>]*>Zan Huang is the only admin/);
