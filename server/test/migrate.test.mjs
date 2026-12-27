@@ -273,7 +273,7 @@ test("the eighteenth step marks what is published as completed and pins the piec
   const ids = JSON.parse(
     forum(`
       const { posts, users } = await import("./src/db.mjs");
-      const keeper = users.create({ username: "lillian", name: "Lillian Tern", role: "admin", passwordHash: "x" });
+      const keeper = users.create({ username: "lorelei", name: "Lorelei Tern", role: "admin", passwordHash: "x" });
       const member = users.create({ username: "mira", name: "Mira Okafor", role: "admin", passwordHash: "x" });
       users.setMain(keeper);
       const write = (fields) => posts.create({ authorId: keeper, ...fields });
@@ -407,7 +407,7 @@ test("the nineteenth step gives every piece its layer and every member a place i
   // however it is capitalised, and then those removed
   const members = rowsOf(after.users).sort((a, b) => a.position - b.position);
   assert.deepEqual(members.map((member) => member.position), members.map((_, i) => i + 1));
-  assert.deepEqual(members.map((member) => member.name), ["abe lowercase", "Lillian Tern", "Mira Okafor", "Zed Arkwright", "Aaron Gone"]);
+  assert.deepEqual(members.map((member) => member.name), ["abe lowercase", "Lorelei Tern", "Mira Okafor", "Zed Arkwright", "Aaron Gone"]);
 
   // started again, the forum changes nothing: the step is taken once
   forum(`await import("./src/db.mjs");`);
@@ -433,25 +433,25 @@ test("the twentieth step begins the stream of thought with what is remembered of
   const db = new DatabaseSync(join(scratch, "gesserit.db"));
   const latest = db.prepare("PRAGMA user_version").get().user_version;
   assert.ok(latest >= 20);
-  const keeper = db.prepare("SELECT id FROM users WHERE username = 'lillian'").get().id;
+  const keeper = db.prepare("SELECT id FROM users WHERE username = 'lorelei'").get().id;
   const chat = (platform, name, position) =>
     Number(
       db
         .prepare("INSERT INTO outside_chats (platform, address, name, position, created_at) VALUES (?, ?, ?, ?, '2026-11-01T09:00:00.000Z')")
         .run(platform, `${name}-address`, name, position).lastInsertRowid
     );
-  const signal = chat("signal", "HAREM CHIC", 1);
-  const whatsapp = chat("whatsapp", "EVOANTHRO SUPPORT GROUP", 2);
+  const signal = chat("signal", "HOUSE CHAT", 1);
+  const whatsapp = chat("whatsapp", "EVENSONGS READING GROUP", 2);
   const sent = (userId, body, at) => Number(db.prepare("INSERT INTO dispatches (user_id, body, created_at) VALUES (?, ?, ?)").run(userId, body, at).lastInsertRowid);
   const went = db.prepare("INSERT INTO deliveries (dispatch_id, chat_id, chat_name, platform, state, detail, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
   const file = db.prepare("INSERT INTO dispatch_files (dispatch_id, user_id, name, folder, removed_at, created_at, type, bytes) VALUES (?, ?, ?, ?, ?, ?, 'image/png', 68)");
 
   const first = sent(keeper, "Anisogamy is not a metaphor.\n\nIt's typed as it's typed.", "2026-11-02T10:00:00.000Z");
-  went.run(first, signal, "HAREM CHIC", "signal", "sent", null, "2026-11-02T10:00:02.000Z");
-  went.run(first, whatsapp, "EVOANTHRO SUPPORT GROUP", "whatsapp", "sent", null, "2026-11-02T10:00:03.000Z");
+  went.run(first, signal, "HOUSE CHAT", "signal", "sent", null, "2026-11-02T10:00:02.000Z");
+  went.run(first, whatsapp, "EVENSONGS READING GROUP", "whatsapp", "sent", null, "2026-11-02T10:00:03.000Z");
   // one with files and no words, which went to one chat and not to the other
   const second = sent(keeper, "", "2026-11-03T11:00:00.000Z");
-  went.run(second, whatsapp, "EVOANTHRO SUPPORT GROUP", "whatsapp", "failed", "rate-overlimit for …", "2026-11-03T11:00:04.000Z");
+  went.run(second, whatsapp, "EVENSONGS READING GROUP", "whatsapp", "failed", "rate-overlimit for …", "2026-11-03T11:00:04.000Z");
   file.run(second, keeper, "a photo.jpg", "folder-1", "2026-11-03T11:00:05.000Z", "2026-11-03T10:59:00.000Z");
   file.run(second, keeper, 'the "paper".pdf', "folder-2", null, "2026-11-03T10:59:30.000Z");
   // one sent to a chat that has since been taken off the list, by someone who is no longer a member
@@ -492,7 +492,7 @@ test("the twentieth step begins the stream of thought with what is remembered of
         user_id: keeper,
         body: "Anisogamy is not a metaphor.\n\nIt's typed as it's typed.",
         files: [],
-        sent_to: [{ name: "HAREM CHIC", platform: "signal" }, { name: "EVOANTHRO SUPPORT GROUP", platform: "whatsapp" }],
+        sent_to: [{ name: "HOUSE CHAT", platform: "signal" }, { name: "EVENSONGS READING GROUP", platform: "whatsapp" }],
         dispatch_id: first,
         created_at: "2026-11-02T10:00:00.000Z",
       },
@@ -500,7 +500,7 @@ test("the twentieth step begins the stream of thought with what is remembered of
         user_id: keeper,
         body: "",
         files: ["a photo.jpg", 'the "paper".pdf'],
-        sent_to: [{ name: "EVOANTHRO SUPPORT GROUP", platform: "whatsapp" }],
+        sent_to: [{ name: "EVENSONGS READING GROUP", platform: "whatsapp" }],
         dispatch_id: second,
         created_at: "2026-11-03T11:00:00.000Z",
       },
@@ -523,13 +523,13 @@ test("the twentieth step begins the stream of thought with what is remembered of
   forum(`
     const { thoughts } = await import("./src/stream.mjs");
     thoughts.remove(${stream[1].id});
-    thoughts.keep({ userId: ${keeper}, body: "Written since.", chats: [{ name: "HAREM CHIC", platform: "signal", address: "not kept" }] });
+    thoughts.keep({ userId: ${keeper}, body: "Written since.", chats: [{ name: "HOUSE CHAT", platform: "signal", address: "not kept" }] });
   `);
   const kept = read();
   forum(`await import("./src/db.mjs");`);
   assert.deepEqual(read(), kept);
   assert.deepEqual(rowsOf(kept.thoughts).map((thought) => thought.body), [stream[0].body, stream[2].body, "Written since."]);
-  assert.equal(rowsOf(kept.thoughts).at(-1).sent_to, JSON.stringify([{ name: "HAREM CHIC", platform: "signal" }]));
+  assert.equal(rowsOf(kept.thoughts).at(-1).sent_to, JSON.stringify([{ name: "HOUSE CHAT", platform: "signal" }]));
   // forgetting a thought took nothing else with it
   assert.deepEqual(beforeThoughts(kept), before);
 });
@@ -1088,7 +1088,7 @@ test("the thirty-third step adds the draft of the outer site and what is said of
     forum(`
       const { outerDraft, users } = await import("./src/db.mjs");
       const keep = await import("./src/outer-keep.mjs");
-      const by = users.byUsername("lillian").id;
+      const by = users.byUsername("lorelei").id;
       const first = keep.revise({ sections: [{ name: "", blocks: [{ kind: "lines", text: "ALL life springs from us." }] }] }, { userId: by });
       const second = keep.change((doc) => ({ doc: { ...doc, sections: [...doc.sections, { key: "s" + doc.next, name: "Hestia", blocks: [] }], next: doc.next + 1 }, summary: "Added section 2 (Hestia)." }), { userId: by });
       const note = outerDraft.notes.add({ blockKey: null, kind: "comment", body: "It begins well.", version: second.n, userId: by });
@@ -1111,12 +1111,12 @@ test("the thirty-third step adds the draft of the outer site and what is said of
   for (const row of kept.outer_versions) assert.ok(later.outer_versions.includes(row), "an earlier version is as it was");
 });
 
-test("the thirty-fourth step makes everyone there is one of the hidden core, names zan the Mentat, adds what is released and what the sisters say, empty, and changes nothing else", () => {
-  // someone of that screen name is here, and someone who was invited and has not come
+test("the thirty-fourth step makes everyone there is one of the hidden core and names nobody the Mentat, adds what is released and what the sisters say, empty, and changes nothing else", () => {
+  // another admin is here, and someone who was invited and has not come
   forum(`
     const { adminLog, db, users } = await import("./src/db.mjs");
-    const zan = users.create({ username: "zan", name: "Zan Huang", role: "admin", passwordHash: "x" });
-    adminLog.record({ action: "added", member: zan, detail: "as an admin" });
+    const zak = users.create({ username: "zak", name: "Zak Hurst", role: "admin", passwordHash: "x" });
+    adminLog.record({ action: "added", member: zak, detail: "as an admin" });
     db.prepare("INSERT INTO contacts (position, name, created_at) VALUES (1, 'Nel Ward', '2026-01-01T00:00:00.000Z')").run();
   `);
   // everything the forum holds by now, as it stood before the step: one layer, and nobody called anything in it
@@ -1154,18 +1154,14 @@ test("the thirty-fourth step makes everyone there is one of the hidden core, nam
   const members = rowsOf(after.users);
   assert.equal(members.length, before.users.length);
   for (const member of members) assert.equal(member.shell, "core", member.username);
-  // zan is the Mentat and nobody else is, and the log says so, in one line that nobody signed
-  assert.deepEqual(members.filter((member) => member.mentat).map((member) => member.username), ["zan"]);
-  const zan = members.find((member) => member.username === "zan").id;
-  const said = rowsOf(after.admin_log).filter((line) => line.action === "mentat");
-  assert.deepEqual(said.map(({ by_id, member_id, detail }) => ({ by_id, member_id, detail })), [{ by_id: null, member_id: zan, detail: "named, as the layers were made" }]);
+  // nobody is the Mentat, whatever they are called: the step names no one, and the code knows nobody's name
+  assert.deepEqual(members.filter((member) => member.mentat), []);
   // whoever was invited and has not come is to be a sister when they do
   for (const contact of rowsOf(after.contacts)) assert.equal(contact.shell, "middle", contact.name);
-  // and but for that one line, every table there was has the rows it had, each exactly as it was, to the letter
-  const butTheLine = (all) => ({ ...beforeShells(all), admin_log: all.admin_log.filter((row) => JSON.parse(row).action !== "mentat") });
-  assert.deepEqual(butTheLine(after), before);
+  // and every table there was has the rows it had, each exactly as it was, to the letter
+  assert.deepEqual(beforeShells(after), before);
 
-  // started again, the forum changes nothing: nobody is named a second time
+  // started again, the forum changes nothing
   forum(`await import("./src/db.mjs");`);
   assert.deepEqual(read(), after);
 
@@ -1189,11 +1185,13 @@ test("the thirty-fourth step makes everyone there is one of the hidden core, nam
     forum(`
       const { posts, users } = await import("./src/db.mjs");
       const { comments, releases } = await import("./src/shells.mjs");
-      const zan = users.byUsername("zan");
-      const piece = posts.create({ authorId: zan.id, title: "Opened", body: "For the sisters.", status: "published", layer: "apocrypha" });
-      const proposed = releases.propose({ postId: piece, target: "middle", by: zan.id });
+      const zak = users.byUsername("zak");
+      // (the Mentat is named afterwards, by whoever may: here as the server does it)
+      users.setMentat(zak.id, true);
+      const piece = posts.create({ authorId: zak.id, title: "Opened", body: "For the sisters.", status: "published", layer: "apocrypha" });
+      const proposed = releases.propose({ postId: piece, target: "middle", by: zak.id });
       const open = proposed.state;
-      const granted = releases.grant({ id: proposed.id, by: zan.id });
+      const granted = releases.grant({ id: proposed.id, by: zak.id });
       const sister = users.byUsername("newcomer");
       comments.add({ postId: piece, userId: sister.id, body: "Read, and kept." });
       console.log(JSON.stringify({ piece, id: proposed.id, open, state: granted.state, how: granted.decided_how }));

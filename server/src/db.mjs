@@ -611,8 +611,9 @@ const MIGRATIONS = [
         WHEN id IN (SELECT user_id FROM contacts WHERE user_id IS NOT NULL) THEN ''
         ELSE 'pieces' END;
 
-      -- Lily is called Lillian. Her screen name is hers to change, under Preferences.
-      UPDATE users SET name = 'Lillian' WHERE username = 'lily' AND name = 'Lily';
+
+      -- (This step once also set right how one member's name was written. It has run wherever
+      -- it was wanted, the name is kept in the database, and nobody is named in the code.)
     `);
     // the claims of the essay at the centre, where it has been given none
     const centre = db
@@ -1010,13 +1011,10 @@ const MIGRATIONS = [
   -- not a title, which any admin gives. There is one Mentat or none. The place is the Mentat's
   -- to hand on or lay down; when there is none the main admin names one, and the server's own
   -- tools name one whatever stands (bin/add-user.mjs --mentat).
+  -- Nobody is the Mentat until somebody is named, and until then nothing is released but by
+  -- everyone's consent. This step names nobody: who anyone here is is kept in the database
+  -- and never in the code, which anyone can read.
   ALTER TABLE users ADD COLUMN mentat INTEGER NOT NULL DEFAULT 0;
-  -- The owner's word as the layers were made: zan is the Mentat. So the member of that screen
-  -- name, where there is one, is the Mentat from this step on, and the log says so. (Where
-  -- there is none, nobody is, and nothing is released but by everyone's consent.)
-  UPDATE users SET mentat = 1 WHERE username = 'zan' AND active = 1;
-  INSERT INTO admin_log (at, by_id, action, member_id, detail)
-    SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), NULL, 'mentat', id, 'named, as the layers were made' FROM users WHERE mentat = 1;
 
   -- And which of the two someone invited is to be of when they come: the middle shell, unless
   -- an admin says the core. It says nothing of those who have come already.

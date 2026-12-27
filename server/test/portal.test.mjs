@@ -61,9 +61,9 @@ const is = (...words) => words.every((word, i) => args[i] === word);
 
 if (is("auth", "login")) {
   console.log("Opening https://fly.io/app/auth/cli/0123456789abcdef ...\n");
-  state.account = "zan@example.org";
+  state.account = "zak@example.org";
   save();
-  console.log("Waiting for session... Done\nsuccessfully logged in as zan@example.org");
+  console.log("Waiting for session... Done\nsuccessfully logged in as zak@example.org");
   process.exit(0);
 }
 if (is("auth", "logout")) {
@@ -387,25 +387,25 @@ test("before anything is done, the overview says what is first", async () => {
 test("the forum on this machine is given its first admin, whose password is shown once", async () => {
   assert.match(await read("/members/here"), /Nobody is in this forum yet/);
 
-  const location = sentTo(await post("/members/here/add", { name: "Zan Huang", username: "zan", role: "admin" }));
+  const location = sentTo(await post("/members/here/add", { name: "Zak Hurst", username: "zak", role: "admin" }));
   const page = await read(location);
   const password = page.match(/id="issued-password">([^<]+)</)?.[1];
   assert.ok(password, "the password is on the page the form led to");
-  assert.match(page, /Added Zan Huang/);
+  assert.match(page, /Added Zak Hurst/);
   assert.ok(!(await read(location)).includes("issued-password"), "and is not there when the page is opened again");
 
-  const zan = users.byUsername("zan");
-  assert.equal(zan.role, "admin");
-  assert.ok(await auth.verifyPassword(password, zan.password_hash), "it is the password that signs in");
+  const zak = users.byUsername("zak");
+  assert.equal(zak.role, "admin");
+  assert.ok(await auth.verifyPassword(password, zak.password_hash), "it is the password that signs in");
 
   // what could not be done is said, with what was typed still in the form
-  const again = await submit("/members/here/add", { name: "Zan Again", username: "zan", role: "member" });
+  const again = await submit("/members/here/add", { name: "Zak Again", username: "zak", role: "member" });
   assert.match(again, /class="notice notice--error"[^>]*>That screen name is taken\./);
-  assert.match(again, /name="name" value="Zan Again"/);
+  assert.match(again, /name="name" value="Zak Again"/);
 });
 
 test("members are made admins and sub-admins, signed out, removed and restored from the portal", async () => {
-  const zan = users.byUsername("zan");
+  const zak = users.byUsername("zak");
   await submit("/members/here/add", { name: "Mira Okafor", username: "mira", role: "member" });
   const mira = users.byUsername("mira");
   // whoever is added as a member is a sister, of the middle shell, and a sister is given nothing of the core's.
@@ -419,11 +419,11 @@ test("members are made admins and sub-admins, signed out, removed and restored f
   users.setShell(mira.id, "core");
 
   // there is always an admin
-  assert.match(await submit(`/members/here/${zan.id}/role`, { role: "member" }), /notice--error[^>]*>Zan Huang is the only admin/);
-  assert.equal(users.byId(zan.id).role, "admin");
+  assert.match(await submit(`/members/here/${zak.id}/role`, { role: "member" }), /notice--error[^>]*>Zak Hurst is the only admin/);
+  assert.equal(users.byId(zak.id).role, "admin");
   const offered = await read("/members/here");
-  assert.ok(!offered.includes(`/members/here/${zan.id}/remove`), "and an admin is not offered for removal");
-  assert.ok(!offered.includes(`/members/here/${zan.id}/role`), "nor the only admin to be made a member");
+  assert.ok(!offered.includes(`/members/here/${zak.id}/remove`), "and an admin is not offered for removal");
+  assert.ok(!offered.includes(`/members/here/${zak.id}/role`), "nor the only admin to be made a member");
   assert.ok(offered.includes(`/members/here/${mira.id}/role`));
 
   // a sub-admin: the page lists what the forum can give, and what is ticked is what is held
@@ -434,7 +434,7 @@ test("members are made admins and sub-admins, signed out, removed and restored f
   assert.match(await read(sentTo(saved)), /Mira Okafor is now a sub-admin\./);
   assert.deepEqual(permissionKeys(users.byId(mira.id).permissions).sort(), ["members", "moderate"]);
   assert.match(await read("/members/here"), /tag--sub">Sub-admin</);
-  assert.equal(sentTo(await get(`/members/here/${zan.id}/permissions`)).split("?")[0], "/members/here", "an admin has no permissions to choose");
+  assert.equal(sentTo(await get(`/members/here/${zak.id}/permissions`)).split("?")[0], "/members/here", "an admin has no permissions to choose");
 
   // made an admin and a member again
   assert.match(await submit(`/members/here/${mira.id}/role`, { role: "admin" }), /Mira Okafor is now an admin\./);
@@ -491,7 +491,7 @@ test("signing in to Fly.io is left to fly, whose link the portal shows", async (
 
   const page = await read("/?fresh=1");
   assert.equal(stepState(page, "Sign in to Fly.io"), "done");
-  assert.match(page, /Signed in as zan@example\.org/);
+  assert.match(page, /Signed in as zak@example\.org/);
   assert.equal(stepState(page, "Create the app"), "next");
   assert.equal(stepState(page, "Deploy the forum"), "later");
 });
@@ -614,7 +614,7 @@ test("the domain is told to Fly.io and to the forum, and only a domain is", asyn
 
 test("the Fly.io page shows how the app stands and runs what its buttons say", async () => {
   const page = await read("/fly?fresh=1");
-  assert.match(page, /Signed in as <strong>zan@example\.org<\/strong>/);
+  assert.match(page, /Signed in as <strong>zak@example\.org<\/strong>/);
   assert.match(page, /Name {5}= gesserit-renamed/);
   assert.match(page, /66\.241\.124\.9/);
   assert.match(page, /name="volume" value="vol_4y5k3v1n0m8qzx9r"/);

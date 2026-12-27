@@ -2,12 +2,13 @@
 # The forum's add-user, for a shell inside the container, where there is no
 # npm script to hand and the shell is root's:
 #
-#   add-user --admin zan "Zan Huang"      adds an admin; without --admin, a member
-#   add-user --reset zan                  gives someone a new password
-#   add-user --rename zan "Zan H."        changes the name someone is shown by
-#   add-user --main zan                   names the main admin
+#   add-user --admin keeper "Your Name"   adds an admin; without --admin, a sister (--core: of the core)
+#   add-user --reset keeper               gives someone a new password
+#   add-user --rename keeper "New Name"   changes the name someone is shown by
+#   add-user --main keeper                names the main admin
+#   add-user --mentat keeper              names the Mentat
 #
 # On Fly.io, from your own machine:
 #
-#   fly ssh console -C 'add-user --admin zan "Zan Huang"'
+#   fly ssh console -C 'add-user --admin keeper "Your Name"'
 exec /usr/local/bin/as-forum node /app/server/bin/add-user.mjs "$@"

@@ -1,0 +1,79 @@
+#!/bin/sh
+#
+# Before anything is pushed: nothing private goes out.
+#
+# The repository is public, and so is all of its history: who signed each commit, what each
+# commit says, the name of each branch, and every line a commit ever added. This looks through
+# all of that, for everything a push would send, for the names written down in
+# server/private-names.txt (which git ignores, so it is only on the machine of whoever keeps
+# the forum), and refuses the push if it finds one. It says which commit and where, never
+# the name.
+#
+# It is switched on, once, in each working copy, with
+#
+#     git config core.hooksPath .githooks
+#
+# Where there is no list there is nothing to look for, and the push goes.
+#
+# Where .githooks/since names a commit, what is behind that commit is not looked through: it
+# was made before this rule, and is public already. Without that file, or where it names no
+# commit there is here, everything is looked through.
+
+top=$(git rev-parse --show-toplevel) || exit 1
+list="$top/server/private-names.txt"
+[ -f "$list" ] || exit 0
+
+names=$(mktemp) || exit 1
+trap 'rm -f "$names"' EXIT
+grep -v '^[[:space:]]*#' "$list" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' > "$names"
+[ -s "$names" ] || exit 0
+
+# whether what is read has one of the names in it: whole, in any case
+named() { grep -q -a -i -w -F -f "$names"; }
+
+# the commit the history is looked through from, where one is written down and is here
+since=
+if [ -f "$top/.githooks/since" ]; then
+  since=$(sed -n 's/^[[:space:]]*\([0-9a-f]\{7,64\}\)[[:space:]]*$/\1/p' "$top/.githooks/since" | head -n 1)
+  if [ -n "$since" ] && ! git cat-file -e "$since^{commit}" 2>/dev/null; then since=; fi
+fi
+
+none=0000000000000000000000000000000000000000
+found=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # (a branch taken away sends nothing)
+  [ "$local_sha" = "$none" ] && continue
+
+  if printf '%s\n' "$remote_ref" | named; then
+    echo "pre-push: the name of the branch being pushed has a private name in it." >&2
+    found=1
+  fi
+
+  # what the other side has not got. Where the branch is new there, everything behind it is
+  # looked through, rather than trusting what this copy remembers of the other side.
+  if [ "$remote_sha" = "$none" ]; then range="$local_sha"; else range="$remote_sha..$local_sha"; fi
+
+  for commit in $(git rev-list "$range" ${since:+"^$since"}); do
+    short=$(git rev-parse --short "$commit")
+    if git show -s --format='%an%n%ae%n%cn%n%ce' "$commit" | named; then
+      echo "pre-push: commit $short is signed with a private name (its author or committer)." >&2
+      found=1
+    fi
+    if git show -s --format='%B' "$commit" | named; then
+      echo "pre-push: commit $short has a private name in its message." >&2
+      found=1
+    fi
+    # the lines it adds, and the names of the files it touches (-m: a merge's as well)
+    if git show -m --format= --unified=0 --text "$commit" | grep -a '^\(+\|diff --git \|rename to \)' | named; then
+      echo "pre-push: commit $short adds a private name to a file, or to the name of one." >&2
+      found=1
+    fi
+  done
+done
+
+if [ "$found" -ne 0 ]; then
+  echo "pre-push: nothing was pushed. The names looked for are in server/private-names.txt." >&2
+  exit 1
+fi
+exit 0

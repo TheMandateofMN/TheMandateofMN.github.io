@@ -1,0 +1,6 @@
+# The last commit made before names were kept out of the history. What is behind it was
+# written under people's names and is still public; the check before a push
+# (.githooks/pre-push) and server/test/private.test.mjs look at what comes after it.
+# Never move this forward. When the repository is begun afresh, take this file out, and
+# both look at everything.
+aecbd240ee41c80fea8be693044eff3b3fa0a23e

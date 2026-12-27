@@ -51,15 +51,15 @@ const refusals = new Map();
 
 before(async () => {
   for (const [username, name, role] of [
-    ["lillian", "Lillian Tern", "admin"],
-    ["zan", "Zan Huang", "admin"],
+    ["lorelei", "Lorelei Tern", "admin"],
+    ["zak", "Zak Hurst", "admin"],
     ["mira", "Mira Okafor", "member"],
   ]) {
     const id = users.create({ username, name, role, shell: "core", passwordHash: await auth.hashPassword(`${username}-password`) });
     const token = auth.createSession(id);
     people[username] = { id, cookie: `session=${token}`, csrf: auth.findSession(token).csrf };
   }
-  users.setMain(people.lillian.id);
+  users.setMain(people.lorelei.id);
   users.setPermissions(people.mira.id, ["write", "edit", "moderate", "members"]);
 
   carrier = createHttpServer((req, res) => {
@@ -154,14 +154,14 @@ const read = async (path, who) => (await get(path, who)).text();
  * comes to. (Left unsaid they would be sisters, of the middle shell: test/shells.test.mjs.)
  */
 async function putDown(name, number) {
-  assert.equal(sentTo(await post("/invitations", "lillian", { name, number, shell: "core" })), "/invitations?done=added");
+  assert.equal(sentTo(await post("/invitations", "lorelei", { name, number, shell: "core" })), "/invitations?done=added");
   return numbers.contacts.all().find((each) => each.name === name);
 }
 
 /** waits until the sending that is under way is over */
 async function sendingOver() {
   for (let i = 0; i < 400; i++) {
-    const page = await read("/invitations", "lillian");
+    const page = await read("/invitations", "lorelei");
     if (!/so far\./.test(page)) return page;
     await new Promise((resume) => setTimeout(resume, 15));
   }
@@ -230,7 +230,7 @@ test("how many parts a text is sent in is counted as a telephone counts it", () 
 test("who is invited is the admins' to see: a sub-admin who manages the members sees the members there and no more, and to anyone else it is not there", async () => {
   const ada = await putDown("Ada Quill", "+1 415 555 0101");
 
-  for (const who of ["lillian", "zan"]) {
+  for (const who of ["lorelei", "zak"]) {
     const page = await read("/invitations", who);
     assert.match(page, /<h1 class="page-title page-title--log">Member Log<\/h1>/);
     // the members are listed there, each by name, screen name, number and role, and under them whoever is invited, by the same
@@ -258,14 +258,14 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
     assert.equal(sentTo(await get("/members", who)), "/invitations");
   }
   // the stream is read by everyone; the chats the main admin sends it to are still hers alone
-  for (const who of ["lillian", "zan"]) assert.match(await read("/", who), /href="\/stream"/);
-  assert.equal((await get("/stream/chats", "lillian")).status, 200);
-  assert.equal((await get("/stream/chats", "zan")).status, 404);
+  for (const who of ["lorelei", "zak"]) assert.match(await read("/", who), /href="\/stream"/);
+  assert.equal((await get("/stream/chats", "lorelei")).status, 200);
+  assert.equal((await get("/stream/chats", "zak")).status, 404);
 
   // a sub-admin given everything there is to give, the members included, sees the members and nobody who is only invited
   const hers = await read("/invitations", "mira");
   assert.match(hers, /<h1 class="page-title page-title--log">Member Log<\/h1>/);
-  assert.match(hers, /Lillian Tern/);
+  assert.match(hers, /Lorelei Tern/);
   assert.doesNotMatch(hers, /Ada Quill|0101|id="invited"|href="\/invitations\/new"|href="\/invitations\/texts"|>Phone<|numbers__number/);
   assert.match(await read("/", "mira"), /href="\/invitations"/);
   for (const path of [`/invitations/${ada.id}`, "/invitations/new", "/invitations/texts"]) assert.equal((await get(path, "mira")).status, 404, path);
@@ -294,12 +294,12 @@ test("who is invited is the admins' to see: a sub-admin who manages the members 
   assert.match(sentTo(await get("/invitations")), /^\/login/);
 
   // a form that is not the admin's own page's is refused
-  assert.equal((await post("/invitations", null, { name: "Forged", number: "+14155550198" }, { cookie: people.lillian.cookie })).status, 403);
+  assert.equal((await post("/invitations", null, { name: "Forged", number: "+14155550198" }, { cookie: people.lorelei.cookie })).status, 403);
 });
 
 test("someone is put down with a name and a number that is one, once; and is moved, changed and taken off", async () => {
   const refused = async (fields, why) => {
-    const response = await post("/invitations", "lillian", fields);
+    const response = await post("/invitations", "lorelei", fields);
     assert.equal(response.status, 422);
     assert.match(await response.text(), why);
   };
@@ -315,24 +315,24 @@ test("someone is put down with a name and a number that is one, once; and is mov
 
   // moved to the first place, with the name and the number changed
   assert.equal(
-    sentTo(await post(`/invitations/${cy.id}`, "lillian", { name: "Cy Vane-Holt", number: "+14155550113", place: "1" })),
+    sentTo(await post(`/invitations/${cy.id}`, "lorelei", { name: "Cy Vane-Holt", number: "+14155550113", place: "1" })),
     "/invitations?done=saved"
   );
   assert.deepEqual(order(), ["Cy Vane-Holt", "Ada Quill", "Bea Marsh"]);
   assert.equal(numbers.open(numbers.contacts.byId(cy.id).number), "+14155550113");
   // a place past the end is the end
-  await post(`/invitations/${cy.id}`, "lillian", { name: "Cy Vane-Holt", number: "+14155550113", place: "40" });
+  await post(`/invitations/${cy.id}`, "lorelei", { name: "Cy Vane-Holt", number: "+14155550113", place: "40" });
   assert.deepEqual(order(), ["Ada Quill", "Bea Marsh", "Cy Vane-Holt"]);
 
   // not to a number someone else has, nor to a place that is not one
-  const taken = await post(`/invitations/${cy.id}`, "lillian", { name: "Cy Vane-Holt", number: "+14155550102", place: "3" });
+  const taken = await post(`/invitations/${cy.id}`, "lorelei", { name: "Cy Vane-Holt", number: "+14155550102", place: "3" });
   assert.equal(taken.status, 422);
   assert.match(await taken.text(), /on the list already/);
-  assert.equal((await post(`/invitations/${cy.id}`, "lillian", { name: "Cy Vane-Holt", number: "+14155550113", place: "first" })).status, 422);
+  assert.equal((await post(`/invitations/${cy.id}`, "lorelei", { name: "Cy Vane-Holt", number: "+14155550113", place: "first" })).status, 422);
 
-  assert.equal(sentTo(await post(`/invitations/${bea.id}/remove`, "lillian")), "/invitations?done=removed");
+  assert.equal(sentTo(await post(`/invitations/${bea.id}/remove`, "lorelei")), "/invitations?done=removed");
   assert.deepEqual(order(), ["Ada Quill", "Cy Vane-Holt"]);
-  assert.equal((await get(`/invitations/${bea.id}`, "lillian")).status, 404);
+  assert.equal((await get(`/invitations/${bea.id}`, "lorelei")).status, 404);
   // nothing has been sent by any of this
   assert.equal(carried.length, 0);
 });
@@ -342,11 +342,11 @@ test("someone is put down with a name and a number that is one, once; and is mov
 let centre;
 
 test("the announcement goes to everyone not yet written to, in order, each with a link of their own", async () => {
-  centre = posts.create({ authorId: people.lillian.id, title: "The centre of it", body: "What everything else is about.", status: "published" });
+  centre = posts.create({ authorId: people.lorelei.id, title: "The centre of it", body: "What everything else is about.", status: "published" });
   posts.pin(centre);
   await putDown("Dov Hale", "+14155550104");
 
-  assert.equal(sentTo(await post("/invitations/tell", "lillian", { which: "first" })), "/invitations?done=begun");
+  assert.equal(sentTo(await post("/invitations/tell", "lorelei", { which: "first" })), "/invitations?done=begun");
   const page = await sendingOver();
   assert.match(page, /The announcement: 3 texts sent\./);
 
@@ -369,7 +369,7 @@ test("the announcement goes to everyone not yet written to, in order, each with 
     numbers.contacts.all().map((each) => each.told),
     [1, 1, 1]
   );
-  assert.equal((await post("/invitations/tell", "lillian", { which: "first" })).status, 409);
+  assert.equal((await post("/invitations/tell", "lorelei", { which: "first" })).status, 409);
   assert.match(page, /Texted once/);
 });
 
@@ -395,7 +395,7 @@ test("a link leads to a page where the account is taken up with a password, and 
     assert.match(await response.text(), why);
   };
   await refused({ username: "ada.quill", password: "short" }, /at least|characters/i);
-  await refused({ username: "lillian", password: "four unrelated words here" }, /taken/);
+  await refused({ username: "lorelei", password: "four unrelated words here" }, /taken/);
   await refused({ username: "ada quill", password: "four unrelated words here" }, /screen name is 2 to 32/);
   assert.equal(numbers.contacts.all()[0].accepted_at, null);
 
@@ -420,11 +420,11 @@ test("a link leads to a page where the account is taken up with a password, and 
   assert.equal((await post(path, null, { username: "ada.second", password: "four unrelated words here" })).status, 404);
   assert.equal(users.byUsername("ada.second"), undefined);
   // she is among the members from then on, with the end of the number she was invited by, and no longer among those invited
-  const [members, invited = ""] = (await read("/invitations", "lillian")).split('id="invited"');
+  const [members, invited = ""] = (await read("/invitations", "lorelei")).split('id="invited"');
   assert.match(members, /<strong><a href="\/m\/ada\.quill">Ada Quill<\/a><\/strong[\s\S]*?<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="ada\.quill"[^>]*>ada\.quill<\/span\s*>\s*<\/td>\s*<td class="numbers__number"><span\s+class="cell cell--number"[^>]*data-fetch[^>]*>•+ 0101/);
   assert.doesNotMatch(invited, /Ada Quill/);
   // and she is not written to about it again
-  assert.equal((await post(`/invitations/${numbers.contacts.all()[0].id}/tell`, "lillian")).status, 409);
+  assert.equal((await post(`/invitations/${numbers.contacts.all()[0].id}/tell`, "lorelei")).status, 409);
 
   // a link that was never sent leads nowhere, and says no more than one that has ended
   for (const made of ["/welcome/abcdefghijklmnopqrstuvwx", "/welcome/x", "/welcome/..%2F..%2Fnumbers"]) {
@@ -438,7 +438,7 @@ test("nobody is written to more than twice about an account they have not taken 
   const first = textTo("+14155550113").link;
   const before = carried.length;
 
-  assert.equal(sentTo(await post("/invitations/tell", "lillian", { which: "again" })), "/invitations?done=begun");
+  assert.equal(sentTo(await post("/invitations/tell", "lorelei", { which: "again" })), "/invitations?done=begun");
   assert.match(await sendingOver(), /The second message: 2 texts sent\./);
   // to the two who have not come, and not to the one who has
   assert.deepEqual(
@@ -454,10 +454,10 @@ test("nobody is written to more than twice about an account they have not taken 
   // a third time there is nobody to write to, all at once or one by one
   const cy = numbers.contacts.all().find((each) => each.name === "Cy Vane-Holt");
   assert.equal(cy.told, 2);
-  assert.equal((await post("/invitations/tell", "lillian", { which: "again" })).status, 409);
-  assert.equal((await post(`/invitations/${cy.id}/tell`, "lillian")).status, 409);
+  assert.equal((await post("/invitations/tell", "lorelei", { which: "again" })).status, 409);
+  assert.equal((await post(`/invitations/${cy.id}/tell`, "lorelei")).status, 409);
   assert.equal(carried.length, before + 2);
-  const page = await read("/invitations", "lillian");
+  const page = await read("/invitations", "lorelei");
   assert.match(page, /Texted twice/);
   assert.doesNotMatch(page, /Text once more/);
 });
@@ -484,13 +484,13 @@ test("an invitation not taken up in ninety days lapses: its link ends, and nothi
   assert.equal(users.count(), members);
   assert.equal(users.byUsername("cy.vane"), undefined);
   // they stay on the list, and the page says how they stand
-  assert.match(await read("/invitations", "lillian"), /not taken up; lapsed/);
+  assert.match(await read("/invitations", "lorelei"), /not taken up; lapsed/);
 });
 
 test("someone who has asked the carrier for nothing more is written to no more, and what is kept of a refusal names no number", async () => {
   const eve = await putDown("Eve Lund", "+14155550105");
   refusals.set("+14155550105", 21610);
-  const response = await post(`/invitations/${eve.id}/tell`, "lillian");
+  const response = await post(`/invitations/${eve.id}/tell`, "lorelei");
   assert.equal(response.status, 422);
   assert.match(await response.text(), /asked to be sent nothing more/);
 
@@ -499,20 +499,20 @@ test("someone who has asked the carrier for nothing more is written to no more, 
   assert.equal(now.told, 0);
   // the link that was made for the text that did not go leads nowhere
   assert.equal((await get(pathOf(textTo("+14155550105").link))).status, 404);
-  assert.equal((await post(`/invitations/${eve.id}/tell`, "lillian")).status, 409);
-  assert.match(await read("/invitations", "lillian"), /Asked for nothing more/);
+  assert.equal((await post(`/invitations/${eve.id}/tell`, "lorelei")).status, 409);
+  assert.match(await read("/invitations", "lorelei"), /Asked for nothing more/);
 
   // another refusal: what is kept is the forum's own words for it
   const fay = await putDown("Fay Orr", "+14155550106");
   refusals.set("+14155550106", 99999);
-  assert.equal((await post(`/invitations/${fay.id}/tell`, "lillian")).status, 422);
+  assert.equal((await post(`/invitations/${fay.id}/tell`, "lorelei")).status, 422);
   const kept = db.prepare("SELECT detail FROM texts WHERE contact_id IN (?, ?)").all(eve.id, fay.id);
   assert.equal(kept.length, 2);
   for (const { detail } of kept) assert.doesNotMatch(detail, /\d{7}|unsubscribed/);
-  assert.match(await read("/invitations", "lillian"), /refused it \(code 99999\)/);
+  assert.match(await read("/invitations", "lorelei"), /refused it \(code 99999\)/);
   // refused for a reason that may pass, they can be tried again
   refusals.delete("+14155550106");
-  assert.equal(sentTo(await post(`/invitations/${fay.id}/tell`, "lillian")), "/invitations?done=told");
+  assert.equal(sentTo(await post(`/invitations/${fay.id}/tell`, "lorelei")), "/invitations?done=told");
   assert.equal(numbers.contacts.byId(fay.id).told, 1);
 });
 
@@ -533,16 +533,16 @@ test("a member is told of new pieces unless they say otherwise, and of every cha
   assert.equal(users.byId(people.mira.id).texts, "corpus");
   assert.match(await read("/account", "mira"), /value="corpus" checked/);
 
-  const piece = posts.create({ authorId: people.lillian.id, title: "A second piece", body: "More.", status: "published" });
+  const piece = posts.create({ authorId: people.lorelei.id, title: "A second piece", body: "More.", status: "published" });
   // only the main admin sends it, and is the only one shown the way to
-  assert.match(await read(`/p/${piece}`, "lillian"), new RegExp(`href="/p/${piece}/text"`));
-  for (const who of ["zan", "mira", "ada"]) {
+  assert.match(await read(`/p/${piece}`, "lorelei"), new RegExp(`href="/p/${piece}/text"`));
+  for (const who of ["zak", "mira", "ada"]) {
     assert.doesNotMatch(await read(`/p/${piece}`, who), /\/text"/);
     assert.equal((await get(`/p/${piece}/text`, who)).status, 404);
     assert.equal((await post(`/p/${piece}/text`, who)).status, 404);
   }
   // Ada, who has said nothing, is to be told of it; Mira, who asked, has no number here
-  assert.match(await read(`/p/${piece}/text`, "lillian"), /1 member is to be sent it\./);
+  assert.match(await read(`/p/${piece}/text`, "lorelei"), /1 member is to be sent it\./);
 
   // Dov takes up his account too, and asks to be told of nothing; Ada asks for everything there is
   const dov = await post(pathOf(textTo("+14155550104").link), null, { username: "dov", password: "another four words entirely" });
@@ -556,37 +556,37 @@ test("a member is told of new pieces unless they say otherwise, and of every cha
   await fetch(`${base}/account/texts`, { method: "POST", redirect: "manual", headers: { Origin: base, Cookie: people.ada.cookie }, body: asked });
   assert.equal(users.byId(people.ada.id).texts, "pieces corpus");
 
-  const page = await read(`/p/${piece}/text`, "lillian");
+  const page = await read(`/p/${piece}/text`, "lorelei");
   assert.match(page, /New at Gesserit: A second piece/);
   assert.match(page, /1 member is to be sent it\./);
 
   // sent, it goes to Ada and not to Dov
   const before = carried.length;
-  assert.equal(sentTo(await post(`/p/${piece}/text`, "lillian")), `/p/${piece}/text`);
+  assert.equal(sentTo(await post(`/p/${piece}/text`, "lorelei")), `/p/${piece}/text`);
   await sendingOver();
   assert.deepEqual(
     carried.slice(before).map((each) => [each.to, each.body]),
     [["+14155550101", `New at Gesserit: A second piece ${base}/p/${piece}`]]
   );
-  assert.equal((await post(`/p/${piece}/text`, "lillian")).status, 422);
+  assert.equal((await post(`/p/${piece}/text`, "lorelei")).status, 422);
   // whoever is told of every change to the corpus is told of a new piece, which is one: sent again, it goes to Dov and not to Ada twice
   await post("/account/texts", null, { texts: "corpus" }, { cookie: dovCookie, csrf: dovCsrf });
-  assert.match(await read(`/p/${piece}/text`, "lillian"), /1 member has been sent this one already/);
-  await post(`/p/${piece}/text`, "lillian");
+  assert.match(await read(`/p/${piece}/text`, "lorelei"), /1 member has been sent this one already/);
+  await post(`/p/${piece}/text`, "lorelei");
   await sendingOver();
   assert.deepEqual(
     carried.slice(before + 1).map((each) => each.to),
     ["+14155550104"]
   );
-  assert.equal((await post(`/p/${piece}/text`, "lillian")).status, 422);
+  assert.equal((await post(`/p/${piece}/text`, "lorelei")).status, 422);
 
   // a work added to the foundations is a change to the corpus, and goes to those who asked for that: not to whoever is told of new pieces alone
-  const work = posts.create({ authorId: people.lillian.id, title: "An older book", body: "", status: "published", work: { creator: "Someone", medium: "Book (whole)" } });
-  assert.match(await read(`/p/${work}`, "lillian"), new RegExp(`href="/p/${work}/text"`));
-  assert.match(await read(`/p/${work}/text`, "lillian"), /2 members are to be sent it\./);
+  const work = posts.create({ authorId: people.lorelei.id, title: "An older book", body: "", status: "published", work: { creator: "Someone", medium: "Book (whole)" } });
+  assert.match(await read(`/p/${work}`, "lorelei"), new RegExp(`href="/p/${work}/text"`));
+  assert.match(await read(`/p/${work}/text`, "lorelei"), /2 members are to be sent it\./);
   await post("/account/texts", "ada", { texts: "pieces" });
-  assert.match(await read(`/p/${work}/text`, "lillian"), /1 member is to be sent it\./);
-  await post(`/p/${work}/text`, "lillian");
+  assert.match(await read(`/p/${work}/text`, "lorelei"), /1 member is to be sent it\./);
+  await post(`/p/${work}/text`, "lorelei");
   await sendingOver();
   assert.deepEqual(
     carried.slice(before + 2).map((each) => [each.to, each.body]),
@@ -597,16 +597,16 @@ test("a member is told of new pieces unless they say otherwise, and of every cha
   await post("/account/texts", "ada", {});
   assert.equal(users.byId(people.ada.id).texts, "");
   const dovContact = numbers.contacts.all().find((each) => each.name === "Dov Hale");
-  await post(`/invitations/${dovContact.id}/remove`, "lillian");
+  await post(`/invitations/${dovContact.id}/remove`, "lorelei");
   assert.ok(users.byUsername("dov").active);
-  const third = posts.create({ authorId: people.lillian.id, title: "A third", body: "More still.", status: "published" });
-  assert.match(await read(`/p/${third}/text`, "lillian"), /Nobody who has not been sent it is to be told of it/);
-  assert.equal((await post(`/p/${third}/text`, "lillian")).status, 422);
+  const third = posts.create({ authorId: people.lorelei.id, title: "A third", body: "More still.", status: "published" });
+  assert.match(await read(`/p/${third}/text`, "lorelei"), /Nobody who has not been sent it is to be told of it/);
+  assert.equal((await post(`/p/${third}/text`, "lorelei")).status, 422);
   assert.equal(carried.length, before + 3);
 
   // a piece under review is not one to send a text about
-  const draft = posts.create({ authorId: people.lillian.id, title: "Not yet", body: "Under review.", status: "draft" });
-  assert.equal((await get(`/p/${draft}/text`, "lillian")).status, 404);
+  const draft = posts.create({ authorId: people.lorelei.id, title: "Not yet", body: "Under review.", status: "draft" });
+  assert.equal((await get(`/p/${draft}/text`, "lorelei")).status, 404);
 });
 
 test("the words of each text are the admins' to write, and must carry the link", async () => {
@@ -615,20 +615,20 @@ test("the words of each text are the admins' to write, and must carry the link",
     again: "Still here: {link}",
     piece: "{title}, new: {link}",
   };
-  assert.equal(sentTo(await post("/invitations/words", "lillian", words)), "/invitations/texts?done=words#words");
-  assert.match(await read("/invitations/texts", "lillian"), /Something is up at last\./);
-  const without = await post("/invitations/words", "lillian", { ...words, again: "Still here." });
+  assert.equal(sentTo(await post("/invitations/words", "lorelei", words)), "/invitations/texts?done=words#words");
+  assert.match(await read("/invitations/texts", "lorelei"), /Something is up at last\./);
+  const without = await post("/invitations/words", "lorelei", { ...words, again: "Still here." });
   assert.equal(without.status, 422);
   assert.equal(texts.wordsFor("again"), "Still here: {link}");
 
   // the new words are what is sent
   const gil = await putDown("Gil Roe", "+14155550107");
-  await post(`/invitations/${gil.id}/tell`, "lillian");
+  await post(`/invitations/${gil.id}/tell`, "lorelei");
   assert.match(textTo("+14155550107").body, /^Something is up at last\. Yours: http:\/\/\S+\/welcome\/[\w-]{24} Reply STOP/);
 
   // sent to a number of her own to see how it reads, the number is not kept and the link opens no account
   const count = numbers.contacts.count();
-  assert.equal(sentTo(await post("/invitations/try", "lillian", { number: "415 555 0190" })), "/invitations/texts?done=tried#try");
+  assert.equal(sentTo(await post("/invitations/try", "lorelei", { number: "415 555 0190" })), "/invitations/texts?done=tried#try");
   assert.equal(textTo("+14155550190").link, `${base}/login`);
   assert.equal(numbers.contacts.count(), count);
 });
@@ -647,7 +647,7 @@ let handed;
 
 test("an admin puts someone down without a number and is given their link, once, to pass on", async () => {
   const before = carried.length;
-  const made = await post("/invitations", "zan", { name: "Ivo Kern", shell: "core", then: "link" });
+  const made = await post("/invitations", "zak", { name: "Ivo Kern", shell: "core", then: "link" });
   assert.equal(made.status, 201);
   const page = await made.text();
   handed = issuedOn(page);
@@ -659,32 +659,32 @@ test("an admin puts someone down without a number and is given their link, once,
   assert.equal(ivo.told, 0);
   assert.ok(ivo.linked_at);
   // the list says how they stand, and does not show the link again
-  const list = await read("/invitations", "lillian");
+  const list = await read("/invitations", "lorelei");
   assert.match(list, /Given a link/);
   assert.match(list, /Their link is good until/);
   assert.ok(!list.includes(pathOf(handed)));
   assert.ok(!everythingKept().includes(handed.split("/").pop()), "a link is kept as it was issued");
 
   // nothing was sent, and nothing can be: with no number they are passed over by the texts
-  assert.equal((await post(`/invitations/${ivo.id}/tell`, "lillian")).status, 409);
-  assert.equal((await post("/invitations/tell", "lillian", { which: "first" })).status, 409);
+  assert.equal((await post(`/invitations/${ivo.id}/tell`, "lorelei")).status, 409);
+  assert.equal((await post("/invitations/tell", "lorelei", { which: "first" })).status, 409);
   assert.equal(carried.length, before);
 
   // someone put down with nothing more is on the list and has no link
-  assert.equal(sentTo(await post("/invitations", "zan", { name: "Kit Vale" })), "/invitations?done=added");
+  assert.equal(sentTo(await post("/invitations", "zak", { name: "Kit Vale" })), "/invitations?done=added");
   const kit = numbers.contacts.all().find((each) => each.name === "Kit Vale");
   assert.equal(kit.link_until, null);
-  assert.match(await read("/invitations", "zan"), /Not invited yet/);
+  assert.match(await read("/invitations", "zak"), /Not invited yet/);
   // a number given them later is kept as any is, and taken away again by leaving it empty
-  await post(`/invitations/${kit.id}`, "zan", { name: "Kit Vale", number: "415 555 0110", place: "99" });
+  await post(`/invitations/${kit.id}`, "zak", { name: "Kit Vale", number: "415 555 0110", place: "99" });
   assert.equal(numbers.open(numbers.contacts.byId(kit.id).number), "+14155550110");
-  await post(`/invitations/${kit.id}`, "zan", { name: "Kit Vale", number: "", place: "99" });
+  await post(`/invitations/${kit.id}`, "zak", { name: "Kit Vale", number: "", place: "99" });
   assert.equal(numbers.contacts.byId(kit.id).number, null);
   assert.equal(numbers.contacts.byId(kit.id).number_mark, null);
-  assert.equal(sentTo(await post(`/invitations/${kit.id}/remove`, "zan")), "/invitations?done=removed");
+  assert.equal(sentTo(await post(`/invitations/${kit.id}/remove`, "zak")), "/invitations?done=removed");
 
   // a new link ends the one before it
-  const again = await post(`/invitations/${ivo.id}/link`, "lillian");
+  const again = await post(`/invitations/${ivo.id}/link`, "lorelei");
   assert.equal(again.status, 200);
   const newer = issuedOn(await again.text());
   assert.notEqual(newer, handed);
@@ -696,11 +696,11 @@ test("an admin puts someone down without a number and is given their link, once,
   const record = adminLog.latest(50).filter((entry) => entry.action.startsWith("invite-"));
   const did = (action, by, detail) => record.some((entry) => entry.action === action && entry.by_username === by && entry.detail === detail);
   // (and that he was invited to the hidden core, which is more than is given unless it is said)
-  assert.ok(did("invite-added", "zan", "Ivo Kern, for the core"));
-  assert.ok(did("invite-link", "zan", "Ivo Kern"));
-  assert.ok(did("invite-link", "lillian", "Ivo Kern"));
-  assert.ok(did("invite-removed", "zan", "Kit Vale"));
-  assert.ok(did("invite-texts", "lillian", "the announcement to 3 people"));
+  assert.ok(did("invite-added", "zak", "Ivo Kern, for the core"));
+  assert.ok(did("invite-link", "zak", "Ivo Kern"));
+  assert.ok(did("invite-link", "lorelei", "Ivo Kern"));
+  assert.ok(did("invite-removed", "zak", "Kit Vale"));
+  assert.ok(did("invite-texts", "lorelei", "the announcement to 3 people"));
   for (const entry of record) assert.doesNotMatch(entry.detail ?? "", /\d{4}/);
 });
 
@@ -719,8 +719,8 @@ test("a link passed on by hand is taken up as one in a text is, and whoever came
   assert.equal((await get(pathOf(handed))).status, 404);
   const contact = numbers.contacts.byUser(ivo.id);
   assert.ok(contact.accepted_at);
-  assert.equal((await post(`/invitations/${contact.id}/link`, "zan")).status, 409);
-  const list = await read("/invitations", "zan");
+  assert.equal((await post(`/invitations/${contact.id}/link`, "zak")).status, 409);
+  const list = await read("/invitations", "zak");
   const [among, waiting = ""] = list.split('id="invited"');
   assert.match(among, new RegExp(`<a href="/m/${ivo.username}">${ivo.name}</a>`), "they are among the members");
   assert.doesNotMatch(waiting, new RegExp(ivo.name));
@@ -736,34 +736,34 @@ test("a link passed on by hand is taken up as one in a text is, and whoever came
 
 test("a text that does not go leaves the link someone was handed as it was, and one that goes takes its place", async () => {
   const jo = await putDown("Jo Pell", "+14155550109");
-  const first = issuedOn(await (await post(`/invitations/${jo.id}/link`, "zan")).text());
+  const first = issuedOn(await (await post(`/invitations/${jo.id}/link`, "zak")).text());
   assert.equal(numbers.contacts.byId(jo.id).told, 0);
   // holding a link, they are passed over when the announcement goes to everyone, and can be texted by themselves
-  assert.doesNotMatch(await read("/invitations/texts", "zan"), /Text the announcement to/);
-  assert.equal((await post("/invitations/tell", "zan", { which: "first" })).status, 409);
+  assert.doesNotMatch(await read("/invitations/texts", "zak"), /Text the announcement to/);
+  assert.equal((await post("/invitations/tell", "zak", { which: "first" })).status, 409);
   assert.equal(carried.filter((each) => each.to === "+14155550109").length, 0);
 
   refusals.set("+14155550109", 30007);
-  const refused = await post(`/invitations/${jo.id}/tell`, "zan");
+  const refused = await post(`/invitations/${jo.id}/tell`, "zak");
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /took it for spam/);
   assert.equal((await get(pathOf(textTo("+14155550109").link))).status, 404);
   assert.equal((await get(pathOf(first))).status, 200);
 
   refusals.delete("+14155550109");
-  assert.equal(sentTo(await post(`/invitations/${jo.id}/tell`, "zan")), "/invitations?done=told");
+  assert.equal(sentTo(await post(`/invitations/${jo.id}/tell`, "zak")), "/invitations?done=told");
   assert.equal((await get(pathOf(first))).status, 404);
   assert.equal((await get(pathOf(textTo("+14155550109").link))).status, 200);
   // a link made by hand is not a text: they have been texted once, and can be once more
   assert.equal(numbers.contacts.byId(jo.id).told, 1);
-  assert.match(await read("/invitations", "zan"), /Text once more/);
+  assert.match(await read("/invitations", "zak"), /Text once more/);
 });
 
 /* ------------------------------------------- a screen name, an address and a role */
 
 test("someone is invited with a screen name proposed for them, an address and a role, which are theirs when they come in", async () => {
   const refused = async (fields, why) => {
-    const response = await post("/invitations", "lillian", { name: "Nel Ward", ...fields });
+    const response = await post("/invitations", "lorelei", { name: "Nel Ward", ...fields });
     assert.equal(response.status, 422);
     assert.match(await response.text(), why);
   };
@@ -775,7 +775,7 @@ test("someone is invited with a screen name proposed for them, an address and a 
   assert.equal(numbers.contacts.all().filter((each) => each.name === "Nel Ward").length, 0);
 
   const before = carried.length;
-  const made = await post("/invitations", "lillian", { name: "Nel Ward", screen_name: "SisterNel", email: "nel@example.org", role: "Sister (QUB)", shell: "core", then: "link" });
+  const made = await post("/invitations", "lorelei", { name: "Nel Ward", screen_name: "SisterNel", email: "nel@example.org", role: "Sister (QUB)", shell: "core", then: "link" });
   assert.equal(made.status, 201);
   const page = await made.text();
   const link = issuedOn(page);
@@ -790,38 +790,38 @@ test("someone is invited with a screen name proposed for them, an address and a 
   // an address is sealed as a number is, shown on the list by its ends and in full only where it is changed
   assert.equal(numbers.open(nel.email), "nel@example.org");
   assert.ok(!everythingKept().includes("nel@example.org"), "the address is in what the forum keeps");
-  const list = await read("/invitations", "zan");
+  const list = await read("/invitations", "zak");
   assert.match(list, /n•••@example\.org/);
   assert.doesNotMatch(list, /nel@example\.org/);
   assert.match(list, /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="SisterNel"[^>]*>SisterNel<\/span\s*>\s*<\/td>/);
-  assert.match(await read(`/invitations/${nel.id}`, "zan"), /value="nel@example\.org"/);
+  assert.match(await read(`/invitations/${nel.id}`, "zak"), /value="nel@example\.org"/);
 
   // a role there is not yet is made by typing it, and is in every list from then on
-  assert.doesNotMatch(await read("/invitations/new", "zan"), /Acolyte/);
-  assert.equal(sentTo(await post(`/invitations/${nel.id}/role`, "zan", { role: "+", new_role: "  Acolyte " })), "/invitations");
+  assert.doesNotMatch(await read("/invitations/new", "zak"), /Acolyte/);
+  assert.equal(sentTo(await post(`/invitations/${nel.id}/role`, "zak", { role: "+", new_role: "  Acolyte " })), "/invitations");
   assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
-  assert.match(await read("/invitations/new", "zan"), /<option value="Acolyte"\s*>Acolyte<\/option>/);
+  assert.match(await read("/invitations/new", "zak"), /<option value="Acolyte"\s*>Acolyte<\/option>/);
   // chosen from the list, it is saved without the page being left
   const quiet = await fetch(`${base}/invitations/${nel.id}/role`, {
     method: "POST",
-    headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
-    body: new URLSearchParams({ role: "outer party", _csrf: people.zan.csrf }),
+    headers: { Origin: base, Cookie: people.zak.cookie, Accept: "application/json" },
+    body: new URLSearchParams({ role: "outer party", _csrf: people.zak.csrf }),
   });
   assert.equal(quiet.status, 200);
   assert.deepEqual(await quiet.json(), { ok: true });
   assert.equal(numbers.contacts.byId(nel.id).title, "Outer Party");
   // a role that was typed is one from then on, though nobody has it any longer: it is offered, and can be chosen again
-  assert.match(await read("/invitations/new", "zan"), /<option value="Acolyte"\s*>Acolyte<\/option>/);
-  assert.equal(sentTo(await post(`/invitations/${nel.id}/role`, "zan", { role: "acolyte" })), "/invitations");
+  assert.match(await read("/invitations/new", "zak"), /<option value="Acolyte"\s*>Acolyte<\/option>/);
+  assert.equal(sentTo(await post(`/invitations/${nel.id}/role`, "zak", { role: "acolyte" })), "/invitations");
   assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
   // the last thing on the list is not a role: it leads to where the roles are renamed and deleted, and changes nothing
-  assert.match(await read("/invitations", "zan"), /<option value="~" data-href="\/invitations\/roles">Edit roles…<\/option>/);
-  assert.equal(sentTo(await post(`/invitations/${nel.id}/role`, "zan", { role: "~" })), "/invitations/roles");
+  assert.match(await read("/invitations", "zak"), /<option value="~" data-href="\/invitations\/roles">Edit roles…<\/option>/);
+  assert.equal(sentTo(await post(`/invitations/${nel.id}/role`, "zak", { role: "~" })), "/invitations/roles");
   assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
 
   // there an admin renames a role, for everyone who has it and everyone who is to, or deletes it, which leaves them with none
   const roleId = (name) => roleList().find((role) => role.name === name)?.id;
-  const roles = await read("/invitations/roles", "zan");
+  const roles = await read("/invitations/roles", "zak");
   assert.match(roles, /<h1 class="page-title">Roles<\/h1>/);
   // how many have each is written out as a word, never as a figure
   assert.deepEqual(
@@ -837,18 +837,18 @@ test("someone is invited with a screen name proposed for them, an address and a 
   assert.match(roles, new RegExp(`<form class="roles__name" method="post" action="/invitations/roles/${roleId("Acolyte")}">[\\s\\S]*?name="name" value="Acolyte"`));
   assert.equal(roleList().find((role) => role.name === "Acolyte").held, 1);
   for (const [name, why] of [["", /Give the role a name/], ["x".repeat(41), /under 40 characters/], ["outer party", /a role of that name already/]]) {
-    const refused = await post(`/invitations/roles/${roleId("Acolyte")}`, "zan", { name });
+    const refused = await post(`/invitations/roles/${roleId("Acolyte")}`, "zak", { name });
     assert.equal(refused.status, 422, name);
     assert.match(await refused.text(), why);
   }
-  assert.equal(sentTo(await post(`/invitations/roles/${roleId("Acolyte")}`, "zan", { name: " Acolyte  of the Order " })), "/invitations/roles?done=role");
+  assert.equal(sentTo(await post(`/invitations/roles/${roleId("Acolyte")}`, "zak", { name: " Acolyte  of the Order " })), "/invitations/roles?done=role");
   assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte of the Order");
   // typed over where it stands, it is saved without the page being left, and what is the matter with it is said
   const typed = (name) =>
     fetch(`${base}/invitations/roles/${roleId("Acolyte of the Order") ?? roleId("Acolyte")}`, {
       method: "POST",
-      headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
-      body: new URLSearchParams({ name, _csrf: people.zan.csrf }),
+      headers: { Origin: base, Cookie: people.zak.cookie, Accept: "application/json" },
+      body: new URLSearchParams({ name, _csrf: people.zak.csrf }),
     });
   assert.deepEqual(await (await typed("Sister (QUB)")).json(), { error: "There is a role of that name already." });
   assert.deepEqual(await (await typed("Acolyte")).json(), { ok: true, value: "Acolyte", shown: "Acolyte" });
@@ -856,17 +856,17 @@ test("someone is invited with a screen name proposed for them, an address and a 
   // a new one is added at the foot of the list, by its name, and is offered from then on
   assert.match(roles, /<label class="visually-hidden" for="new-role">Role name<\/label>\s*<input id="new-role" name="name" value="" maxlength="40" autocomplete="off" placeholder="Role name" required \/>/);
   assert.doesNotMatch(roles, /A new role/);
-  assert.equal(sentTo(await post("/invitations/roles", "zan", { name: "Novice" })), "/invitations/roles?done=role");
-  assert.equal((await post("/invitations/roles", "zan", { name: "novice" })).status, 422);
+  assert.equal(sentTo(await post("/invitations/roles", "zak", { name: "Novice" })), "/invitations/roles?done=role");
+  assert.equal((await post("/invitations/roles", "zak", { name: "novice" })).status, 422);
   assert.deepEqual(roleList().map((role) => role.name).slice(-2), ["Acolyte", "Novice"]);
 
   // the roles are put in order by dragging them: each row has a handle, and the order they are left in is the one they
   // are listed in and offered in from then on. Nothing else of a role is changed by it, and nobody's role
   const order = () => roleList().map((role) => role.id);
-  const offered = async () => [...(await read("/invitations/new", "zan")).match(/<select id="role"[\s\S]*?<\/select>/)[0].matchAll(/<option value="([^"+~]+)"/g)].map((found) => found[1]);
+  const offered = async () => [...(await read("/invitations/new", "zak")).match(/<select id="role"[\s\S]*?<\/select>/)[0].matchAll(/<option value="([^"+~]+)"/g)].map((found) => found[1]);
   const began = order();
   const names = roleList().map((role) => role.name);
-  const listed = await read("/invitations/roles", "zan");
+  const listed = await read("/invitations/roles", "zak");
   assert.match(listed, /<tbody data-order>\s*<tr data-id="\d+">\s*<td class="ledger__move">\s*<button class="ledger__grip" type="button" data-grip aria-label="Move [^"]+: drag it, or use the arrow keys" hidden>/);
   assert.deepEqual([...listed.matchAll(/<tr data-id="(\d+)">/g)].map((found) => Number(found[1])), began);
   assert.match(listed, /<form method="post" action="\/invitations\/roles\/order" data-order-form hidden>/);
@@ -874,42 +874,42 @@ test("someone is invited with a screen name proposed for them, an address and a 
   const turned = [...began].reverse();
   const put = await fetch(`${base}/invitations/roles/order`, {
     method: "POST",
-    headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
-    body: new URLSearchParams({ ids: turned.join(" "), _csrf: people.zan.csrf }),
+    headers: { Origin: base, Cookie: people.zak.cookie, Accept: "application/json" },
+    body: new URLSearchParams({ ids: turned.join(" "), _csrf: people.zak.csrf }),
   });
   assert.deepEqual([put.status, await put.json()], [200, { ok: true }]);
   assert.deepEqual(order(), turned);
   assert.deepEqual(await offered(), [...names].reverse());
-  assert.deepEqual([...(await read("/invitations/roles", "zan")).matchAll(/<tr data-id="(\d+)">/g)].map((found) => Number(found[1])), turned);
+  assert.deepEqual([...(await read("/invitations/roles", "zak")).matchAll(/<tr data-id="(\d+)">/g)].map((found) => Number(found[1])), turned);
   assert.equal(numbers.contacts.byId(nel.id).title, "Acolyte");
   // an order that cannot be read is refused, and so is anyone who does not keep the members; the roles are as they were
-  for (const ids of ["", "1 1", "one two", "0"]) assert.equal((await post("/invitations/roles/order", "zan", { ids })).status, 400, ids);
+  for (const ids of ["", "1 1", "one two", "0"]) assert.equal((await post("/invitations/roles/order", "zak", { ids })).status, 400, ids);
   assert.equal((await post("/invitations/roles/order", "mira", { ids: began.join(" ") })).status, 404);
-  assert.equal((await post("/invitations/roles/order", null, { ids: began.join(" ") }, { cookie: people.zan.cookie, csrf: "not-the-token" })).status, 403);
+  assert.equal((await post("/invitations/roles/order", null, { ids: began.join(" ") }, { cookie: people.zak.cookie, csrf: "not-the-token" })).status, 403);
   assert.deepEqual(order(), turned);
   // with no script, the same is sent by a form, and leads back to the page
-  assert.equal(sentTo(await post("/invitations/roles/order", "zan", { ids: began.join(" ") })), "/invitations/roles");
+  assert.equal(sentTo(await post("/invitations/roles/order", "zak", { ids: began.join(" ") })), "/invitations/roles");
   assert.deepEqual(order(), began);
   assert.deepEqual(roleList().map((role) => role.name), names);
   // deleted, a role is offered no longer, and whoever had it has none; the three the forum began with can be deleted as any can
-  const asked = await read("/invitations/roles", "zan");
+  const asked = await read("/invitations/roles", "zak");
   assert.match(asked, /data-confirm="Delete the role Acolyte\? The one person who has it is left with no role\."/);
   assert.match(asked, /data-confirm="Delete the role Novice\? Nobody has it\."/);
-  assert.equal(sentTo(await post(`/invitations/roles/${roleId("Acolyte")}/remove`, "zan")), "/invitations/roles?done=role-gone");
+  assert.equal(sentTo(await post(`/invitations/roles/${roleId("Acolyte")}/remove`, "zak")), "/invitations/roles?done=role-gone");
   assert.equal(numbers.contacts.byId(nel.id).title, null);
-  for (const name of ["Novice", "Reverend Mother"]) sentTo(await post(`/invitations/roles/${roleId(name)}/remove`, "zan"));
-  assert.doesNotMatch(await read("/invitations/new", "zan"), /<option[^>]*>\s*(Acolyte|Novice|Reverend Mother)/);
-  assert.equal((await post(`/invitations/${nel.id}/role`, "zan", { role: "Acolyte" })).status, 422);
-  assert.equal((await post("/invitations/roles/999999", "zan", { name: "Nothing" })).status, 404);
+  for (const name of ["Novice", "Reverend Mother"]) sentTo(await post(`/invitations/roles/${roleId(name)}/remove`, "zak"));
+  assert.doesNotMatch(await read("/invitations/new", "zak"), /<option[^>]*>\s*(Acolyte|Novice|Reverend Mother)/);
+  assert.equal((await post(`/invitations/${nel.id}/role`, "zak", { role: "Acolyte" })).status, 422);
+  assert.equal((await post("/invitations/roles/999999", "zak", { name: "Nothing" })).status, 404);
   // the roles are the admins' to change: to anyone else the page is not there
   assert.equal((await get("/invitations/roles", "mira")).status, 404);
   assert.equal((await post("/invitations/roles", "mira", { name: "Hers" })).status, 404);
-  sentTo(await post("/invitations/roles", "zan", { name: "Reverend Mother" }));
-  sentTo(await post(`/invitations/${nel.id}/role`, "zan", { role: "Outer Party" }));
+  sentTo(await post("/invitations/roles", "zak", { name: "Reverend Mother" }));
+  sentTo(await post(`/invitations/${nel.id}/role`, "zak", { role: "Outer Party" }));
 
   // what is kept of someone invited is typed over where they stand in the log, one thing at a time: the screen name proposed
   // for them and their number, each saved as it is left, and what is the matter with what was typed said in the answer
-  const cell = (path, fields, who = "zan") =>
+  const cell = (path, fields, who = "zak") =>
     fetch(`${base}${path}`, {
       method: fields ? "POST" : "GET",
       headers: { Origin: base, Cookie: people[who].cookie, Accept: "application/json" },
@@ -934,7 +934,7 @@ test("someone is invited with a screen name proposed for them, an address and a 
   assert.deepEqual(await (await cell(number, { number: "+1 415 555 0190" })).json(), { ok: true, shown: "••••••• 0190" });
   assert.equal(numbers.open(numbers.contacts.byId(nel.id).number), "+14155550190");
   assert.deepEqual(await (await cell(number)).json(), { value: "+14155550190", unread: false, keeps: true });
-  assert.match(await read("/invitations", "zan"), /<span\s+class="cell cell--number"\s+data-cell\s+data-action="\/invitations\/\d+\/number"\s+data-name="number"\s+data-fetch\s+data-label="Phone number of Nel Ward"\s*>•+ 0190<\/span/);
+  assert.match(await read("/invitations", "zak"), /<span\s+class="cell cell--number"\s+data-cell\s+data-action="\/invitations\/\d+\/number"\s+data-name="number"\s+data-fetch\s+data-label="Phone number of Nel Ward"\s*>•+ 0190<\/span/);
   // emptied, none is kept; and nothing else of her is touched by any of it
   assert.deepEqual(await (await cell(number, { number: "" })).json(), { ok: true, shown: null });
   const after = numbers.contacts.byId(nel.id);
@@ -942,7 +942,7 @@ test("someone is invited with a screen name proposed for them, an address and a 
   // it is the admins' to do, with the page's own token
   for (const path of [name, number]) {
     assert.equal((await cell(path, { screen_name: "Hers", number: "+14155550191" }, "mira")).status, 404, path);
-    assert.equal((await fetch(`${base}${path}`, { method: "POST", headers: { Origin: base, Cookie: people.zan.cookie }, body: new URLSearchParams({ number: "+14155550191" }) })).status, 403);
+    assert.equal((await fetch(`${base}${path}`, { method: "POST", headers: { Origin: base, Cookie: people.zak.cookie }, body: new URLSearchParams({ number: "+14155550191" }) })).status, 403);
   }
   assert.equal((await cell(number, undefined, "mira")).status, 404);
 
@@ -956,14 +956,14 @@ test("someone is invited with a screen name proposed for them, an address and a 
   assert.equal(user.texts, "pieces");
 
   // in, her role is changed among the members, by an admin and nobody else
-  const among = (await read("/invitations", "zan")).split('id="invited"')[0];
+  const among = (await read("/invitations", "zak")).split('id="invited"')[0];
   assert.match(among, new RegExp(`action="/members/${user.id}/role"`));
-  assert.equal(sentTo(await post(`/members/${user.id}/role`, "zan", { role: "Reverend Mother" })), "/invitations");
+  assert.equal(sentTo(await post(`/members/${user.id}/role`, "zak", { role: "Reverend Mother" })), "/invitations");
   assert.equal(users.byId(user.id).title, "Reverend Mother");
   assert.equal((await post(`/members/${user.id}/role`, "mira", { role: "Outer Party" })).status, 403);
   assert.equal(users.byId(user.id).title, "Reverend Mother");
   // and no role is one too
-  await post(`/members/${user.id}/role`, "zan", { role: "" });
+  await post(`/members/${user.id}/role`, "zak", { role: "" });
   assert.equal(users.byId(user.id).title, null);
 });
 
@@ -986,7 +986,7 @@ test("no number is kept as it is, said by the server, or shown on any page but t
   for (const number of all) assert.ok(!output.includes(number), `${number} is in what the server said`);
 
   // nor on any page anyone else can ask for: a sub-admin, a member who came by a text, one who came by a link
-  const piece = posts.create({ authorId: people.lillian.id, title: "Ordinary", body: "A page like any other.", status: "published" });
+  const piece = posts.create({ authorId: people.lorelei.id, title: "Ordinary", body: "A page like any other.", status: "published" });
   const pages = ["/", "/corpus", "/members", "/account", `/p/${piece}`, "/m/ada.quill", "/search?q=415", "/search?q=Quill", "/submit"];
   for (const who of ["mira", "ada", "ivo"]) {
     for (const path of [...pages, "/invitations"]) {
@@ -997,12 +997,12 @@ test("no number is kept as it is, said by the server, or shown on any page but t
   }
   // nor, for an admin, anywhere but the list
   for (const path of pages) {
-    const page = await read(path, "zan");
-    for (const number of all) assert.ok(!page.includes(number), `${number} is on ${path} for zan`);
-    assert.doesNotMatch(page, /\+1415|Cy Vane|Fay Orr|Gil Roe|Jo Pell/, `${path} for zan`);
+    const page = await read(path, "zak");
+    for (const number of all) assert.ok(!page.includes(number), `${number} is on ${path} for zak`);
+    assert.doesNotMatch(page, /\+1415|Cy Vane|Fay Orr|Gil Roe|Jo Pell/, `${path} for zak`);
   }
   // and the list shows an admin the ends of them, and no more
-  for (const who of ["lillian", "zan"]) {
+  for (const who of ["lorelei", "zak"]) {
     const list = await read("/invitations", who);
     for (const number of all) assert.ok(!list.includes(number));
     assert.match(list, /•+ 0113/);
@@ -1011,12 +1011,12 @@ test("no number is kept as it is, said by the server, or shown on any page but t
 
 test("the log keeps a number for a member as it does for someone invited: an admin gives one, changes it and takes it away", async () => {
   const edit = `/members/${people.mira.id}/edit`;
-  const save = (fields, who = "zan") => post(edit, who, { name: "Mira Okafor", username: "mira", ...fields });
+  const save = (fields, who = "zak") => post(edit, who, { name: "Mira Okafor", username: "mira", ...fields });
   const hers = () => numbers.contacts.byUser(people.mira.id);
   const count = numbers.contacts.count();
   // she came by no invitation, so there is none yet; the page she is changed on asks for one
   assert.equal(hers(), null);
-  assert.match(await read(edit, "zan"), /<label for="number">Phone number<\/label>\s*<input id="number" name="number" value=""/);
+  assert.match(await read(edit, "zak"), /<label for="number">Phone number<\/label>\s*<input id="number" name="number" value=""/);
   // what is typed must be a number, and nobody else's
   for (const [number, said] of [
     ["tomorrow", /not a telephone number/],
@@ -1034,15 +1034,15 @@ test("the log keeps a number for a member as it does for someone invited: an adm
   assert.equal(numbers.contacts.count(), count + 1);
   assert.ok(!everythingKept().includes("4155550177"), "the number is not in what the forum keeps as it is");
   // the log shows its end in her row, and not among those invited; in full it is only on the page it is changed on
-  for (const who of ["lillian", "zan"]) {
+  for (const who of ["lorelei", "zak"]) {
     const [members, invited = ""] = (await read("/invitations", who)).split('id="invited"');
     assert.match(members, /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="mira"[^>]*>mira<\/span\s*>\s*<\/td>\s*<td class="numbers__number"><span\s+class="cell cell--number"[^>]*data-fetch[^>]*>•+ 0177/);
     assert.doesNotMatch(members + invited, /4155550177/);
     assert.doesNotMatch(invited, /Mira Okafor/);
   }
-  assert.match(await read(edit, "zan"), /name="number" value="\+14155550177"/);
+  assert.match(await read(edit, "zak"), /name="number" value="\+14155550177"/);
   // a form that does not ask for it leaves it as it is, and so does the same number again
-  assert.equal(sentTo(await post(edit, "zan", { name: "Mira Okafor", username: "mira" })), "/invitations?done=saved");
+  assert.equal(sentTo(await post(edit, "zak", { name: "Mira Okafor", username: "mira" })), "/invitations?done=saved");
   sentTo(await save({ number: "+14155550177" }));
   assert.equal(numbers.open(hers().number), "+14155550177");
   // changed, it is the new one; emptied, none is kept, and nothing else of her is touched
@@ -1051,9 +1051,9 @@ test("the log keeps a number for a member as it does for someone invited: an adm
   sentTo(await save({ number: "" }));
   assert.equal(hers().number, null);
   assert.equal(users.byId(people.mira.id).name, "Mira Okafor");
-  assert.match(await read("/invitations", "zan"), /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="mira"[^>]*>mira<\/span\s*>\s*<\/td>\s*<td class="numbers__number"><span\s+class="cell cell--number"[^>]*data-fetch[^>]*><span class="members__none">—<\/span>/);
+  assert.match(await read("/invitations", "zak"), /<td class="members__username">\s*<span\s+class="cell"[^>]*data-value="mira"[^>]*>mira<\/span\s*>\s*<\/td>\s*<td class="numbers__number"><span\s+class="cell cell--number"[^>]*data-fetch[^>]*><span class="members__none">—<\/span>/);
   // it is also typed over where it stands in the log: the whole of it is asked for by the admin about to, and saved as it is left
-  const cell = (fields, who = "zan") =>
+  const cell = (fields, who = "zak") =>
     fetch(`${base}/members/${people.mira.id}/number`, {
       method: fields ? "POST" : "GET",
       headers: { Origin: base, Cookie: people[who].cookie, Accept: "application/json" },
@@ -1093,13 +1093,13 @@ test("unless they are asked for the forum sends no texts: the pages they are wri
       quiet.stdout.on("data", (chunk) => String(chunk).includes("listening") && ready());
     });
     const at = `http://127.0.0.1:${port}`;
-    const ask = (path, fields, who = "lillian") => {
+    const ask = (path, fields, who = "lorelei") => {
       const headers = { Origin: at, Cookie: people[who].cookie };
       if (!fields) return fetch(at + path, { redirect: "manual", headers });
       return fetch(at + path, { method: "POST", redirect: "manual", headers, body: new URLSearchParams({ ...fields, _csrf: people[who].csrf }) });
     };
     const before = carried.length;
-    const piece = posts.create({ authorId: people.lillian.id, title: "Told of by hand", body: "No text goes out.", status: "published" });
+    const piece = posts.create({ authorId: people.lorelei.id, title: "Told of by hand", body: "No text goes out.", status: "published" });
     const waiting = numbers.contacts.all().find((each) => !each.accepted_at && each.number);
     assert.ok(waiting, "someone with a number is still to come");
 
@@ -1167,9 +1167,9 @@ test("without a key no number is taken, and without a texting account nothing is
     });
     const at = `http://127.0.0.1:${port}`;
     const ask = (path, fields) => {
-      const headers = { Origin: at, Cookie: people.lillian.cookie };
+      const headers = { Origin: at, Cookie: people.lorelei.cookie };
       if (!fields) return fetch(at + path, { redirect: "manual", headers });
-      return fetch(at + path, { method: "POST", redirect: "manual", headers, body: new URLSearchParams({ ...fields, _csrf: people.lillian.csrf }) });
+      return fetch(at + path, { method: "POST", redirect: "manual", headers, body: new URLSearchParams({ ...fields, _csrf: people.lorelei.csrf }) });
     };
     const page = await ask("/invitations");
     assert.equal(page.status, 200);
@@ -1180,20 +1180,20 @@ test("without a key no number is taken, and without a texting account nothing is
     assert.match(said, /<td class="numbers__number"><span\s+class="cell cell--number"\s+data-cell\s+data-action="\/invitations\/\d+\/number"\s+data-name="number"\s+data-fetch\s+data-label="[^"]+"\s*>sealed<\/span\s*>/);
     assert.doesNotMatch(said, /•|\sname="number"|\/tell"/);
     const sealed = numbers.contacts.all().find((each) => each.name === "Cy Vane-Holt");
-    const looked = await fetch(`${at}/invitations/${sealed.id}/number`, { headers: { Cookie: people.lillian.cookie, Accept: "application/json" } });
+    const looked = await fetch(`${at}/invitations/${sealed.id}/number`, { headers: { Cookie: people.lorelei.cookie, Accept: "application/json" } });
     assert.deepEqual(await looked.json(), { value: "", unread: true, keeps: false });
     const typedOver = await fetch(`${at}/invitations/${sealed.id}/number`, {
       method: "POST",
-      headers: { Origin: at, Cookie: people.lillian.cookie, Accept: "application/json" },
-      body: new URLSearchParams({ number: "+14155550199", _csrf: people.lillian.csrf }),
+      headers: { Origin: at, Cookie: people.lorelei.cookie, Accept: "application/json" },
+      body: new URLSearchParams({ number: "+14155550199", _csrf: people.lorelei.csrf }),
     });
     assert.equal(typedOver.status, 422);
     assert.match((await typedOver.json()).error, /NUMBERS_KEY is not set/);
     assert.equal(numbers.open(numbers.contacts.byId(sealed.id).number), "+14155550113");
     const ofMember = await fetch(`${at}/members/${people.mira.id}/number`, {
       method: "POST",
-      headers: { Origin: at, Cookie: people.lillian.cookie, Accept: "application/json" },
-      body: new URLSearchParams({ number: "+14155550177", _csrf: people.lillian.csrf }),
+      headers: { Origin: at, Cookie: people.lorelei.cookie, Accept: "application/json" },
+      body: new URLSearchParams({ number: "+14155550177", _csrf: people.lorelei.csrf }),
     });
     assert.equal(ofMember.status, 422);
     assert.match((await ofMember.json()).error, /NUMBERS_KEY is not set/);

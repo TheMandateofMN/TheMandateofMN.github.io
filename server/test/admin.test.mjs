@@ -62,21 +62,21 @@ test("an empty forum says so, and is given its first admin", async () => {
   assert.equal(empty.mainAdmin, null);
   assert.equal(empty.v, PROTOCOL);
 
-  const { issued } = await done({ do: "add", name: "  Zan   Huang ", username: "zan", role: "admin" });
-  assert.equal(issued.name, "Zan Huang");
+  const { issued } = await done({ do: "add", name: "  Zak   Hurst ", username: "zak", role: "admin" });
+  assert.equal(issued.name, "Zak Hurst");
   assert.equal(issued.role, "admin");
   const stored = users.byId(issued.id);
   assert.ok(await auth.verifyPassword(issued.password, stored.password_hash), "the password shown is the one that signs in");
 
   const after = await done({ do: "overview" });
   assert.equal(after.members.admins, 1);
-  assert.equal(after.mainAdmin.username, "zan");
+  assert.equal(after.mainAdmin.username, "zak");
 });
 
 test("nobody is added with a name the forum would not take, or twice", async () => {
   assert.match(await refused({ do: "add", name: "", username: "nobody" }), /name/);
   assert.match(await refused({ do: "add", name: "Someone", username: "has spaces" }), /screen name/);
-  assert.match(await refused({ do: "add", name: "Another Zan", username: "zan" }), /taken/);
+  assert.match(await refused({ do: "add", name: "Another Zak", username: "zak" }), /taken/);
   // anything but "admin" is a member: a role is not taken on trust
   const { issued } = await done({ do: "add", name: "Mira Okafor", username: "mira", role: "owner", shell: "core" });
   assert.equal(issued.role, "member");
@@ -90,23 +90,23 @@ test("whoever is added is a sister unless it is said that they are of the core; 
   let odrade = await listed(issued.id);
   assert.deepEqual([odrade.standing, odrade.shell, odrade.mentat], ["Sister", "middle", false]);
   const mira = users.byUsername("mira");
-  const zan = users.byUsername("zan");
-  assert.deepEqual([(await listed(mira.id)).shell, (await listed(zan.id)).shell], ["core", "core"]);
+  const zak = users.byUsername("zak");
+  assert.deepEqual([(await listed(mira.id)).shell, (await listed(zak.id)).shell], ["core", "core"]);
 
   // a sister is given nothing of the core's, and is not named the Mentat; an admin is not made a sister
   assert.match(await refused({ do: "permissions", id: issued.id, keys: ["edit"] }), /A sister holds nothing in the core/);
   assert.match(await refused({ do: "mentat", id: issued.id }), /one of the hidden core/);
-  assert.match(await refused({ do: "shell", id: zan.id, shell: "middle" }), /An admin is of the hidden core/);
+  assert.match(await refused({ do: "shell", id: zak.id, shell: "middle" }), /An admin is of the hidden core/);
   assert.match(await refused({ do: "shell", id: issued.id, shell: "outer" }), /of the core or of the middle shell/);
 
   // brought into the core she can be given what a sub-admin holds, and be the Mentat: one, whoever was
-  await done({ do: "mentat", id: zan.id });
+  await done({ do: "mentat", id: zak.id });
   await done({ do: "shell", id: issued.id, shell: "core" });
   await done({ do: "permissions", id: issued.id, keys: ["edit"] });
   await done({ do: "mentat", id: issued.id });
   odrade = await listed(issued.id);
   assert.deepEqual([odrade.standing, odrade.shell, odrade.mentat, odrade.permissions], ["Sub-admin", "core", true, ["edit"]]);
-  assert.equal((await listed(zan.id)).mentat, false);
+  assert.equal((await listed(zak.id)).mentat, false);
   assert.equal(users.mentat().id, issued.id);
 
   // made a sister again, she holds none of it, and does not find it waiting if she is brought back
@@ -132,8 +132,8 @@ test("whoever is added is a sister unless it is said that they are of the core; 
   await done({ do: "role", id: issued.id, role: "member" });
   assert.deepEqual([(await listed(issued.id)).standing, (await listed(issued.id)).shell], ["Member", "core"]);
 
-  await done({ do: "mentat", id: zan.id });
-  await done({ do: "mentat", id: zan.id, mentat: false });
+  await done({ do: "mentat", id: zak.id });
+  await done({ do: "mentat", id: zak.id, mentat: false });
   assert.equal(users.mentat(), null);
   // and what was done is in the record, as what admins do is
   assert.deepEqual(
@@ -154,16 +154,16 @@ test("a member is made a sub-admin with what the forum knows how to give, and no
   await done({ do: "permissions", id: mira.id, keys: [] });
   assert.equal((await listed(mira.id)).standing, "Member");
 
-  const zan = users.byUsername("zan");
-  assert.match(await refused({ do: "permissions", id: zan.id, keys: ["write"] }), /already do everything/);
+  const zak = users.byUsername("zak");
+  assert.match(await refused({ do: "permissions", id: zak.id, keys: ["write"] }), /already do everything/);
   assert.match(await refused({ do: "permissions", id: 99999, keys: ["write"] }), /no such member/);
 });
 
 test("there is always an admin", async () => {
-  const zan = users.byUsername("zan");
+  const zak = users.byUsername("zak");
   const mira = users.byUsername("mira");
-  assert.match(await refused({ do: "role", id: zan.id, role: "member" }), /only admin/);
-  assert.match(await refused({ do: "remove", id: zan.id }), /admin cannot be removed/);
+  assert.match(await refused({ do: "role", id: zak.id, role: "member" }), /only admin/);
+  assert.match(await refused({ do: "remove", id: zak.id }), /admin cannot be removed/);
   assert.match(await refused({ do: "role", id: mira.id, role: "emperor" }), /admin or a member/);
 
   // with a second admin the first may step down; permissions held as a sub-admin do not wait for them
@@ -200,8 +200,8 @@ test("a member is signed out of one place or of all, removed, and restored", asy
 
   assert.equal((await done({ do: "sign-out", id: mira.id, session: sessions[0].id })).ended, 1);
   // a session is ended only for the member it is said to be of
-  const zan = users.byUsername("zan");
-  assert.equal((await done({ do: "sign-out", id: zan.id, session: sessions[1].id })).ended, 0);
+  const zak = users.byUsername("zak");
+  assert.equal((await done({ do: "sign-out", id: zak.id, session: sessions[1].id })).ended, 0);
   assert.equal((await listed(mira.id)).sessions, 1);
   assert.equal((await done({ do: "sign-out", id: mira.id })).ended, 1);
   assert.equal((await done({ do: "sign-out", id: mira.id })).ended, 0);
@@ -223,16 +223,16 @@ test("a member is signed out of one place or of all, removed, and restored", asy
 });
 
 test("activity tells what members did by its title, never by its text, and who did what to whom", async () => {
-  const zan = users.byUsername("zan");
+  const zak = users.byUsername("zak");
   const mira = users.byUsername("mira");
-  const postId = posts.create({ authorId: zan.id, title: "On the mandate", body: "The secret body of the post.", status: "published" });
-  revisions.add({ postId, title: "On the mandate", body: "The secret body of the post.", userId: zan.id });
-  posts.create({ authorId: zan.id, title: "An unfinished thought", body: "Nobody's business yet.", status: "draft" });
+  const postId = posts.create({ authorId: zak.id, title: "On the mandate", body: "The secret body of the post.", status: "published" });
+  revisions.add({ postId, title: "On the mandate", body: "The secret body of the post.", userId: zak.id });
+  posts.create({ authorId: zak.id, title: "An unfinished thought", body: "Nobody's business yet.", status: "draft" });
   notes.create({ postId, userId: mira.id, body: "A private-ish margin note." });
 
   const all = await done({ do: "activity" });
   const printed = JSON.stringify(all);
-  assert.ok(all.events.some((event) => event.kind === "published" && event.title === "On the mandate" && event.username === "zan"));
+  assert.ok(all.events.some((event) => event.kind === "published" && event.title === "On the mandate" && event.username === "zak"));
   assert.ok(all.events.some((event) => event.kind === "noted" && event.username === "mira"));
   assert.ok(!printed.includes("secret body"), "what was written is not told");
   assert.ok(!printed.includes("margin note"), "nor what was noted");
@@ -250,9 +250,9 @@ test("activity tells what members did by its title, never by its text, and who d
   assert.ok(ofMira.log.every((entry) => entry.by_id === null && entry.by_name === null));
 
   // what an admin does in the forum itself is in the same record, under their name
-  adminLog.record({ by: zan.id, action: "password", member: mira.id });
+  adminLog.record({ by: zak.id, action: "password", member: mira.id });
   const [latest] = (await done({ do: "activity", id: mira.id })).log;
-  assert.equal(latest.by_name, "Zan Huang");
+  assert.equal(latest.by_name, "Zak Hurst");
 
   assert.equal((await done({ do: "activity", limit: 2 })).events.length, 2);
   assert.match(await refused({ do: "activity", id: 99999 }), /no such member/);
@@ -262,9 +262,9 @@ test("the members' list has no hashes in it, and the overview counts what is the
   const { members, permissions } = await done({ do: "members" });
   assert.ok(!JSON.stringify(members).includes("hash"));
   assert.deepEqual(permissions.map((permission) => permission.key), ["write", "edit", "moderate", "members", "projects"]);
-  const zan = members.find((member) => member.username === "zan");
-  assert.equal(zan.main, true);
-  assert.equal(zan.posts, 1, "drafts are not counted");
+  const zak = members.find((member) => member.username === "zak");
+  assert.equal(zak.main, true);
+  assert.equal(zak.posts, 1, "drafts are not counted");
 
   const overview = await done({ do: "overview" });
   assert.equal(overview.writing.posts, 1);
@@ -288,7 +288,7 @@ test("bin/admin.mjs answers between the marks, whatever it is sent", () => {
   assert.equal(overview.ok, true);
   assert.equal(overview.members.admins, 1);
 
-  assert.equal(run(encodeRequest({ do: "remove", id: users.byUsername("zan").id })).ok, false);
+  assert.equal(run(encodeRequest({ do: "remove", id: users.byUsername("zak").id })).ok, false);
   assert.match(run("; echo pwned").error, /not a request/);
   assert.match(run().error, /not a request/);
 });

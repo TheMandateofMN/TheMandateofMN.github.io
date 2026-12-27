@@ -51,7 +51,7 @@ async function signIn(username, id) {
 before(async () => {
   // the inner circle: two admins, the first of them the main one, and a member of the core who edits. And two sisters
   for (const [username, name, role, shell] of [
-    ["zan", "Zan Huang", "admin", null],
+    ["zak", "Zak Hurst", "admin", null],
     ["ines", "Inés Marchetti", "admin", null],
     ["mira", "Mira Okafor", "member", "core"],
     ["odrade", "Darwi Odrade", "member", null],
@@ -119,7 +119,7 @@ function sentTo(response) {
 
 const read = async (path, who) => (await get(path, who)).text();
 
-async function publish(fields, who = "zan") {
+async function publish(fields, who = "zak") {
   const response = await post("/write", who, { status: "published", ...fields });
   return Number(sentTo(response).match(/^\/p\/(\d+)$/)[1]);
 }
@@ -144,7 +144,7 @@ const DOT = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const OTHER_DOT = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 /** proposes a piece for a layer, and gives back the number of the release it made */
-async function propose(postId, target, who = "zan") {
+async function propose(postId, target, who = "zak") {
   const response = await post("/releases", who, { post: String(postId), target });
   return Number(sentTo(response).match(/^\/releases\/(\d+)\?done=/)[1]);
 }
@@ -177,11 +177,11 @@ test("who is of which layer: an admin of the core whatever is kept, anyone not s
 
   // as they were made: an admin and whoever was said to be of the core are; the rest are sisters, and told of nothing
   const kept = (name) => users.byUsername(name);
-  assert.deepEqual(["zan", "ines", "mira", "odrade", "chani"].map((name) => shellOf(kept(name))), ["core", "core", "core", "middle", "middle"]);
+  assert.deepEqual(["zak", "ines", "mira", "odrade", "chani"].map((name) => shellOf(kept(name))), ["core", "core", "core", "middle", "middle"]);
   assert.deepEqual(["mira", "odrade"].map((name) => kept(name).texts), ["pieces", ""]);
   // the inner circle is the core, and those the core can tag and write to are the core
-  assert.deepEqual(users.circle().map((member) => member.username), ["zan", "ines", "mira"]);
-  assert.deepEqual(users.active().map((member) => member.username).sort(), ["ines", "mira", "zan"]);
+  assert.deepEqual(users.circle().map((member) => member.username), ["zak", "ines", "mira"]);
+  assert.deepEqual(users.active().map((member) => member.username).sort(), ["ines", "mira", "zak"]);
 });
 
 test("a sister is taken to the reading room, which says nothing of the core, and every other page the forum has is not there to her", async () => {
@@ -214,7 +214,7 @@ test("a sister is taken to the reading room, which says nothing of the core, and
   const filled = (path) =>
     path
       .replace(":token", "abcdefghijklmnopqrstuvwx")
-      .replace(":username", "zan")
+      .replace(":username", "zak")
       .replace(":file", "0123456789abcdef0123456789abcdef.svg")
       .replace(":name", "nothing.png")
       .replace(/:[a-z]+/g, "1");
@@ -230,7 +230,7 @@ test("a sister is taken to the reading room, which says nothing of the core, and
   // as the script of a page asks, too, and whatever a sub-admin was once given
   users.setPermissions(people.odrade.id, ["edit", "members", "moderate", "write", "projects"]);
   try {
-    for (const path of ["/suggest.json", "/outer/draft.json", "/corpus", "/house", "/invitations", "/releases", "/search?q=a", "/stream", "/outer", "/m/zan", "/graph", "/write", "/canon"]) {
+    for (const path of ["/suggest.json", "/outer/draft.json", "/corpus", "/house", "/invitations", "/releases", "/search?q=a", "/stream", "/outer", "/m/zak", "/graph", "/write", "/canon"]) {
       assert.equal((await get(path, "odrade")).status, 404, path);
       assert.equal((await get(path, "odrade", { Accept: "application/json" })).status, 404, path);
     }
@@ -238,7 +238,7 @@ test("a sister is taken to the reading room, which says nothing of the core, and
     users.setPermissions(people.odrade.id, []);
   }
   // the same pages are there to the core
-  for (const path of ["/corpus", "/house", "/invitations", "/releases", "/stream"]) assert.equal((await get(path, "zan")).status, 200, path);
+  for (const path of ["/corpus", "/house", "/invitations", "/releases", "/stream"]) assert.equal((await get(path, "zak")).status, 200, path);
   // and someone who is not signed in is still sent to the door, as ever
   assert.equal(sentTo(await get("/apocrypha")), "/login?next=%2Fapocrypha");
 });
@@ -249,25 +249,25 @@ let picture;
 let hidden;
 
 test("a piece published in the core is not in the middle shell until it is released, and it is released only when everyone of the inner circle has consented", async () => {
-  picture = (await (await upload("zan", DOT)).json()).url;
-  hidden = (await (await upload("zan", OTHER_DOT)).json()).url;
+  picture = (await (await upload("zak", DOT)).json()).url;
+  hidden = (await (await upload("zak", OTHER_DOT)).json()).url;
   assert.notEqual(picture, hidden);
   second = await publish({ title: "The Unopened Book", body: `Kept in the core.\n\n![](${hidden})` });
   first = await publish({
     title: "On Patience",
-    body: `The first wording, which @zan began. See [[The Unopened Book]] and [the same](/p/${second}), and [the corpus](/corpus).\n\n![A dot](${picture})`,
+    body: `The first wording, which @zak began. See [[The Unopened Book]] and [the same](/p/${second}), and [the corpus](/corpus).\n\n![A dot](${picture})`,
   });
   // in the core it is a piece like any other, with its links and its tag
   const inCorePage = await read(`/p/${first}`, "mira");
   assert.match(inCorePage, new RegExp(`href="/p/${second}"`));
-  assert.match(inCorePage, /href="\/m\/zan">@Zan Huang/);
+  assert.match(inCorePage, /href="\/m\/zak">@Zak Hurst/);
 
   // published, and not in the middle shell: not listed, not read, and its picture not sent
   assert.doesNotMatch(await read("/apocrypha", "odrade"), /On Patience/);
   assert.equal((await get(`/apocrypha/${first}`, "odrade")).status, 404);
   assert.equal((await get(`/p/${first}`, "odrade")).status, 404);
   assert.equal((await get(picture, "odrade")).status, 404);
-  assert.equal((await get(picture, "zan")).status, 200);
+  assert.equal((await get(picture, "zak")).status, 200);
 
   // it is proposed by someone who edits, and by nobody else: not a member of the core who does not, and not a sister
   users.setPermissions(people.mira.id, []);
@@ -275,22 +275,22 @@ test("a piece published in the core is not in the middle shell until it is relea
   users.setPermissions(people.mira.id, ["edit", "write"]);
   assert.equal((await post("/releases", "odrade", { post: String(first), target: "middle" })).status, 404);
   // nor is anything but a published piece of the Apocrypha
-  const draft = Number(sentTo(await post("/write", "zan", { title: "Unfinished", body: "Not yet.", status: "draft" })).match(/\d+/)[0]);
-  const refused = await post("/releases", "zan", { post: String(draft), target: "middle" });
+  const draft = Number(sentTo(await post("/write", "zak", { title: "Unfinished", body: "Not yet.", status: "draft" })).match(/\d+/)[0]);
+  const refused = await post("/releases", "zak", { post: String(draft), target: "middle" });
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /It is not published in the core/);
-  assert.equal((await post("/releases", "zan", { post: String(first), target: "elsewhere" })).status, 422);
+  assert.equal((await post("/releases", "zak", { post: String(first), target: "elsewhere" })).status, 422);
   assert.equal(releases.open().length, 0);
 
-  const id = await propose(first, "middle", "zan");
+  const id = await propose(first, "middle", "zak");
   // proposing it is consent, and with two others to ask it is only proposed
   let kept = releases.byId(id);
   assert.deepEqual([kept.state, kept.decided_how, kept.title], ["open", null, "On Patience"]);
-  assert.deepEqual(releases.answers(id).map((each) => [each.username, each.answer]), [["zan", "consent"], ["ines", null], ["mira", null]]);
+  assert.deepEqual(releases.answers(id).map((each) => [each.username, each.answer]), [["zak", "consent"], ["ines", null], ["mira", null]]);
   assert.equal((await get(`/apocrypha/${first}`, "odrade")).status, 404);
   // the menu tells those who have not answered, and the page shows the wording and who is wanting
   assert.match(await read("/corpus", "ines"), /Releases <span class="badge" aria-hidden="true">1<\/span/);
-  assert.doesNotMatch(await read("/corpus", "zan"), /Releases <span class="badge"/);
+  assert.doesNotMatch(await read("/corpus", "zak"), /Releases <span class="badge"/);
   const asked = await read(`/releases/${id}`, "ines");
   assert.match(asked, /The first wording/);
   assert.match(asked, /1 of 3 consent/);
@@ -324,18 +324,18 @@ test("what is released is read in the middle shell as it was worded, with nothin
   const room = await read("/apocrypha", "odrade");
   assert.match(room, new RegExp(`<a class="room__name" href="/apocrypha/${first}">On Patience</a>`));
   assert.doesNotMatch(room, /The Unopened Book<\/a>/);
-  assert.doesNotMatch(room, /Zan Huang/);
+  assert.doesNotMatch(room, /Zak Hurst/);
 
   const response = await get(`/apocrypha/${first}`, "odrade");
   assert.equal(response.status, 200);
   const page = await response.text();
   assert.match(page, /<body class="veil"/);
-  assert.match(page, /The first wording, which @zan began\./);
+  assert.match(page, /The first wording, which @zak began\./);
   // a piece that is not released is named as the text names it and leads nowhere; the links into the core are words
   assert.doesNotMatch(page, /href="\/p\//);
   assert.doesNotMatch(page, /href="\/m\//);
   assert.doesNotMatch(page, /href="\/corpus/);
-  assert.doesNotMatch(page, /Zan Huang/);
+  assert.doesNotMatch(page, /Zak Hurst/);
   assert.doesNotMatch(page, CORE_WORDS);
   assert.match(page, /the same/);
   // nothing of who decided it, which is the core's to know
@@ -358,13 +358,13 @@ test("what is released is read in the middle shell as it was worded, with nothin
 });
 
 test("a piece changed in the core is still read as it was released, until the new wording is released: here by the Mentat, whom only the main admin names", async () => {
-  assert.equal(sentTo(await post(`/p/${first}/edit`, "zan", { title: "On Patience", body: "The second wording, which says more than was agreed." })), `/p/${first}`);
+  assert.equal(sentTo(await post(`/p/${first}/edit`, "zak", { title: "On Patience", body: "The second wording, which says more than was agreed." })), `/p/${first}`);
   assert.match(await read(`/p/${first}`, "mira"), /The second wording/);
   const still = await read(`/apocrypha/${first}`, "odrade");
   assert.match(still, /The first wording/);
   assert.doesNotMatch(still, /second wording/);
   // the core is told that what the sisters read is no longer what it has
-  assert.match(await read(`/apocrypha/${first}`, "zan"), /The core has since changed it/);
+  assert.match(await read(`/apocrypha/${first}`, "zak"), /The core has since changed it/);
 
   const id = await propose(first, "middle", "mira");
   assert.equal(releases.byId(id).state, "open");
@@ -375,42 +375,42 @@ test("a piece changed in the core is still read as it was released, until the ne
   assert.equal((await post(`/members/${people.ines.id}/mentat`, "ines", { mentat: "1" })).status, 403);
   assert.equal((await post(`/members/${people.ines.id}/mentat`, "mira", { mentat: "1" })).status, 403);
   assert.equal(users.mentat(), null);
-  assert.equal((await post(`/members/${people.odrade.id}/mentat`, "zan", { mentat: "1" })).status, 400);
+  assert.equal((await post(`/members/${people.odrade.id}/mentat`, "zak", { mentat: "1" })).status, 400);
   // (it is done from the page a member is edited on, where it says which layer they are of)
   const edited = (whom, who) => read(`/members/${people[whom].id}/edit`, who);
-  assert.match(await edited("ines", "zan"), /is of the hidden core, as every admin is, and of the inner circle[\s\S]*Name Mentat/);
+  assert.match(await edited("ines", "zak"), /is of the hidden core, as every admin is, and of the inner circle[\s\S]*Name Mentat/);
   assert.doesNotMatch(await edited("ines", "ines"), /Name Mentat|Hand on Mentat/);
-  assert.doesNotMatch(await edited("odrade", "zan"), /Name Mentat/);
-  assert.equal(sentTo(await post(`/members/${people.ines.id}/mentat`, "zan", { mentat: "1" })), "/invitations");
+  assert.doesNotMatch(await edited("odrade", "zak"), /Name Mentat/);
+  assert.equal(sentTo(await post(`/members/${people.ines.id}/mentat`, "zak", { mentat: "1" })), "/invitations");
   assert.equal(users.mentat().id, people.ines.id);
   // while there is one, the place is theirs: nobody takes it from them or gives it to another, the main admin included
-  const taken = await post(`/members/${people.zan.id}/mentat`, "zan", { mentat: "1" });
+  const taken = await post(`/members/${people.zak.id}/mentat`, "zak", { mentat: "1" });
   assert.equal(taken.status, 403);
   assert.match(await taken.text(), /Inés Marchetti is the Mentat, and the place is theirs to hand on/);
-  assert.equal((await post(`/members/${people.ines.id}/mentat`, "zan", { mentat: "0" })).status, 403);
+  assert.equal((await post(`/members/${people.ines.id}/mentat`, "zak", { mentat: "0" })).status, 403);
   assert.equal(users.mentat().id, people.ines.id);
-  for (const whom of ["zan", "ines", "mira"]) assert.doesNotMatch(await edited(whom, "zan"), /Name Mentat|Hand on Mentat|Lay down Mentat/);
+  for (const whom of ["zak", "ines", "mira"]) assert.doesNotMatch(await edited(whom, "zak"), /Name Mentat|Hand on Mentat|Lay down Mentat/);
   // the Mentat hands it on, and there is one still
   assert.match(await edited("ines", "ines"), /is <strong>the Mentat<\/strong>[\s\S]*Lay down Mentat/);
-  assert.match(await edited("zan", "ines"), /Hand on Mentat/);
-  assert.equal(sentTo(await post(`/members/${people.zan.id}/mentat`, "ines", { mentat: "1" })), "/invitations");
-  assert.equal(users.mentat().id, people.zan.id);
+  assert.match(await edited("zak", "ines"), /Hand on Mentat/);
+  assert.equal(sentTo(await post(`/members/${people.zak.id}/mentat`, "ines", { mentat: "1" })), "/invitations");
+  assert.equal(users.mentat().id, people.zak.id);
   assert.equal(users.byId(people.ines.id).mentat, 0);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE mentat = 1").get().n, 1);
-  assert.match(await read("/invitations", "zan"), /Admin · Mentat/);
+  assert.match(await read("/invitations", "zak"), /Admin · Mentat/);
   assert.deepEqual(
     db.prepare("SELECT action, detail, by_id, member_id FROM admin_log WHERE action = 'mentat' ORDER BY id").all().map((row) => ({ ...row })),
     [
-      { action: "mentat", detail: "named", by_id: people.zan.id, member_id: people.ines.id },
-      { action: "mentat", detail: "handed on", by_id: people.ines.id, member_id: people.zan.id },
+      { action: "mentat", detail: "named", by_id: people.zak.id, member_id: people.ines.id },
+      { action: "mentat", detail: "handed on", by_id: people.ines.id, member_id: people.zak.id },
     ]
   );
 
   // who is no longer the Mentat gives no leave; the Mentat does, whoever has or has not answered
   assert.equal((await post(`/releases/${id}/grant`, "ines")).status, 422);
-  assert.match(sentTo(await post(`/releases/${id}/grant`, "zan")), /done=released$/);
+  assert.match(sentTo(await post(`/releases/${id}/grant`, "zak")), /done=released$/);
   const kept = releases.byId(id);
-  assert.deepEqual([kept.state, kept.decided_how, kept.decided_by], ["released", "mentat", people.zan.id]);
+  assert.deepEqual([kept.state, kept.decided_how, kept.decided_by], ["released", "mentat", people.zak.id]);
   assert.match(await read(`/apocrypha/${first}`, "odrade"), /The second wording/);
   // the release before it gave way, and is kept as it was
   const earlier = db.prepare("SELECT state, body, decided_how FROM releases WHERE post_id = ? AND id <> ?").get(first, id);
@@ -424,7 +424,7 @@ test("a piece changed in the core is still read as it was released, until the ne
 test("the sisters say what they have to say under a piece, and nothing said of it in the core is shown them", async () => {
   // what is said in the core: a margin note, and a comment between those who edit
   sentTo(await post(`/p/${first}/notes`, "mira", { body: "A note in the margin of the core." }));
-  sentTo(await post(`/p/${first}/comments`, "zan", { body: "A remark between editors." }));
+  sentTo(await post(`/p/${first}/comments`, "zak", { body: "A remark between editors." }));
   const before = await read(`/apocrypha/${first}`, "odrade");
   assert.doesNotMatch(before, /note in the margin|remark between editors/);
   assert.match(before, /Nothing has been said yet/);
@@ -432,17 +432,17 @@ test("the sisters say what they have to say under a piece, and nothing said of i
   // nothing is said under a piece that is not there, and nothing empty
   assert.equal((await post(`/apocrypha/${second}/comments`, "odrade", { body: "Let me in." })).status, 404);
   assert.equal((await post(`/apocrypha/${first}/comments`, "odrade", { body: "   " })).status, 422);
-  const said = sentTo(await post(`/apocrypha/${first}/comments`, "odrade", { body: "It stirred something.\n\n<b>Truly</b> @zan" }));
+  const said = sentTo(await post(`/apocrypha/${first}/comments`, "odrade", { body: "It stirred something.\n\n<b>Truly</b> @zak" }));
   const [, id] = said.match(/^\/apocrypha\/\d+#said-(\d+)$/);
-  for (const who of ["odrade", "chani", "zan"]) {
+  for (const who of ["odrade", "chani", "zak"]) {
     const page = await read(`/apocrypha/${first}`, who);
     assert.match(page, /<strong>Darwi Odrade<\/strong>/, who);
     // as plain words: nothing in it is markup, and nobody is tagged by it
-    assert.match(page, /<p>It stirred something\.<\/p><p>&lt;b&gt;Truly&lt;\/b&gt; @zan<\/p>/, who);
+    assert.match(page, /<p>It stirred something\.<\/p><p>&lt;b&gt;Truly&lt;\/b&gt; @zak<\/p>/, who);
   }
   assert.match(await read("/apocrypha", "chani"), /1 voice beneath it/);
   // it is kept apart from what is said in the core, where it does not appear
-  assert.doesNotMatch(await read(`/p/${first}`, "zan"), /It stirred something/);
+  assert.doesNotMatch(await read(`/p/${first}`, "zak"), /It stirred something/);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notes WHERE body LIKE '%stirred%'").get().n, 0);
 
   // one of the core answers there, under their name
@@ -460,51 +460,51 @@ test("the sisters say what they have to say under a piece, and nothing said of i
   assert.equal(kept.removed_by, people.odrade.id);
   assert.match(kept.body, /It stirred something/);
   const again = Number(sentTo(await post(`/apocrypha/${first}/comments`, "chani", { body: "Too much." })).match(/#said-(\d+)$/)[1]);
-  assert.equal(sentTo(await post(`/apocrypha/comments/${again}/remove`, "zan")), `/apocrypha/${first}#said`);
-  assert.equal(comments.byId(again).removed_by, people.zan.id);
+  assert.equal(sentTo(await post(`/apocrypha/comments/${again}/remove`, "zak")), `/apocrypha/${first}#said`);
+  assert.equal(comments.byId(again).removed_by, people.zak.id);
 });
 
 test("nothing reaches the outer site but through the middle shell, by the same checks, and a piece taken back from the middle is taken back from both", async () => {
   assert.deepEqual(outward(), []);
   // a piece that is not marked for those outside is not proposed for them, and one that is not in the middle shell is not either
-  let refused = await post("/releases", "zan", { post: String(first), target: "outer" });
+  let refused = await post("/releases", "zak", { post: String(first), target: "outer" });
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /It is not marked Missionaria/);
-  await post(`/p/${second}/missionaria`, "zan", { missionaria: "1" });
-  refused = await post("/releases", "zan", { post: String(second), target: "outer" });
+  await post(`/p/${second}/missionaria`, "zak", { missionaria: "1" });
+  refused = await post("/releases", "zak", { post: String(second), target: "outer" });
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /does not stand released to the middle shell/);
   // ticking the box sends nothing: a piece that is published and marked is only marked
   assert.deepEqual(posts.outward().map((post) => post.id), [second]);
   assert.deepEqual(outward(), []);
 
-  await post(`/p/${first}/missionaria`, "zan", { missionaria: "1" });
+  await post(`/p/${first}/missionaria`, "zak", { missionaria: "1" });
   // the core words it a third way meanwhile: what is proposed for the outer site is what stands in the middle shell, and not that
-  await post(`/p/${first}/edit`, "zan", { title: "On Patience", body: "A third wording, which nobody has agreed to." });
+  await post(`/p/${first}/edit`, "zak", { title: "On Patience", body: "A third wording, which nobody has agreed to." });
   const id = await propose(first, "outer", "mira");
   assert.match(releases.byId(id).body, /The second wording/);
   assert.deepEqual(outward(), []);
   await answer(id, "ines", "consent");
   assert.deepEqual(outward(), []);
-  assert.match(sentTo(await answer(id, "zan", "consent")), /done=released$/);
+  assert.match(sentTo(await answer(id, "zak", "consent")), /done=released$/);
   assert.deepEqual(
     outward().map(({ id: piece, title, body }) => ({ piece, title, body })),
     [{ piece: first, title: "On Patience", body: "The second wording, which says more than was agreed." }]
   );
 
   // unticked, it is no longer what goes; ticked again, it is, without being asked about again
-  await post(`/p/${first}/missionaria`, "zan", { missionaria: "0" });
+  await post(`/p/${first}/missionaria`, "zak", { missionaria: "0" });
   assert.deepEqual(outward(), []);
-  await post(`/p/${first}/missionaria`, "zan", { missionaria: "1" });
+  await post(`/p/${first}/missionaria`, "zak", { missionaria: "1" });
   assert.equal(outward().length, 1);
 
   // taken back in the core, it is gone from every layer beyond it, and back when it is published again
-  await post(`/p/${first}/published`, "zan", { published: "0" });
+  await post(`/p/${first}/published`, "zak", { published: "0" });
   assert.equal((await get(`/apocrypha/${first}`, "odrade")).status, 404);
   assert.doesNotMatch(await read("/apocrypha", "odrade"), /On Patience/);
   assert.deepEqual(outward(), []);
-  assert.match(await read("/releases", "zan"), /Released, and read nowhere/);
-  await post(`/p/${first}/published`, "zan", { published: "1" });
+  assert.match(await read("/releases", "zak"), /Released, and read nowhere/);
+  await post(`/p/${first}/published`, "zak", { published: "1" });
   assert.match(await read(`/apocrypha/${first}`, "odrade"), /The second wording/);
   assert.equal(outward().length, 1);
 
@@ -529,26 +529,26 @@ test("nothing reaches the outer site but through the middle shell, by the same c
   const open = await propose(first, "middle", "mira");
   assert.throws(() => db.prepare("UPDATE releases SET state = 'released' WHERE id = ?").run(open), /CHECK constraint failed/);
   // the Mentat refuses it, and it is kept as refused
-  assert.match(sentTo(await post(`/releases/${open}/end`, "zan")), /done=over$/);
+  assert.match(sentTo(await post(`/releases/${open}/end`, "zak")), /done=over$/);
   assert.equal(releases.byId(open).state, "refused");
 });
 
 test("an admin says which layer a member is of; made a sister, a member holds nothing the core gave; and a sister is named nowhere in the core but the Member Log", async () => {
   // the log says who is a sister, to the admins, and the page she is edited on says what that is and offers to bring her in
-  const log = await read("/invitations", "zan");
+  const log = await read("/invitations", "zak");
   assert.match(log, /Darwi Odrade[\s\S]*?<span class="members__can">Sister<\/span>/);
-  const hers = await read(`/members/${people.odrade.id}/edit`, "zan");
+  const hers = await read(`/members/${people.odrade.id}/edit`, "zak");
   assert.match(hers, /Darwi Odrade is a sister, of the middle shell/);
   assert.match(hers, new RegExp(`action="/members/${people.odrade.id}/shell"[\\s\\S]*?name="shell" value="core"[\\s\\S]*?Bring into core`));
-  assert.match(await read(`/members/${people.mira.id}/edit`, "zan"), /name="shell" value="middle"[\s\S]*?Make sister/);
+  assert.match(await read(`/members/${people.mira.id}/edit`, "zak"), /name="shell" value="middle"[\s\S]*?Make sister/);
   // nobody is offered it of an admin, or of themselves
-  assert.doesNotMatch(await read(`/members/${people.ines.id}/edit`, "zan"), /\/shell"/);
-  assert.doesNotMatch(await read(`/members/${people.zan.id}/edit`, "zan"), /\/shell"/);
+  assert.doesNotMatch(await read(`/members/${people.ines.id}/edit`, "zak"), /\/shell"/);
+  assert.doesNotMatch(await read(`/members/${people.zak.id}/edit`, "zak"), /\/shell"/);
   // she is not offered as someone to tag, and a tag of her in the core is words
-  const offered = await (await get("/suggest.json", "zan")).json();
+  const offered = await (await get("/suggest.json", "zak")).json();
   assert.deepEqual(offered.people.map((each) => each.username).sort(), ["ines", "mira"]);
   const tagging = await publish({ title: "A word to a sister", body: "Written for @odrade and @mira." });
-  const tagged = await read(`/p/${tagging}`, "zan");
+  const tagged = await read(`/p/${tagging}`, "zak");
   assert.match(tagged, /href="\/m\/mira"/);
   assert.doesNotMatch(tagged, /href="\/m\/odrade"/);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mentions WHERE user_id = ?").get(people.odrade.id).n, 0);
@@ -556,26 +556,26 @@ test("an admin says which layer a member is of; made a sister, a member holds no
   // only an admin moves anyone; nobody moves an admin, or themselves
   assert.equal((await post(`/members/${people.odrade.id}/shell`, "mira", { shell: "core" })).status, 403);
   assert.equal((await post(`/members/${people.odrade.id}/shell`, "odrade", { shell: "core" })).status, 404);
-  assert.equal((await post(`/members/${people.ines.id}/shell`, "zan", { shell: "middle" })).status, 400);
-  assert.equal((await post(`/members/${people.zan.id}/shell`, "zan", { shell: "middle" })).status, 400);
-  assert.equal((await post(`/members/${people.odrade.id}/shell`, "zan", { shell: "nowhere" })).status, 400);
+  assert.equal((await post(`/members/${people.ines.id}/shell`, "zak", { shell: "middle" })).status, 400);
+  assert.equal((await post(`/members/${people.zak.id}/shell`, "zak", { shell: "middle" })).status, 400);
+  assert.equal((await post(`/members/${people.odrade.id}/shell`, "zak", { shell: "nowhere" })).status, 400);
   assert.equal(shellOf(users.byId(people.odrade.id)), "middle");
 
   // brought into the core, the same sign-in has the core at once; made a sister again, it has it no longer
-  assert.equal(sentTo(await post(`/members/${people.odrade.id}/shell`, "zan", { shell: "core" })), "/invitations");
+  assert.equal(sentTo(await post(`/members/${people.odrade.id}/shell`, "zak", { shell: "core" })), "/invitations");
   assert.equal((await get("/corpus", "odrade")).status, 200);
   assert.equal(sentTo(await get("/", "odrade")), "/corpus");
-  assert.deepEqual(users.circle().map((member) => member.username), ["zan", "ines", "mira", "odrade"]);
+  assert.deepEqual(users.circle().map((member) => member.username), ["zak", "ines", "mira", "odrade"]);
   users.setPermissions(people.odrade.id, ["edit"]);
   assert.equal((await get("/", "odrade")).status, 200);
-  assert.equal(sentTo(await post(`/members/${people.odrade.id}/shell`, "zan", { shell: "middle" })), "/invitations");
+  assert.equal(sentTo(await post(`/members/${people.odrade.id}/shell`, "zak", { shell: "middle" })), "/invitations");
   assert.equal((await get("/corpus", "odrade")).status, 404);
   assert.equal(sentTo(await get("/", "odrade")), "/apocrypha");
   // what she was given in the core went with it, and is not hers again by coming back
   assert.equal(users.byId(people.odrade.id).permissions, "");
-  await post(`/members/${people.odrade.id}/shell`, "zan", { shell: "core" });
+  await post(`/members/${people.odrade.id}/shell`, "zak", { shell: "core" });
   assert.equal(sentTo(await get("/", "odrade")), "/corpus");
-  await post(`/members/${people.odrade.id}/shell`, "zan", { shell: "middle" });
+  await post(`/members/${people.odrade.id}/shell`, "zak", { shell: "middle" });
   assert.deepEqual(
     db.prepare("SELECT detail FROM admin_log WHERE action = 'shell' AND member_id = ? ORDER BY id").all(people.odrade.id).map((row) => row.detail),
     ["into the hidden core", "to the middle shell", "into the hidden core", "to the middle shell"]
@@ -584,7 +584,7 @@ test("an admin says which layer a member is of; made a sister, a member holds no
 
 test("whoever is invited comes in as a sister, to the reading room, unless an admin says they are for the core", async () => {
   const link = async (fields) => {
-    const made = await post("/invitations", "zan", { ...fields, then: "link" });
+    const made = await post("/invitations", "zak", { ...fields, then: "link" });
     assert.equal(made.status, 201);
     return new URL((await made.text()).match(/<code id="issued-link">([^<]+)<\/code>/)[1]).pathname;
   };
@@ -594,10 +594,10 @@ test("whoever is invited comes in as a sister, to the reading room, unless an ad
   };
 
   // the form offers the middle shell first, and the log says where each is bound
-  assert.match(await read("/invitations/new", "zan"), /<option value="middle" selected>/);
+  assert.match(await read("/invitations/new", "zak"), /<option value="middle" selected>/);
   const asSister = await link({ name: "Murbella Hallis" });
   const forCore = await link({ name: "Bellonda Vare", shell: "core" });
-  const invited = await read("/invitations", "zan");
+  const invited = await read("/invitations", "zak");
   assert.match(invited, /Murbella Hallis[\s\S]*?<span class="members__can">Sister<\/span>/);
   assert.match(invited, /Bellonda Vare[\s\S]*?<span class="members__can">For the core<\/span>/);
 
@@ -615,22 +615,22 @@ test("whoever is invited comes in as a sister, to the reading room, unless an ad
   // what is kept of someone invited keeps where they are bound when their line is saved from a form that does not ask
   const waiting = await link({ name: "Sheeana Brugh", shell: "core" });
   const contact = db.prepare("SELECT id FROM contacts WHERE name = 'Sheeana Brugh'").get().id;
-  await post(`/invitations/${contact}`, "zan", { name: "Sheeana Brugh", place: "1" });
+  await post(`/invitations/${contact}`, "zak", { name: "Sheeana Brugh", place: "1" });
   assert.equal(db.prepare("SELECT shell FROM contacts WHERE id = ?").get(contact).shell, "core");
-  await post(`/invitations/${contact}`, "zan", { name: "Sheeana Brugh", place: "1", shell: "middle" });
+  await post(`/invitations/${contact}`, "zak", { name: "Sheeana Brugh", place: "1", shell: "middle" });
   assert.equal(db.prepare("SELECT shell FROM contacts WHERE id = ?").get(contact).shell, "middle");
   assert.equal((await come(waiting, "sheeana")).to, "/apocrypha");
 });
 
 test("the server names the Mentat whoever is: one of the core who can sign in, and nobody else", () => {
   const run = (...args) => spawnSync(process.execPath, ["bin/add-user.mjs", ...args], { cwd: SERVER_ROOT, env: { ...process.env, DATA_DIR: scratch }, encoding: "utf8" });
-  assert.equal(users.mentat().id, people.zan.id);
+  assert.equal(users.mentat().id, people.zak.id);
   // not a sister, and not someone who is not there
   let done = run("--mentat", "odrade");
   assert.notEqual(done.status, 0);
   assert.match(done.stderr, /not of the hidden core/);
   assert.notEqual(run("--mentat", "nobody-of-that-name").status, 0);
-  assert.equal(users.mentat().id, people.zan.id);
+  assert.equal(users.mentat().id, people.zak.id);
 
   done = run("--mentat", "mira");
   assert.equal(done.status, 0, done.stderr);
@@ -643,19 +643,19 @@ test("the server names the Mentat whoever is: one of the core who can sign in, a
   users.setShell(people.mira.id, "core");
   assert.equal(users.mentat(), null);
 
-  assert.equal(run("--mentat", "zan").status, 0);
-  assert.equal(users.mentat().id, people.zan.id);
+  assert.equal(run("--mentat", "zak").status, 0);
+  assert.equal(users.mentat().id, people.zak.id);
   const last = db.prepare("SELECT by_id, member_id, detail FROM admin_log WHERE action = 'mentat' ORDER BY id DESC LIMIT 1").get();
-  assert.deepEqual({ ...last }, { by_id: null, member_id: people.zan.id, detail: "named" });
+  assert.deepEqual({ ...last }, { by_id: null, member_id: people.zak.id, detail: "named" });
 });
 
 test("with one alone in the inner circle, their proposing is everyone's consent; and whoever joins the circle is asked before anything more is released", async () => {
   // everyone of the core but the main admin is gone from it
   for (const name of ["ines", "mira", "bellonda"]) users.setActive(users.byUsername(name).id, false);
-  users.setMentat(people.zan.id, false);
+  users.setMentat(people.zak.id, false);
   try {
-    assert.deepEqual(users.circle().map((member) => member.username), ["zan"]);
-    const alone = await post("/releases", "zan", { post: String(second), target: "middle" });
+    assert.deepEqual(users.circle().map((member) => member.username), ["zak"]);
+    const alone = await post("/releases", "zak", { post: String(second), target: "middle" });
     assert.match(sentTo(alone), /done=released$/);
     assert.equal(releases.standingFor(second, "middle").decided_how, "unanimous");
     assert.match(await read(`/apocrypha/${second}`, "chani"), /Kept in the core/);
@@ -663,7 +663,7 @@ test("with one alone in the inner circle, their proposing is everyone's consent;
 
     // someone is of the circle again: what is proposed now waits for them
     users.setActive(people.mira.id, true);
-    const id = await propose(first, "middle", "zan");
+    const id = await propose(first, "middle", "zak");
     assert.equal(releases.byId(id).state, "open");
     assert.equal((await get(`/apocrypha/${first}`, "chani")).status, 404);
     // and a sister's consent is nobody's: made one of the circle's number in the table by hand, it still counts for nothing

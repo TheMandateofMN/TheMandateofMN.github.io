@@ -15,3 +15,7 @@ assets/signal-*.png
 
 # Left behind by macOS
 .DS_Store
+
+# The names that must never be in a tracked file, written down so that they can be looked
+# for (server/test/private.test.mjs). The list itself is private, and stays on this machine.
+server/private-names.txt

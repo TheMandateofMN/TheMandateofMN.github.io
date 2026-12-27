@@ -60,7 +60,7 @@ test("sign-in attempts are cut off after repeated failures", () => {
     auth.signInFailed(key);
   }
   assert.equal(auth.signInBlocked(key), true);
-  assert.equal(auth.signInBlocked("203.0.113.9|zan"), false);
+  assert.equal(auth.signInBlocked("203.0.113.9|zak"), false);
   auth.signInSucceeded(key);
   assert.equal(auth.signInBlocked(key), false);
 });
@@ -130,8 +130,8 @@ test("failed sign-ins are counted against the pair, the address and the name", (
   assert.equal(auth.signInCounts("198.51.100.9", "someone-new").some(([key, most]) => auth.signInBlocked(key, most)), false);
 
   // and one name tried from many addresses is stopped too
-  for (let i = 0; i < 50; i++) for (const [key] of auth.signInCounts(`203.0.113.${i}`, "Zan")) auth.signInFailed(key);
-  assert.equal(auth.signInCounts("192.0.2.1", "zan").some(([key, most]) => auth.signInBlocked(key, most)), true);
+  for (let i = 0; i < 50; i++) for (const [key] of auth.signInCounts(`203.0.113.${i}`, "Zak")) auth.signInFailed(key);
+  assert.equal(auth.signInCounts("192.0.2.1", "zak").some(([key, most]) => auth.signInBlocked(key, most)), true);
 });
 
 test("behind a proxy the visitor's address is the one the proxy gives, and never one the visitor made up", () => {

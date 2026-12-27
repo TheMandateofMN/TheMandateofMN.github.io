@@ -23,7 +23,7 @@ const { db, posts, remarks, revisions, users } = await import("../src/db.mjs");
 
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-const keeper = users.create({ username: "lillian", name: "Lillian Tern", role: "admin", passwordHash: "x" });
+const keeper = users.create({ username: "lorelei", name: "Lorelei Tern", role: "admin", passwordHash: "x" });
 users.setMain(keeper);
 const other = users.create({ username: "ada", name: "Ada Quill", role: "admin", passwordHash: "x" });
 
@@ -74,7 +74,7 @@ test("it says what it would keep, and keeps nothing until it is told to", () => 
   assert.equal(said.code, 0, said.err);
   assert.match(said.out, /“The Sower”/);
   assert.match(said.out, /2 pictures/);
-  assert.match(said.out, /a piece of Lillian Tern's, not published/);
+  assert.match(said.out, /a piece of Lorelei Tern's, not published/);
   assert.match(said.out, /Nothing was kept/);
   assert.deepEqual(kept(), before);
   assert.deepEqual(pictureFiles(), []);
@@ -221,7 +221,7 @@ test("told --reword, it says what it would do to a published piece of that title
   const versions = count("revisions");
   const said = run(folderOf(AGAIN, { "sketch.png": PNG, "newer.png": NEWER }), "--reword");
   assert.equal(said.code, 0, said.err);
-  assert.match(said.out, new RegExp(`The piece of that title \\(/p/${post.id}\\) would be given this wording by Lillian Tern\\. The wording it has stays among its versions\\.`));
+  assert.match(said.out, new RegExp(`The piece of that title \\(/p/${post.id}\\) would be given this wording by Lorelei Tern\\. The wording it has stays among its versions\\.`));
   assert.match(said.out, /Nothing was kept/);
   assert.deepEqual(kept(), before);
   assert.equal(count("revisions"), versions);

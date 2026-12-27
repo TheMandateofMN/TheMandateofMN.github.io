@@ -25,7 +25,7 @@ const { outward, releases } = await import("../src/shells.mjs");
 
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-const keeper = users.create({ username: "lillian", name: "Lillian Tern", role: "admin", passwordHash: "x" });
+const keeper = users.create({ username: "lorelei", name: "Lorelei Tern", role: "admin", passwordHash: "x" });
 users.setMain(keeper);
 const write = (fields) => posts.create({ authorId: keeper, status: "published", stage: "finished", ...fields });
 
@@ -62,7 +62,7 @@ test("each piece is a file named by its number, and a list of them all goes with
   assert.deepEqual(list.pieces.map((piece) => piece.file), pieces.map((piece) => `piece-${piece.id}.json`));
   assert.doesNotMatch(made.files.map((file) => file.text).join(""), /_at"|\d{4}-\d{2}-\d{2}T/);
   // nothing of who wrote it, or of the forum's members, goes with it
-  assert.doesNotMatch(made.files.map((file) => file.text).join(""), /Lillian|lillian|author/);
+  assert.doesNotMatch(made.files.map((file) => file.text).join(""), /Lorelei|lorelei|author/);
   // every file ends as git would have it, and with nothing to send there is still the list, empty
   assert.ok(made.files.every((file) => file.text.endsWith("}\n")));
   assert.deepEqual(JSON.parse(outer.bundle([], { path: "missionaria" }).files[0].text), { format: 1, pieces: [] });

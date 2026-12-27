@@ -51,7 +51,7 @@ const PUSH_DELAY = 120;
 
 before(async () => {
   for (const [username, name, role] of [
-    ["zan", "Zan Huang", "admin"],
+    ["zak", "Zak Hurst", "admin"],
     ["mira", "Mira Okafor", "member"],
     ["tomas", "Tomás Lindqvist", "member"],
   ]) {
@@ -158,7 +158,7 @@ const opened = (path, who, how = { "Sec-Fetch-Dest": "document" }) =>
       .end();
   });
 
-async function publish(fields, who = "zan") {
+async function publish(fields, who = "zak") {
   const response = await post("/write", who, { status: "published", ...fields });
   return Number(sentTo(response).match(/^\/p\/(\d+)$/)[1]);
 }
@@ -177,7 +177,7 @@ async function publishing(who, work) {
 }
 
 /** saves a post again, as its edit form would */
-const revise = (id, fields, who = "zan") => post(`/p/${id}/edit`, who, { status: "published", ...fields });
+const revise = (id, fields, who = "zak") => post(`/p/${id}/edit`, who, { status: "published", ...fields });
 
 /** sends a file the way the editor does: the file is the body, and the token goes in a header */
 function upload(who, bytes, { csrf = true } = {}) {
@@ -241,12 +241,12 @@ test("every member can read what an admin publishes", async () => {
   const id = await publish({ title: "On reading slowly", body: "Good things take a second reading." });
 
   // those who keep the forum come to the list of every piece; a member comes to the corpus, where it is drawn
-  assert.match(await read("/", "zan"), /On reading slowly/);
+  assert.match(await read("/", "zak"), /On reading slowly/);
   for (const who of ["mira", "tomas"]) {
     assert.equal(sentTo(await get("/", who)), "/corpus");
     assert.match(await read("/corpus", who), /On reading slowly/, `${who} sees it on the corpus`);
   }
-  for (const who of ["zan", "mira", "tomas"]) {
+  for (const who of ["zak", "mira", "tomas"]) {
     const page = await get(`/p/${id}`, who);
     assert.equal(page.status, 200);
     // the opening capital is set apart as a drop capital, so match what follows it
@@ -269,14 +269,14 @@ test("only those who keep the corpus change or delete what is published", async 
   // and a member is not offered what they cannot do
   const asMember = await (await get(`/p/${id}`, "mira")).text();
   assert.doesNotMatch(asMember, /href="\/write|\/edit"|\/delete"/);
-  assert.match(await read("/", "zan"), /<a class="button button--small" href="\/write">New Piece<\/a>/);
-  const asAdmin = await (await get(`/p/${id}`, "zan")).text();
+  assert.match(await read("/", "zak"), /<a class="button button--small" href="\/write">New Piece<\/a>/);
+  const asAdmin = await (await get(`/p/${id}`, "zak")).text();
   assert.match(asAdmin, new RegExp(`/p/${id}/edit"`));
 
-  assert.equal(sentTo(await post(`/p/${id}/edit`, "zan", { title: "Revised", body: "Second thoughts." })), `/p/${id}`);
+  assert.equal(sentTo(await post(`/p/${id}/edit`, "zak", { title: "Revised", body: "Second thoughts." })), `/p/${id}`);
   assert.equal(posts.byId(id).title, "Revised");
-  assert.equal(sentTo(await post(`/p/${id}/delete`, "zan")), "/");
-  assert.equal((await get(`/p/${id}`, "zan")).status, 404);
+  assert.equal(sentTo(await post(`/p/${id}/delete`, "zak")), "/");
+  assert.equal((await get(`/p/${id}`, "zak")).status, 404);
 });
 
 test("only those who keep the corpus write for it: a member is not offered it, and is refused", async () => {
@@ -292,13 +292,13 @@ test("only those who keep the corpus write for it: a member is not offered it, a
 
   // those who keep it are offered both on the page it is kept from, and over the corpus in Editor Mode, each a button like the other
   for (const path of ["/corpus?edit=1", "/"]) {
-    const kept = await read(path, "zan");
+    const kept = await read(path, "zak");
     assert.match(kept, /<a class="button button--small" href="\/write">New Piece<\/a>/, path);
     assert.match(kept, /<a class="button button--small" href="\/submit">Add Foundation<\/a>/, path);
     assert.doesNotMatch(kept, /button--quiet[^"]*" href="\/submit"|>Foundation<\/a>/, path);
   }
   // the corpus as everyone reads it offers neither, to them as to anyone
-  assert.doesNotMatch(await read("/corpus", "zan"), /href="\/write"|href="\/submit"/);
+  assert.doesNotMatch(await read("/corpus", "zak"), /href="\/write"|href="\/submit"/);
   // a sub-admin who has been given the writing of it is offered it on the page it is kept from; Editor Mode is the admins' alone
   await publishing("mira", async () => {
     for (const path of ["/write", "/submit"]) assert.equal((await get(path, "mira")).status, 200, path);
@@ -308,7 +308,7 @@ test("only those who keep the corpus write for it: a member is not offered it, a
 });
 
 test("a piece is written under a title, with a letter to set after it, and is published or saved", async () => {
-  const blank = await read("/write", "zan");
+  const blank = await read("/write", "zak");
   assert.match(blank, /<h1 class="page-title page-title--form">New Piece<\/h1>/);
   assert.match(blank, /<main class="column column--desk" id="main">/);
   assert.match(blank, /<label for="title">Title<\/label>\s*<input id="title" name="title" value="" maxlength="200" autocomplete="off" \/>/);
@@ -328,11 +328,11 @@ test("a piece is written under a title, with a letter to set after it, and is pu
 
   // saved, it is not published; what its form offers then is the same, with the way to delete it
   // (a form left open from when it asked whether a piece shows and tells is not listened to)
-  const id = Number(sentTo(await post("/write", "zan", { title: "Saved for later", body: "Half of it.", status: "draft", show_tell: "1" })).match(/\d+/)[0]);
+  const id = Number(sentTo(await post("/write", "zak", { title: "Saved for later", body: "Half of it.", status: "draft", show_tell: "1" })).match(/\d+/)[0]);
   assert.deepEqual([posts.byId(id).status, posts.byId(id).stage, posts.byId(id).show_tell], ["draft", "in-progress", 0]);
   // what was said of a piece before the form stopped asking is kept through every saving of it
   posts.curate(id, { showTell: true, missionaria: true, annotation: "Said of it once." });
-  const editing = await read(`/p/${id}/edit`, "zan");
+  const editing = await read(`/p/${id}/edit`, "zak");
   assert.match(editing, /<h1 class="page-title page-title--form">Edit<\/h1>/);
   assert.doesNotMatch(editing, /name="show_tell"|name="missionaria"|name="annotation"/);
   assert.match(editing, />Publish<\/button>\s*<button[^>]*value="draft">Save<\/button>/);
@@ -340,7 +340,7 @@ test("a piece is written under a title, with a letter to set after it, and is pu
   assert.doesNotMatch(editing, /Take back for review|Save as version|What changed/);
 
   // its page says how far along it is, and has no date and no margin
-  const page = await read(`/p/${id}`, "zan");
+  const page = await read(`/p/${id}`, "zak");
   assert.match(page, /<p class="post__meta"><span>In Progress<\/span>/);
   assert.doesNotMatch(page, /<time|id="notes"|Margin notes|class="flourish"|id="commentaries"/);
 
@@ -352,7 +352,7 @@ test("a piece is written under a title, with a letter to set after it, and is pu
     [1, 1, "Said of it once."],
     "a form that does not ask for these takes none of them away"
   );
-  const after = await read(`/p/${id}/edit`, "zan");
+  const after = await read(`/p/${id}/edit`, "zak");
   assert.match(after, /<button class="button button--small" type="submit" name="status" value="published">Save<\/button>\s*<a class="compose__cancel"/);
   assert.doesNotMatch(after, /value="draft"|Take back for review|Save as version/);
   const published = await read(`/p/${id}`, "mira");
@@ -360,16 +360,16 @@ test("a piece is written under a title, with a letter to set after it, and is pu
   assert.doesNotMatch(published, /<time|In Progress|Published|Completed/);
 
   // a piece can be saved as its title alone, as one that has not been started; with neither a title nor a word there is nothing to save
-  const bare = Number(sentTo(await post("/write", "zan", { title: "Only a title so far", body: "", status: "draft" })).match(/\d+/)[0]);
+  const bare = Number(sentTo(await post("/write", "zak", { title: "Only a title so far", body: "", status: "draft" })).match(/\d+/)[0]);
   assert.deepEqual([posts.byId(bare).status, posts.byId(bare).stage], ["draft", "not-started"]);
-  assert.match(await read(`/p/${bare}`, "zan"), /<p class="post__meta"><span>Not Started<\/span>/);
+  assert.match(await read(`/p/${bare}`, "zak"), /<p class="post__meta"><span>Not Started<\/span>/);
   sentTo(await revise(bare, { title: "Only a title so far", body: "And now a first line.", status: "draft" }));
   assert.equal(posts.byId(bare).stage, "in-progress", "begun, it is in progress");
-  const refused = await post("/write", "zan", { title: " ", body: " ", status: "draft" });
+  const refused = await post("/write", "zak", { title: " ", body: " ", status: "draft" });
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /There is nothing to save yet\./);
 
-  for (const each of [id, bare]) sentTo(await post(`/p/${each}/delete`, "zan"));
+  for (const each of [id, bare]) sentTo(await post(`/p/${each}/delete`, "zak"));
 });
 
 test("the page the corpus is kept from lists every piece in two tables, the apocrypha with how far along each is", async () => {
@@ -378,7 +378,7 @@ test("the page the corpus is kept from lists every piece in two tables, the apoc
   const work = await addWork({ title: "Listed among the foundations", creator: "Mary Ann Evans", medium: "Essay" });
   const nameless = await addWork({ title: "By nobody in particular", medium: "" });
 
-  const list = await read("/", "zan");
+  const list = await read("/", "zak");
   assert.match(list, /<title>Editorial · Gesserit<\/title>/);
   assert.match(list, /<h1 class="page-title">Editorial<\/h1>/);
   // two tables, the apocrypha and then the foundations, each headed by its name; the apocrypha say how far along they are, and a foundation
@@ -433,7 +433,7 @@ test("the page the corpus is kept from lists every piece in two tables, the apoc
   assert.match(row(written), new RegExp(`id="published-${written}" name="published" value="1" checked />`));
   assert.match(row(written), new RegExp(`<form method="post" action="/p/${written}/missionaria" data-tick>[\\s\\S]*?id="missionaria-${written}" name="missionaria" value="1"\\s*/>`));
   // nothing says when a piece was written, whose it is, or sorts them by how far along they are
-  assert.doesNotMatch(list, /<time|Yours|From Zan|Show:|show=reviewing|show=published|Reviewing|class="tag|Add an antecedent|Add a foundation/);
+  assert.doesNotMatch(list, /<time|Yours|From Zak|Show:|show=reviewing|show=published|Reviewing|class="tag|Add an antecedent|Add a foundation/);
   // in the line of each table's headings, at its right, is the way to add to it: a piece to the apocrypha, a work to the foundations
   // (and over the table again, for a narrow page, where the headings are put away)
   assert.match(apocrypha, /<th scope="col" class="members__actions">\s*<a class="button button--small ledger__add" href="\/write">New Piece<\/a>\s*<\/th>/);
@@ -443,20 +443,20 @@ test("the page the corpus is kept from lists every piece in two tables, the apoc
   assert.match(list, /<script src="\/static\/scribe\.js\?v=\w+" defer><\/script>/);
 
   // how far along a piece is, is said from the list, and says nothing of whether it can be read: that is the box beside it
-  const say = (id, status, who = "zan") => post(`/p/${id}/status`, who, { status });
+  const say = (id, status, who = "zak") => post(`/p/${id}/status`, who, { status });
   for (const stage of ["not-started", "drafted", "finished", "in-progress"]) {
     assert.equal(sentTo(await say(waiting, stage)), "/");
     assert.deepEqual([posts.byId(waiting).status, posts.byId(waiting).stage], ["draft", stage]);
   }
   assert.equal((await get(`/p/${waiting}`, "mira")).status, 404);
-  assert.match(await read(`/p/${waiting}`, "zan"), /<p class="post__meta"><span>In Progress<\/span>/);
+  assert.match(await read(`/p/${waiting}`, "zak"), /<p class="post__meta"><span>In Progress<\/span>/);
   assert.equal(sentTo(await say(written, "drafted")), "/");
   assert.deepEqual([posts.byId(written).status, posts.byId(written).stage], ["published", "drafted"], "what is published stays so, whatever is said of how far along it is");
   sentTo(await say(written, "finished"));
 
   // the box publishes a piece, which puts it on the corpus, and changes nothing else of it. As a browser sends it,
   // the box ticked is "0" and then "1", and the box left empty is "0" alone
-  const tick = (id, name, on, who = "zan", how) => post(`/p/${id}/${name}`, who, on ? [[name, "0"], [name, "1"]] : [[name, "0"]], how);
+  const tick = (id, name, on, who = "zak", how) => post(`/p/${id}/${name}`, who, on ? [[name, "0"], [name, "1"]] : [[name, "0"]], how);
   assert.equal(sentTo(await tick(waiting, "published", true)), "/");
   assert.deepEqual([posts.byId(waiting).status, posts.byId(waiting).stage], ["published", "in-progress"]);
   assert.equal((await get(`/p/${waiting}`, "mira")).status, 200);
@@ -472,7 +472,7 @@ test("the page the corpus is kept from lists every piece in two tables, the apoc
   // the other box says a piece is Missionaria, and that alone
   assert.equal(sentTo(await tick(written, "missionaria", true)), "/");
   assert.deepEqual([posts.byId(written).missionaria, posts.byId(written).status], [1, "published"]);
-  assert.match(rowIn(await read("/", "zan"), written), new RegExp(`id="missionaria-${written}" name="missionaria" value="1" checked />`));
+  assert.match(rowIn(await read("/", "zak"), written), new RegExp(`id="missionaria-${written}" name="missionaria" value="1" checked />`));
   sentTo(await tick(written, "missionaria", false));
   assert.equal(posts.byId(written).missionaria, 0);
   // to the script that says either as soon as it is chosen, the answer is a word and not a page
@@ -480,8 +480,8 @@ test("the page the corpus is kept from lists every piece in two tables, the apoc
     fetch(base + path, {
       method: "POST",
       redirect: "manual",
-      headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
-      body: new URLSearchParams([["_csrf", people.zan.csrf], ...fields]),
+      headers: { Origin: base, Cookie: people.zak.cookie, Accept: "application/json" },
+      body: new URLSearchParams([["_csrf", people.zak.csrf], ...fields]),
     });
   const quiet = await quietly(`/p/${work}/status`, [["status", "not-started"]]);
   assert.equal(quiet.status, 200);
@@ -497,16 +497,16 @@ test("the page the corpus is kept from lists every piece in two tables, the apoc
   assert.equal((await say(written, "published", "mira")).status, 403);
   assert.equal((await tick(written, "published", false, "mira")).status, 403);
   assert.equal((await tick(written, "missionaria", true, "mira")).status, 403);
-  assert.equal((await tick(written, "published", false, "zan", { csrf: false })).status, 403);
+  assert.equal((await tick(written, "published", false, "zak", { csrf: false })).status, 403);
   assert.equal((await tick(999999, "missionaria", true)).status, 404);
   assert.deepEqual([posts.byId(written).status, posts.byId(written).missionaria], ["published", 0]);
   for (const gone of ["reviewing", "nonsense"]) assert.equal((await say(written, gone)).status, 400, gone);
   assert.equal((await say(written, "")).status, 400);
   assert.equal((await say(999999, "published")).status, 404);
-  assert.equal((await post(`/p/${written}/status`, "zan", { status: "in-progress" }, { csrf: false })).status, 403);
+  assert.equal((await post(`/p/${written}/status`, "zak", { status: "in-progress" }, { csrf: false })).status, 403);
   assert.equal(posts.byId(written).status, "published");
 
-  for (const id of [written, waiting, work, nameless]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [written, waiting, work, nameless]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("the pieces of each table stand in the order their keeper puts them in, the newest last until then", async () => {
@@ -515,54 +515,54 @@ test("the pieces of each table stand in the order their keeper puts them in, the
   const third = await publish({ title: "Ordered: the third written", body: "Three.", status: "draft" });
   const work = await addWork({ title: "Ordered: a work" });
   const order = async () => {
-    const list = await read("/", "zan");
+    const list = await read("/", "zak");
     return [...list.matchAll(/<tr data-id="(\d+)"/g)].map((found) => Number(found[1])).filter((id) => [first, second, third, work].includes(id));
   };
   // a new piece comes in at the foot of its table, under what is there already
   assert.deepEqual(await order(), [first, second, third, work]);
 
   // those who edit are given a handle on each row and the form the order is sent with; it is the script that shows the handles
-  const list = await read("/", "zan");
+  const list = await read("/", "zak");
   assert.match(list, /<tbody data-order>/);
   assert.match(list, new RegExp(`<tr data-id="${first}">\\s*<td class="ledger__move">\\s*<button class="ledger__grip" type="button" data-grip aria-label="Move Ordered: the first written: drag it, or use the arrow keys" hidden>`));
   assert.match(list, /<form method="post" action="\/order" data-order-form hidden>/);
 
-  const arrange = (ids, who = "zan", how) => post("/order", who, { ids: ids.join(" ") }, how);
+  const arrange = (ids, who = "zak", how) => post("/order", who, { ids: ids.join(" ") }, how);
   assert.equal(sentTo(await arrange([first, third, second])), "/");
   assert.deepEqual(await order(), [first, third, second, work]);
   // the order holds whatever is said of a piece afterwards, and a newer piece still comes in at the foot
-  sentTo(await post(`/p/${third}/status`, "zan", { status: "drafted" }));
+  sentTo(await post(`/p/${third}/status`, "zak", { status: "drafted" }));
   sentTo(await revise(second, { title: "Ordered: the second written", body: "Two, reworded." }));
   assert.deepEqual(await order(), [first, third, second, work]);
   const fourth = await publish({ title: "Ordered: the fourth written", body: "Four." });
-  const apocrypha = (await read("/", "zan")).split('<table class="members ledger ledger--foundations">')[0];
+  const apocrypha = (await read("/", "zak")).split('<table class="members ledger ledger--foundations">')[0];
   assert.equal([...apocrypha.matchAll(/<tr data-id="(\d+)"/g)].at(-1)[1], String(fourth));
   // and so does a work, in the table of the foundations
   const later = await addWork({ title: "Ordered: a later work" });
-  assert.equal([...(await read("/", "zan")).matchAll(/<tr data-id="(\d+)"/g)].at(-1)[1], String(later));
-  sentTo(await post(`/p/${later}/delete`, "zan"));
+  assert.equal([...(await read("/", "zak")).matchAll(/<tr data-id="(\d+)"/g)].at(-1)[1], String(later));
+  sentTo(await post(`/p/${later}/delete`, "zak"));
 
   // it is for those who edit, and takes the ids of pieces and nothing else
   await publishing("mira", async () => {
     assert.equal((await arrange([second, first], "mira")).status, 403);
     assert.doesNotMatch(await read("/", "mira"), /data-grip|data-order|action="\/order"/);
   });
-  assert.equal((await arrange([second, first], "zan", { csrf: false })).status, 403);
+  assert.equal((await arrange([second, first], "zak", { csrf: false })).status, 403);
   for (const ids of [[], ["x"], [first, first], ["1;drop"], ["-1"]]) assert.equal((await arrange(ids)).status, 400, String(ids));
   assert.deepEqual(await order(), [first, third, second, work]);
 
-  for (const id of [first, second, third, fourth, work]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [first, second, third, fourth, work]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("the members are listed for admins alone, where those who are invited are, and nobody is added from the list", async () => {
   assert.equal((await get("/members", "mira")).status, 403);
   assert.equal((await get("/invitations", "mira")).status, 404);
   // a member is added from the server itself, or invited: the list has no form for it, and takes none
-  for (const who of ["mira", "zan"]) assert.equal((await post("/members", who, { name: "A Friend", username: "friend" })).status, 405, who);
+  for (const who of ["mira", "zak"]) assert.equal((await post("/members", who, { name: "A Friend", username: "friend" })).status, 405, who);
   assert.equal(users.byUsername("friend"), undefined);
   // where the members used to be listed leads to where they are
-  assert.equal(sentTo(await get("/members", "zan")), "/invitations");
-  const list = await read("/invitations", "zan");
+  assert.equal(sentTo(await get("/members", "zak")), "/invitations");
+  const list = await read("/invitations", "zak");
   assert.match(list, /<title>Member Log · Gesserit<\/title>/);
   assert.match(list, /<h1 class="page-title page-title--log">Member Log<\/h1>/);
   assert.doesNotMatch(list, /Add a member|action="\/members"|<input[^>]*\sname="username"/);
@@ -582,25 +582,25 @@ test("the members are listed for admins alone, where those who are invited are, 
   assert.match(list, /<span class="members__can">Admin<\/span>/);
   // every member's row leads to where their line is changed, the main admin's and one's own among them: in a column of its own, so
   // that it stands in the same place in every row
-  for (const who of ["zan", "mira", "tomas"]) assert.match(list, new RegExp(`<td class="members__edit"><a class="link" href="/members/${people[who].id}/edit">Edit</a></td>`), who);
+  for (const who of ["zak", "mira", "tomas"]) assert.match(list, new RegExp(`<td class="members__edit"><a class="link" href="/members/${people[who].id}/edit">Edit</a></td>`), who);
   // an admin gives a new password from that page, not from the row; nobody gives one to themselves there
   assert.doesNotMatch(list, /New password|\/password"/);
-  const line = await read(`/members/${people.tomas.id}/edit`, "zan");
+  const line = await read(`/members/${people.tomas.id}/edit`, "zak");
   assert.match(line, new RegExp(`<form class="sheet-form__more" method="post" action="/members/${people.tomas.id}/password">[\\s\\S]*?New password\\s*</button>`));
-  assert.doesNotMatch(await read(`/members/${people.zan.id}/edit`, "zan"), /New password|\/password"/);
+  assert.doesNotMatch(await read(`/members/${people.zak.id}/edit`, "zak"), /New password|\/password"/);
   assert.equal((await post(`/members/${people.tomas.id}/remove`, "mira")).status, 403);
   assert.equal((await get("/corpus", "tomas")).status, 200, "tomas is still a member");
 
   // it is in the menu of those it is for, and of nobody else
-  assert.match(await read("/", "zan"), /<a href="\/invitations"\s*>Member Log<\/a>/);
+  assert.match(await read("/", "zak"), /<a href="\/invitations"\s*>Member Log<\/a>/);
   assert.doesNotMatch(await read("/corpus", "mira"), /href="\/members"|href="\/invitations"/);
 });
 
 test("what is not published is seen by those who edit, and by no other member", async () => {
   const id = await publish({ title: "Not ready yet", body: "Half a thought.", status: "draft" });
 
-  assert.equal((await get(`/p/${id}`, "zan")).status, 200);
-  assert.match(await read("/", "zan"), /Not ready yet/);
+  assert.equal((await get(`/p/${id}`, "zak")).status, 200);
+  assert.match(await read("/", "zak"), /Not ready yet/);
 
   assert.equal((await get(`/p/${id}`, "mira")).status, 404);
   assert.doesNotMatch(await read("/corpus", "mira"), /Not ready yet/);
@@ -623,13 +623,13 @@ test("members add margin notes and reply to each other", async () => {
   assert.equal(thread.id, note);
   assert.deepEqual(thread.replies.map((each) => each.id), [reply, second]);
 
-  const page = await (await get(`/p/${id}`, "zan")).text();
+  const page = await (await get(`/p/${id}`, "zak")).text();
   const inOrder = ["I am not sure this holds.", "It holds on Thursdays.", "Then see you Thursday."].map((words) =>
     page.indexOf(words)
   );
   assert.ok(inOrder.every((at) => at > 0), "all three are on the page");
   assert.deepEqual(inOrder, [...inOrder].sort((a, b) => a - b), "in the order they were written");
-  assert.match(await read("/canon", "zan"), /1 margin note · 2 replies/);
+  assert.match(await read("/canon", "zak"), /1 margin note · 2 replies/);
 });
 
 test("a reply needs words, a living note to hang from, and the form it was sent with", async () => {
@@ -662,25 +662,25 @@ test("a note is removed by its author or an admin, and no one else", async () =>
 
   assert.equal((await post(`/notes/${note}/remove`, "tomas")).status, 403);
   assert.equal((await post(`/notes/${note}/remove`, "mira", {}, { csrf: false })).status, 403);
-  assert.match(await (await get(`/p/${id}`, "zan")).text(), /Mira regrets this one\./);
+  assert.match(await (await get(`/p/${id}`, "zak")).text(), /Mira regrets this one\./);
 
   // her own note goes, but the answer to it is left standing under a placeholder
   assert.equal(sentTo(await post(`/notes/${note}/remove`, "mira")), `/p/${id}#notes`);
-  let page = await (await get(`/p/${id}`, "zan")).text();
+  let page = await (await get(`/p/${id}`, "zak")).text();
   assert.doesNotMatch(page, /Mira regrets this one\./);
   assert.match(page, /This note was removed\./);
   assert.match(page, /Tomas answered it anyway\./);
 
   // a thread whose note is gone takes no more replies
-  assert.equal((await post(path, "zan", { body: "Too late.", parent: String(note) })).status, 404);
-  assert.equal((await post(path, "zan", { body: "Too late.", parent: String(reply) })).status, 404);
+  assert.equal((await post(path, "zak", { body: "Too late.", parent: String(note) })).status, 404);
+  assert.equal((await post(path, "zak", { body: "Too late.", parent: String(reply) })).status, 404);
 
   // an admin may remove anyone's; once nothing is left the thread disappears
-  assert.equal(sentTo(await post(`/notes/${reply}/remove`, "zan")), `/p/${id}#notes`);
-  assert.equal(sentTo(await post(`/notes/${lone}/remove`, "zan")), `/p/${id}#notes`);
-  page = await (await get(`/p/${id}`, "zan")).text();
+  assert.equal(sentTo(await post(`/notes/${reply}/remove`, "zak")), `/p/${id}#notes`);
+  assert.equal(sentTo(await post(`/notes/${lone}/remove`, "zak")), `/p/${id}#notes`);
+  page = await (await get(`/p/${id}`, "zak")).text();
   assert.doesNotMatch(page, /Tomas answered it anyway\.|Tomas thinks aloud\.|This note was removed\./);
-  assert.equal((await post(`/notes/${lone}/remove`, "zan")).status, 404, "it cannot be removed twice");
+  assert.equal((await post(`/notes/${lone}/remove`, "zak")).status, 404, "it cannot be removed twice");
 });
 
 /* ------------------------------------ commentaries, tags, links, the graph */
@@ -725,7 +725,7 @@ test("a piece is answered with a commentary by those who publish, and by no othe
     assert.equal((await post(`/p/${made}/edit`, "tomas", { title: "Defaced", body: "Ha." })).status, 403);
     assert.equal((await post(`/p/${made}/delete`, "tomas")).status, 403);
     assert.equal(sentTo(await post(`/p/${made}/edit`, "mira", { title: "An answer, revised", body: "On reflection." })), `/p/${made}`);
-    assert.equal(sentTo(await post(`/p/${made}/edit`, "zan", { title: "An answer, corrected", body: "On reflection." })), `/p/${made}`);
+    assert.equal(sentTo(await post(`/p/${made}/edit`, "zak", { title: "An answer, corrected", body: "On reflection." })), `/p/${made}`);
     assert.equal(posts.byId(made).title, "An answer, corrected");
     assert.equal(posts.byId(made).parent_id, id, "editing does not detach it");
     return made;
@@ -742,13 +742,13 @@ test("a commentary that is not published is seen by whoever wrote it and those w
     const draft = await publish({ on: String(id), title: "Half an answer", body: "Not yet.", status: "draft" }, "mira");
 
     assert.equal((await get(`/p/${draft}`, "mira")).status, 200);
-    assert.equal((await get(`/p/${draft}`, "zan")).status, 200);
+    assert.equal((await get(`/p/${draft}`, "zak")).status, 200);
     assert.equal((await get(`/p/${draft}`, "tomas")).status, 404);
     assert.equal((await get(`/p/${draft}/edit`, "tomas")).status, 404);
 
     // each of them has it in the list of every piece, which for her is her own and what is published
     assert.match(await read("/", "mira"), /Half an answer/);
-    assert.match(await read("/", "zan"), /Half an answer/);
+    assert.match(await read("/", "zak"), /Half an answer/);
     assert.doesNotMatch(await read("/corpus", "tomas"), /Half an answer/);
     assert.doesNotMatch(await read(`/p/${id}`, "tomas"), /Half an answer/);
 
@@ -791,8 +791,8 @@ test("a sub-admin who publishes sees in the list what is published and their own
     assert.equal((await get(`/p/${own}/edit`, "mira")).status, 200);
     await post(`/p/${own}/delete`, "mira");
   });
-  await post(`/p/${others}/delete`, "zan");
-  await post(`/p/${out}/delete`, "zan");
+  await post(`/p/${others}/delete`, "zak");
+  await post(`/p/${out}/delete`, "zak");
 });
 
 test("a commentary outlives the post it answered", async () => {
@@ -801,7 +801,7 @@ test("a commentary outlives the post it answered", async () => {
     publish({ on: String(id), title: "An answer left standing", body: "Still here." }, "tomas")
   );
 
-  assert.equal(sentTo(await post(`/p/${id}/delete`, "zan")), "/");
+  assert.equal(sentTo(await post(`/p/${id}/delete`, "zak")), "/");
   const page = await get(`/p/${answer}`, "mira");
   assert.equal(page.status, 200);
   assert.doesNotMatch(await page.text(), /A commentary on/);
@@ -815,7 +815,7 @@ test("members tag one another with @name, and where each was tagged is kept", as
   const tagged = (who) => mentions.forUser(people[who].id).filter((tag) => tag.post_id === id);
 
   const note = noteId(sentTo(await post(path, "tomas", { body: "@mira, you will want to see this. So will @tomas and @nobody." })));
-  const page = await read(`/p/${id}`, "zan");
+  const page = await read(`/p/${id}`, "zak");
   assert.match(page, /<a class="mention" href="\/m\/mira">@Mira Okafor<\/a>, you will want/);
   assert.match(page, /and @nobody\./, "a name no member has stays as it was typed");
 
@@ -824,9 +824,9 @@ test("members tag one another with @name, and where each was tagged is kept", as
   assert.deepEqual(tagged("tomas"), []);
 
   // a reply tags too; a removed note no longer does
-  const reply = noteId(sentTo(await post(path, "zan", { body: "And @Mira again.", parent: String(note) })));
+  const reply = noteId(sentTo(await post(path, "zak", { body: "And @Mira again.", parent: String(note) })));
   assert.deepEqual(tagged("mira").map((tag) => tag.note_id), [reply, note]);
-  await post(`/notes/${reply}/remove`, "zan");
+  await post(`/notes/${reply}/remove`, "zak");
   assert.deepEqual(tagged("mira").map((tag) => tag.note_id), [note]);
 
   // nothing in the menu counts them, and Preferences does not list them
@@ -839,15 +839,15 @@ test("a post tags the members it names once it is published", async () => {
   const id = await publish({ title: "With thanks", body: "This began with something @tomas said.", status: "draft" });
   assert.deepEqual(tagged(), [], "what is not published tags no one");
 
-  await post(`/p/${id}/edit`, "zan", { title: "With thanks", body: "This began with something @tomas said." });
-  assert.deepEqual(tagged().map((tag) => [tag.post_id, tag.note_id, tag.by_name]), [[id, null, "Zan Huang"]]);
+  await post(`/p/${id}/edit`, "zak", { title: "With thanks", body: "This began with something @tomas said." });
+  assert.deepEqual(tagged().map((tag) => [tag.post_id, tag.note_id, tag.by_name]), [[id, null, "Zak Hurst"]]);
   assert.match(await read(`/p/${id}`, "mira"), /<a class="mention" href="\/m\/tomas">@Tomás Lindqvist<\/a>/);
 
   // saving it again does not tag him a second time; taking his name out withdraws the tag
   const first = tagged()[0].id;
-  await post(`/p/${id}/edit`, "zan", { title: "With thanks", body: "This began with something @tomas said. Revised." });
+  await post(`/p/${id}/edit`, "zak", { title: "With thanks", body: "This began with something @tomas said. Revised." });
   assert.deepEqual(tagged().map((tag) => tag.id), [first]);
-  await post(`/p/${id}/edit`, "zan", { title: "With thanks", body: "This began with something somebody said." });
+  await post(`/p/${id}/edit`, "zak", { title: "With thanks", body: "This began with something somebody said." });
   assert.deepEqual(tagged(), []);
 });
 
@@ -870,9 +870,9 @@ test("articles link to one another by title, and each lists what links to it", a
   assert.match(await read(`/p/${third}`, "mira"), new RegExp(`id="linked-from"[\\s\\S]*href="/p/${second}"`));
 
   // a draft is not led to, and what links to a post goes when the linking post does
-  await post(`/p/${third}/edit`, "zan", { title: "One not written yet", body: "Withdrawn.", status: "draft" });
+  await post(`/p/${third}/edit`, "zak", { title: "One not written yet", body: "Withdrawn.", status: "draft" });
   assert.match(await read(`/p/${second}`, "mira"), /wikilink--missing[^>]*>One not written yet</);
-  await post(`/p/${second}/delete`, "zan");
+  await post(`/p/${second}/delete`, "zak");
   assert.doesNotMatch(await read(`/p/${first}`, "mira"), /id="linked-from"/);
 });
 
@@ -953,7 +953,7 @@ test("the corpus draws the foundations as their titles, on a map, and lists what
     new RegExp(`class="node node--person"\\s+href="/m/tomas"\\s+data-id="u${people.tomas.id}"`),
     new RegExp(`class="edge edge--commentary"\\s+data-from="p${answer}"\\s+data-to="p${article}"`),
     new RegExp(`class="edge edge--link"\\s+data-from="p${answer}"\\s+data-to="p${article}"`),
-    new RegExp(`class="edge edge--wrote"\\s+data-from="u${people.zan.id}"\\s+data-to="p${article}"`),
+    new RegExp(`class="edge edge--wrote"\\s+data-from="u${people.zak.id}"\\s+data-to="p${article}"`),
     new RegExp(`class="edge edge--note"\\s+data-from="u${people.tomas.id}"\\s+data-to="p${article}"`),
   ])
     assert.match(near, pattern);
@@ -982,7 +982,7 @@ test("each member has a page of what they have written", async () => {
   // the name beside a note leads here; a piece names no author over it
   const piece = await read(`/p/${id}`, "tomas");
   assert.match(piece, /<a href="\/m\/mira">Mira Okafor<\/a>/);
-  assert.doesNotMatch(piece, /href="\/m\/zan"/);
+  assert.doesNotMatch(piece, /href="\/m\/zak"/);
 });
 
 test("names are offered while writing, to members only", async () => {
@@ -992,7 +992,7 @@ test("names are offered while writing, to members only", async () => {
   const response = await get("/suggest.json", "mira");
   assert.match(response.headers.get("content-type"), /^application\/json/);
   const offered = await response.json();
-  assert.deepEqual(offered.people.map((person) => person.username).sort(), ["tomas", "zan"], "everyone but herself");
+  assert.deepEqual(offered.people.map((person) => person.username).sort(), ["tomas", "zak"], "everyone but herself");
   assert.deepEqual(Object.keys(offered.people[0]).sort(), ["name", "username"], "and nothing else about them");
   assert.ok(offered.articles.includes("A title to be offered"));
   assert.ok(!offered.articles.includes("Not on the graph"), "drafts are not offered");
@@ -1011,7 +1011,7 @@ test("every wording a post is published with is kept as a version", async () => 
   assert.deepEqual(numbers(), [2, 1]);
   const [second, first] = revisions.list(id);
   assert.equal(second.summary, "Slowed down");
-  assert.equal(second.editor_username, "zan");
+  assert.equal(second.editor_username, "zak");
   assert.deepEqual([second.added, second.removed], [3, 3]);
   assert.equal(first.body, "The first wording, set down in haste.");
   assert.equal(posts.byId(id).version, 2);
@@ -1034,7 +1034,7 @@ test("every wording a post is published with is kept as a version", async () => 
   assert.match(history, /Title changed to “On third thoughts”/);
   assert.match(history, /3 words added, 3 removed/);
   assert.doesNotMatch(history, /Restore this version/, "which is not for a member to do");
-  assert.match(await read(`/p/${id}/history`, "zan"), /Restore this version/);
+  assert.match(await read(`/p/${id}/history`, "zak"), /Restore this version/);
 
   const old = await read(`/p/${id}/v/1`, "mira");
   assert.match(old, /This is <strong>version 1<\/strong> of 3/);
@@ -1062,7 +1062,7 @@ test("a draft leaves no versions until it is published, and keeps them if it is 
   const id = await publish({ title: "Still in the drawer", body: "A first try.", status: "draft" });
   await revise(id, { title: "Still in the drawer", body: "A second try.", status: "draft" });
   assert.equal(revisions.list(id).length, 0);
-  assert.match(await read(`/p/${id}/history`, "zan"), /This has not been published yet\./);
+  assert.match(await read(`/p/${id}/history`, "zak"), /This has not been published yet\./);
   assert.equal((await get(`/p/${id}/history`, "mira")).status, 404, "a draft's history is as private as the draft");
 
   await revise(id, { title: "Out of the drawer", body: "A third try." });
@@ -1075,7 +1075,7 @@ test("a draft leaves no versions until it is published, and keeps them if it is 
   await revise(id, { title: "Out of the drawer", body: "A fourth try, not shown yet.", status: "draft" });
   assert.equal(revisions.list(id).length, 1);
   assert.equal((await get(`/p/${id}/v/1`, "mira")).status, 404);
-  assert.match(await read(`/p/${id}/history`, "zan"), /This is unpublished at present\./);
+  assert.match(await read(`/p/${id}/history`, "zak"), /This is unpublished at present\./);
 
   await revise(id, { title: "Out of the drawer", body: "A fourth try, not shown yet." });
   assert.deepEqual(revisions.list(id).map((version) => version.n), [2, 1]);
@@ -1086,12 +1086,12 @@ test("an earlier version is put back as a new one, by those who may edit the pos
   await revise(id, { title: "Back and forth, revised", body: "As it was changed to be.", summary: "Changed" });
 
   assert.equal((await post(`/p/${id}/restore`, "mira", { n: "1" })).status, 403);
-  assert.equal((await post(`/p/${id}/restore`, "zan", { n: "1" }, { csrf: false })).status, 403);
-  for (const n of ["7", "0", "", "1 OR 1=1"]) assert.equal((await post(`/p/${id}/restore`, "zan", { n })).status, 404, n);
+  assert.equal((await post(`/p/${id}/restore`, "zak", { n: "1" }, { csrf: false })).status, 403);
+  for (const n of ["7", "0", "", "1 OR 1=1"]) assert.equal((await post(`/p/${id}/restore`, "zak", { n })).status, 404, n);
   assert.equal(posts.byId(id).body, "As it was changed to be.");
   assert.equal(revisions.list(id).length, 2);
 
-  assert.equal(sentTo(await post(`/p/${id}/restore`, "zan", { n: "1" })), `/p/${id}`);
+  assert.equal(sentTo(await post(`/p/${id}/restore`, "zak", { n: "1" })), `/p/${id}`);
   const [third, second] = revisions.list(id);
   assert.deepEqual([third.n, third.title, third.body, third.summary], [3, "Back and forth", "As it first was.", "Restored version 1"]);
   assert.equal(second.body, "As it was changed to be.", "and what it replaced is still there to be read");
@@ -1111,7 +1111,7 @@ test("an earlier version is put back as a new one, by those who may edit the pos
 test("a save begun from an older wording does not silently replace a newer one", async () => {
   const id = await publish({ title: "Two hands at once", body: "As both of them found it." });
   const baseOf = (page) => page.match(/name="base" value="([^"]+)"/)[1];
-  const begun = baseOf(await read(`/p/${id}/edit`, "zan"));
+  const begun = baseOf(await read(`/p/${id}/edit`, "zak"));
 
   // someone else saves while the form is open
   await new Promise((done) => setTimeout(done, 5));
@@ -1137,7 +1137,7 @@ test("a note is reworded by its author alone, and what it said before is kept", 
   const reply = noteId(sentTo(await post(path, "tomas", { body: "Is it?", parent: String(note) })));
 
   assert.equal((await post(`/notes/${note}/edit`, "tomas", { body: "I agree with everything." })).status, 403);
-  assert.equal((await post(`/notes/${note}/edit`, "zan", { body: "I agree with everything." })).status, 403, "not even an admin puts words in her mouth");
+  assert.equal((await post(`/notes/${note}/edit`, "zak", { body: "I agree with everything." })).status, 403, "not even an admin puts words in her mouth");
   assert.equal((await post(`/notes/${note}/edit`, "mira", { body: "Without the token." }, { csrf: false })).status, 403);
   assert.equal((await post("/notes/999999/edit", "mira", { body: "To nothing." })).status, 404);
   const empty = await post(`/notes/${note}/edit`, "mira", { body: "   " });
@@ -1149,7 +1149,7 @@ test("a note is reworded by its author alone, and what it said before is kept", 
 
   // only the author is offered it
   assert.match(await read(`/p/${id}`, "mira"), new RegExp(`action="/notes/${note}/edit"`));
-  assert.doesNotMatch(await read(`/p/${id}`, "zan"), new RegExp(`action="/notes/${note}/edit"`));
+  assert.doesNotMatch(await read(`/p/${id}`, "zak"), new RegExp(`action="/notes/${note}/edit"`));
 
   assert.equal(sentTo(await post(`/notes/${note}/edit`, "mira", { body: "I am not sure this is right." })), `/p/${id}#note-${note}`);
   assert.equal(sentTo(await post(`/notes/${reply}/edit`, "tomas", { body: "Is it, though?" })), `/p/${id}#note-${reply}`);
@@ -1162,7 +1162,7 @@ test("a note is reworded by its author alone, and what it said before is kept", 
   assert.deepEqual(thread.replies[0].earlier.map((wording) => wording.body), ["Is it?"]);
   assert.ok(notes.byId(note).edited_at);
 
-  const page = await read(`/p/${id}`, "zan");
+  const page = await read(`/p/${id}`, "zak");
   assert.match(page, /I am not sure this is right\./);
   assert.match(page, /class="note__edited">edited/);
   assert.match(page, /<summary>Earlier wording<\/summary>[\s\S]*This is plainly wrong\./);
@@ -1178,9 +1178,9 @@ test("rewording a note tags whoever it now names, and no longer those it does no
 
   const note = noteId(sentTo(await post(`/p/${id}/notes`, "mira", { body: "One for @tomas." })));
   assert.deepEqual(tagged("tomas"), [[note, "Mira Okafor"]]);
-  sentTo(await post(`/notes/${note}/edit`, "mira", { body: "One for @zan, rather." }));
+  sentTo(await post(`/notes/${note}/edit`, "mira", { body: "One for @zak, rather." }));
   assert.deepEqual(tagged("tomas"), []);
-  assert.deepEqual(tagged("zan"), [[note, "Mira Okafor"]]);
+  assert.deepEqual(tagged("zak"), [[note, "Mira Okafor"]]);
 });
 
 test("a note remembers which version of the post it was written on", async () => {
@@ -1192,7 +1192,7 @@ test("a note remembers which version of the post it was written on", async () =>
   assert.equal(notes.byId(early).version, 1);
   assert.equal(notes.byId(late).version, 2);
   // the page says so, for the script that leads a reader back to the passage as it was
-  const page = await read(`/p/${id}`, "zan");
+  const page = await read(`/p/${id}`, "zak");
   assert.match(page, new RegExp(`id="note-${early}"[^>]*data-version="1"`));
   assert.match(page, new RegExp(`data-article data-post="${id}" data-version="2"`));
 });
@@ -1271,7 +1271,7 @@ test("an upload needs a member, their token, and something that is a picture", a
 });
 
 test("a post shows its pictures as figures, its formulas typeset, and its diagrams", async () => {
-  const { url } = await (await upload("zan", DOT)).json();
+  const { url } = await (await upload("zak", DOT)).json();
   const square = "\\begin{tikzcd}\n  A \\arrow[r] & B\n\\end{tikzcd}";
   const id = await publish({
     title: "Shown, not told",
@@ -1299,7 +1299,7 @@ test("a post shows its pictures as figures, its formulas typeset, and its diagra
   assert.match(kept, /<figure class="figure figure--undrawn"><pre><code>\\draw \(0,0\)/);
   assert.match(kept, /This diagram could not be drawn\. LaTeX is not installed on this server\./);
   assert.doesNotMatch(kept, /has not been drawn yet/);
-  sentTo(await post(`/p/${work}/delete`, "zan"));
+  sentTo(await post(`/p/${work}/delete`, "zak"));
 
   // a page with no formula does without the stylesheet
   const plain = await publish({ title: "Told, not shown", body: "Only words." });
@@ -1409,15 +1409,15 @@ test("the corpus can be narrowed to what surrounds one post or one member", asyn
 /* ------------------------------------------------------- the foundations */
 
 /** adds a work as the form does, as one who keeps the corpus, and gives back its id */
-async function addWork(fields, who = "zan") {
+async function addWork(fields, who = "zak") {
   const to = sentTo(await post("/submit", who, { medium: "Book (whole)", ...fields }));
   return Number(to.match(/^\/p\/(\d+)$/)[1]);
 }
 
 test("a foundation is added by those who keep the corpus, is published as it is added, and has a page of what is said of it", async () => {
   assert.equal(sentTo(await get("/submit")), "/login?next=%2Fsubmit");
-  assert.equal(sentTo(await get("/works/new", "zan")), "/submit", "where a work was added from, before");
-  const form = await read("/submit", "zan");
+  assert.equal(sentTo(await get("/works/new", "zak")), "/submit", "where a work was added from, before");
+  const form = await read("/submit", "zak");
   assert.match(form, /<title>Add a Foundation · Gesserit<\/title>/);
   assert.match(form, /<h1 class="page-title page-title--form">Add a Foundation<\/h1>/);
   assert.doesNotMatch(form, />Submit</);
@@ -1470,11 +1470,11 @@ test("a foundation is added by those who keep the corpus, is published as it is 
     [{ title: " " }, /A work needs its title\./],
     [{ title: "Leviathan", link: "javascript:alert(1)" }, /web address/],
   ]) {
-    const refused = await post("/submit", "zan", { medium: "Essay", ...fields });
+    const refused = await post("/submit", "zak", { medium: "Essay", ...fields });
     assert.equal(refused.status, 422);
     assert.match(await refused.text(), said);
   }
-  assert.equal((await post("/submit", "zan", { title: "Leviathan" }, { csrf: false })).status, 403);
+  assert.equal((await post("/submit", "zak", { title: "Leviathan" }, { csrf: false })).status, 403);
   assert.equal(posts.ledger().length, before);
 
   const fields = {
@@ -1493,7 +1493,7 @@ test("a foundation is added by those who keep the corpus, is published as it is 
   assert.ok(!work.medium, "a kind of thing that is not offered is no kind in particular");
   assert.deepEqual([work.show_tell, work.missionaria, work.annotation, work.lineage], [1, 0, null, null]);
   assert.match(await read("/corpus", "tomas"), /Leviathan/);
-  sentTo(await post(`/p/${id}/edit`, "zan", { ...fields, medium: "Book (part)" }));
+  sentTo(await post(`/p/${id}/edit`, "zak", { ...fields, medium: "Book (part)" }));
 
   // its page is its title, upright as the title of a piece written here is; whose it is and what it is; and what is said of it:
   // no date, nobody's name, no margin
@@ -1512,10 +1512,10 @@ test("a foundation is added by those who keep the corpus, is published as it is 
   assert.match(page, /<a href="\/corpus" aria-current="true">Corpus<\/a>/, "it stands under the corpus in the menu");
   assert.doesNotMatch(
     page,
-    /1651|<time|Recommended by|Zan Huang|class="rubric|class="flourish|id="notes"|Margin notes|id="commentaries"|\/notes"|In the corpus|Annotations|Claims|tag--canon|\/edit"|post__centre|href="\/write\?on=/
+    /1651|<time|Recommended by|Zak Hurst|class="rubric|class="flourish|id="notes"|Margin notes|id="commentaries"|\/notes"|In the corpus|Annotations|Claims|tag--canon|\/edit"|post__centre|href="\/write\?on=/
   );
   // those who keep the corpus have the way to change it before the way to its place, and the box is the way to add a PDF
-  const keepers = await read(`/p/${id}`, "zan");
+  const keepers = await read(`/p/${id}`, "zak");
   assert.match(keepers, new RegExp(`<p class="work__acts">\\s*<a href="/p/${id}/edit">Edit</a>\\s*<a href="/corpus#p${id}">Find in Corpus</a>`));
   assert.match(keepers, new RegExp(`<a class="paper-place" href="/p/${id}/edit"><span>Add a PDF</span></a>\\s*</article>`));
   // a work with no link is its title and no more
@@ -1525,13 +1525,13 @@ test("a foundation is added by those who keep the corpus, is published as it is 
   assert.equal((await post(`/p/${id}/notes`, "tomas", { body: "A note in the margin of a book." })).status, 403);
 
   // it is not writing: listed among the foundations, and not in the canon whoever added it
-  assert.match(await read("/", "zan"), new RegExp(`href="/p/${mine}" title="De Cive"\\s*>De Cive</a\\s*></strong\\s*>\\s*<span class="ledger__more">hobbes · Book \\(whole\\)</span>`));
+  assert.match(await read("/", "zak"), new RegExp(`href="/p/${mine}" title="De Cive"\\s*>De Cive</a\\s*></strong\\s*>\\s*<span class="ledger__more">hobbes · Book \\(whole\\)</span>`));
   assert.doesNotMatch(await read("/canon", "mira"), /De Cive/);
   // but it is found by searching, by its title or by whose it is
   assert.match(await read("/search?q=leviathan", "tomas"), new RegExp(`href="/p/${id}"`));
   assert.match(await read("/search?q=hobbes", "tomas"), new RegExp(`href="/p/${mine}"`));
   // an author who is there already is offered when another of theirs is added, once, as first written
-  const offered = await read("/submit", "zan");
+  const offered = await read("/submit", "zak");
   assert.equal(offered.match(/<option value="Thomas Hobbes"><\/option>/g)?.length, 1);
   assert.doesNotMatch(offered, /<option value="thomas hobbes">/);
 
@@ -1541,7 +1541,7 @@ test("a foundation is added by those who keep the corpus, is published as it is 
     assert.equal((await post(`/p/${id}/edit`, who, { title: "Mine now" })).status, 403);
     assert.equal((await post(`/p/${id}/delete`, who)).status, 403);
   }
-  const edit = await read(`/p/${id}/edit`, "zan");
+  const edit = await read(`/p/${id}/edit`, "zak");
   assert.match(edit, /<h1 class="page-title page-title--form">Edit<\/h1>/);
   assert.match(edit, new RegExp(`<form\\s+class="form compose compose--work"\\s+method="post"\\s+action="/p/${id}/edit"\\s+data-editor="w${id}"\\s*>`));
   assert.match(edit, /<input id="creator" name="creator" value="Thomas Hobbes"/);
@@ -1549,18 +1549,18 @@ test("a foundation is added by those who keep the corpus, is published as it is 
   assert.match(edit, /name="show_tell" value="1" checked \/>/);
   assert.match(edit, /<button class="button button--small" type="submit">Save<\/button>/);
   assert.match(edit, /data-confirm="Delete this post for good\?">Delete this post<\/button>/);
-  assert.equal((await post(`/p/${id}/edit`, "zan", { title: "" })).status, 422);
-  assert.equal(sentTo(await post(`/p/${id}/edit`, "zan", { title: "Leviathan", creator: "Hobbes", year: "1651", medium: "Book (whole)" })), `/p/${id}`);
+  assert.equal((await post(`/p/${id}/edit`, "zak", { title: "" })).status, 422);
+  assert.equal(sentTo(await post(`/p/${id}/edit`, "zak", { title: "Leviathan", creator: "Hobbes", year: "1651", medium: "Book (whole)" })), `/p/${id}`);
   work = posts.byId(id);
   assert.deepEqual([work.creator, work.medium, work.link, work.kind, work.status], ["Hobbes", "Book (whole)", null, "work", "published"]);
 
   // there are no lineages any more, and their pages are not there
-  for (const path of ["/lineages", "/lineages?renamed=x"]) assert.equal((await get(path, "zan")).status, 404, path);
-  assert.equal((await post("/lineages/rename", "zan", { from: "a", to: "b" })).status, 404);
+  for (const path of ["/lineages", "/lineages?renamed=x"]) assert.equal((await get(path, "zak")).status, 404, path);
+  assert.equal((await post("/lineages/rename", "zak", { from: "a", to: "b" })).status, 404);
 
   // deleted, it is gone
-  assert.equal(sentTo(await post(`/p/${mine}/delete`, "zan")), "/");
-  assert.equal(sentTo(await post(`/p/${id}/delete`, "zan")), "/");
+  assert.equal(sentTo(await post(`/p/${mine}/delete`, "zak")), "/");
+  assert.equal(sentTo(await post(`/p/${id}/delete`, "zak")), "/");
   assert.equal((await get(`/p/${id}`, "mira")).status, 404);
 });
 
@@ -1577,16 +1577,16 @@ test("the corpus is three sections on one page: the claims, which are the bullet
   const other = await publish({ title: "Another essay, never the centre", body: "Beside the point." });
   const untitled = await publish({ title: "", body: "No title yet.", status: "draft" });
   const offer = /class="post__centre"|\/centre"|Set this at the centre/;
-  for (const who of ["mira", "zan"]) assert.doesNotMatch(await read(`/p/${essay}`, who), offer);
-  assert.equal((await post(`/p/${essay}/centre`, "zan")).status, 404);
+  for (const who of ["mira", "zak"]) assert.doesNotMatch(await read(`/p/${essay}`, who), offer);
+  assert.equal((await post(`/p/${essay}/centre`, "zak")).status, 404);
   const was = posts.pinned()?.id ?? null;
-  const pin = (id, who = "zan", fields = {}, how) => post(`/p/${id}/pin`, who, fields, how);
+  const pin = (id, who = "zak", fields = {}, how) => post(`/p/${id}/pin`, who, fields, how);
   assert.equal((await pin(essay, "mira")).status, 403);
   assert.equal((await pin(beside)).status, 422, "a commentary answers something else");
   assert.equal((await pin(old)).status, 422, "a work was not written here");
   assert.equal((await pin(untitled)).status, 422, "a piece with no title has nothing to be drawn by");
   assert.equal((await pin(999999)).status, 404);
-  assert.equal((await pin(essay, "zan", {}, { csrf: false })).status, 403);
+  assert.equal((await pin(essay, "zak", {}, { csrf: false })).status, 403);
   const earlier = posts.centre();
   assert.ok(earlier && earlier.id !== essay, "until one is pinned it is the earliest of the canon");
   assert.equal(sentTo(await pin(essay)), "/");
@@ -1594,7 +1594,7 @@ test("the corpus is three sections on one page: the claims, which are the bullet
   assert.equal(posts.centre().id, essay);
   // in the list it is the Claims: a table of its own, the first, of one row, with a pin where the others have a handle, since it is
   // not moved. It has everything a row of the apocrypha has but the way to the foundations, and nothing there unpins it
-  const list = await read("/", "zan");
+  const list = await read("/", "zak");
   const tables = [...list.matchAll(/<table class="members ledger ledger--(\w+)">[\s\S]*?<\/table>/g)];
   assert.deepEqual(tables.map((found) => found[1]), ["claims", "apocrypha", "foundations"]);
   const [claimsTable, apocryphaTable] = tables.map((found) => found[0]);
@@ -1628,19 +1628,19 @@ test("the corpus is three sections on one page: the claims, which are the bullet
   assert.equal(posts.pinned().id, other);
   assert.equal(posts.centre().id, other);
   // unpinning a piece that is not pinned changes nothing; unpinning the one that is leaves none, and the corpus finds its own centre
-  sentTo(await pin(essay, "zan", { off: "1" }));
+  sentTo(await pin(essay, "zak", { off: "1" }));
   assert.equal(posts.pinned().id, other);
-  sentTo(await pin(other, "zan", { off: "1" }));
+  sentTo(await pin(other, "zak", { off: "1" }));
   assert.equal(posts.pinned(), null);
   assert.equal(posts.centre().id, earlier.id);
-  const unpinned = await read("/", "zan");
+  const unpinned = await read("/", "zak");
   assert.doesNotMatch(unpinned, /is-pinned|ledger__pinned|>Unpin<|ledger--claims|>Claims</, "with none pinned there is no such table");
   // with none pinned, the piece the corpus is drawn around for want of one is the only row that offers it
   assert.match(unpinned, new RegExp(`<form method="post" action="/p/${earlier.id}/pin">[\\s\\S]*?<button class="link" type="submit">Pin</button>`));
   assert.equal(unpinned.match(/\/pin">/g).length, 1);
   sentTo(await pin(essay));
-  for (const id of [other, untitled]) sentTo(await post(`/p/${id}/delete`, "zan"));
-  const chosen = await read(`/p/${essay}`, "zan");
+  for (const id of [other, untitled]) sentTo(await post(`/p/${id}/delete`, "zak"));
+  const chosen = await read(`/p/${essay}`, "zak");
   // nothing on its page says that it is: it is where it stands on the corpus that says so
   assert.doesNotMatch(chosen, /At the centre of the corpus/);
   assert.doesNotMatch(chosen, offer);
@@ -1749,7 +1749,7 @@ test("the corpus is three sections on one page: the claims, which are the bullet
   assert.doesNotMatch(corpus, /graph__tools|data-zoom|>Fit<|>Arrange<|Show:/);
   assert.doesNotMatch(corpus, /href="\/write"|href="\/submit"|Submit to Selection|arrange=1|data-edit=|Everything here|class="lede"|class="key"|graph__tally|graph__how|in the canon/);
   // an admin's corpus is the same page, with the switch that turns Editor Mode on: nothing is added to or changed from here
-  const kept = await read("/corpus", "zan");
+  const kept = await read("/corpus", "zak");
   assert.match(
     kept,
     /<a class="switch" role="switch" aria-checked="false" href="\/corpus\?edit=1"\s*><span class="switch__track" aria-hidden="true"><span class="switch__knob"><\/span><\/span><span class="switch__name">Editor Mode<\/span><\/a\s*>/
@@ -1770,12 +1770,12 @@ test("the corpus is three sections on one page: the claims, which are the bullet
   const unseen = await publish({ title: "Not yet for anyone", body: "A draft.", status: "draft" });
   const lettered = await publish({ title: "Lettered in Editorial", body: "With a letter after its title.", hand: "b" });
   const hidden = await addWork({ title: "A work held back", creator: "Nobody Yet" });
-  sentTo(await post(`/p/${hidden}/published`, "zan", [["published", "0"]]));
+  sentTo(await post(`/p/${hidden}/published`, "zak", [["published", "0"]]));
   const read2 = await read("/corpus", "mira");
   assert.doesNotMatch(read2, /Not yet for anyone|A work held back|<sup|class="hand"/);
   assert.match(read2, new RegExp(`<a href="/p/${lettered}"\\s*>Lettered in Editorial</a`));
-  assert.doesNotMatch(await read("/corpus", "zan"), /Not yet for anyone|A work held back|<sup|class="hand"/, "nor on an admin's, outside Editor Mode");
-  for (const id of [unseen, lettered, hidden]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  assert.doesNotMatch(await read("/corpus", "zak"), /Not yet for anyone|A work held back|<sup|class="hand"/, "nor on an admin's, outside Editor Mode");
+  for (const id of [unseen, lettered, hidden]) sentTo(await post(`/p/${id}/delete`, "zak"));
 
   // around a work: the essay it leads in to, and what was written on it, with the lines between
   const around = await read(`/corpus?around=p${old}`, "mira");
@@ -1785,7 +1785,7 @@ test("the corpus is three sections on one page: the claims, which are the bullet
   assert.doesNotMatch(around, node(loose));
 
   // without the works there is nothing outside what is written
-  for (const id of [old, older, loose]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [old, older, loose]) sentTo(await post(`/p/${id}/delete`, "zak"));
   // and the centre, unpublished, gives way to the one before
   sentTo(await revise(essay, { title: "The essay of essays", body: "Withdrawn.", status: "draft" }));
   assert.equal(posts.centre().id, earlier.id);
@@ -1810,7 +1810,7 @@ test("in Editor Mode the admins arrange the corpus by hand, and a title stays wh
 
   // Editor Mode is turned on by a switch at the head of the corpus, which the admins have and nobody else is shown; asked for
   // by anyone else, the corpus is as everyone reads it, and nothing of it is theirs to do
-  assert.match(await read("/corpus", "zan"), /<a class="switch" role="switch" aria-checked="false" href="\/corpus\?edit=1"/);
+  assert.match(await read("/corpus", "zak"), /<a class="switch" role="switch" aria-checked="false" href="\/corpus\?edit=1"/);
   for (const path of ["/corpus", "/corpus?edit=1", "/corpus?arrange=1"])
     assert.doesNotMatch(await read(path, "mira"), /data-arrange|\/corpus\/arrange|Reset all|data-editing|Editor Mode|class="switch|data-graph-edit|\/corpus\/node|\/corpus\/claims/, path);
   assert.equal((await post("/corpus/arrange", "mira", { places: `p${work}:-300,120` })).status, 403);
@@ -1818,7 +1818,7 @@ test("in Editor Mode the admins arrange the corpus by hand, and a title stays wh
     assert.equal((await post("/corpus/arrange", "mira", { places: `p${work}:-300,120` })).status, 403);
     assert.doesNotMatch(await read("/corpus?edit=1", "mira"), /data-arrange|data-editing|Editor Mode/, "nor is it a sub-admin's");
   });
-  const arranging = await read("/corpus?edit=1&layer=apocrypha&mark=show-tell", "zan");
+  const arranging = await read("/corpus?edit=1&layer=apocrypha&mark=show-tell", "zak");
   // the switch is on, and leads back to the corpus as everyone reads it
   assert.match(arranging, /<div class="corpus corpus--whole corpus--editing" data-corpus data-editing>/);
   assert.match(arranging, /<a class="switch is-on" role="switch" aria-checked="true" href="\/corpus"/);
@@ -1826,7 +1826,7 @@ test("in Editor Mode the admins arrange the corpus by hand, and a title stays wh
   assert.equal(arranging.match(/<div\s+class="graph graph--whole"\s+data-graph\s+data-layer="foundations"\s+data-arrange\s+data-origin="[\d.]+ [\d.]+"\s+style="[^"]+"\s*>/g).length, 1);
   assert.match(arranging, /id="apocrypha"[\s\S]*Left to find its own place/);
   // (it is still found where the corpus was arranged from before)
-  assert.match(await read("/corpus?arrange=1", "zan"), /data-corpus data-editing>/);
+  assert.match(await read("/corpus?arrange=1", "zak"), /data-corpus data-editing>/);
   // what the layout is saved with stands at the foot of the drawing, to the right, the saving of it a small button as every
   // page's is; where each title is put and how each is shaped go together. What forgets every place is not the saving of
   // them, and says so. There are no buttons to zoom with
@@ -1847,25 +1847,25 @@ test("in Editor Mode the admins arrange the corpus by hand, and a title stays wh
 
   // where each is put is said from the essay at the centre; what cannot be read is refused, and nothing is moved by it
   for (const places of ["p1", `p${work}:1`, `p${work}:1e3,2`, `u${people.mira.id}:1,2`, `p${work}:1,2;`, `p${work}:123456,2`])
-    assert.equal((await post("/corpus/arrange", "zan", { places })).status, 400, places);
-  assert.equal((await post("/corpus/arrange", "zan", { places: `p${work}:-300,120` }, { csrf: false })).status, 403);
+    assert.equal((await post("/corpus/arrange", "zak", { places })).status, 400, places);
+  assert.equal((await post("/corpus/arrange", "zak", { places: `p${work}:-300,120` }, { csrf: false })).status, 403);
   assert.deepEqual((await placesFor())(work), before(work));
 
   // until it is saved the corpus everyone reads is as it was; saved, it is as it was set, and Editor Mode says so and stays on
-  assert.equal(sentTo(await post("/corpus/arrange", "zan", { places: `p${work}:-300.5,120 p${unseen}:10,10 p999999:1,1` })), "/corpus?edit=1&saved=1");
-  assert.match(await read("/corpus?edit=1&saved=1", "zan"), /<p class="notice[^"]*"[^>]*>Saved\. The corpus is now as you have set it\.<\/p>/);
-  assert.doesNotMatch(await read("/corpus?saved=1", "zan"), /The corpus is now as you have set it/);
+  assert.equal(sentTo(await post("/corpus/arrange", "zak", { places: `p${work}:-300.5,120 p${unseen}:10,10 p999999:1,1` })), "/corpus?edit=1&saved=1");
+  assert.match(await read("/corpus?edit=1&saved=1", "zak"), /<p class="notice[^"]*"[^>]*>Saved\. The corpus is now as you have set it\.<\/p>/);
+  assert.doesNotMatch(await read("/corpus?saved=1", "zak"), /The corpus is now as you have set it/);
   let now = await placesFor();
   assert.deepEqual(now(work), [-300.5, 120]);
   assert.deepEqual([posts.byId(unseen).corpus_x, posts.byId(unseen).corpus_y], [null, null], "what is not on the corpus has no place on it");
   // it stays there when the corpus grows, and can be put on either side
   const later = await addWork({ title: "Added after the arranging" });
   assert.deepEqual((await placesFor())(work), [-300.5, 120]);
-  sentTo(await post("/corpus/arrange", "zan", { places: `p${work}:420,-64.25` }));
+  sentTo(await post("/corpus/arrange", "zak", { places: `p${work}:420,-64.25` }));
   assert.ok((await placesFor())(work)[0] > 0, "it is where it was put");
   assert.deepEqual([posts.byId(work).corpus_x, posts.byId(work).corpus_y], [420, -64.25]);
   // and no further off than the sheet could be read at
-  sentTo(await post("/corpus/arrange", "zan", { places: `p${work}:-99999,99999` }));
+  sentTo(await post("/corpus/arrange", "zak", { places: `p${work}:-99999,99999` }));
   assert.deepEqual([posts.byId(work).corpus_x, posts.byId(work).corpus_y], [-4000, 4000]);
 
   // a title is shaped by how many letters go to a line of it. By itself a long one is broken as the drawing sees fit
@@ -1875,7 +1875,7 @@ test("in Editor Mode the admins arrange the corpus by hand, and a title stays wh
   const byItself = await linesOf(long);
   assert.ok(byItself.length > 1, "it is broken by itself");
   // the page asks how a title would be drawn at a width before anything is kept, and is told its lines and the room they take
-  const shape = async (query, who = "zan") => get(`/corpus/shape?${query}`, who);
+  const shape = async (query, who = "zak") => get(`/corpus/shape?${query}`, who);
   const narrow = await (await shape(`id=p${long}&w=12`)).json();
   assert.deepEqual(Object.keys(narrow), ["w", "longest", "hw", "up", "down", "drawn"]);
   assert.equal(narrow.w, 12);
@@ -1900,40 +1900,40 @@ test("in Editor Mode the admins arrange the corpus by hand, and a title stays wh
 
   // shapes are saved with places, and a title is drawn as it was shaped from then on, for everyone
   for (const shapes of ["p1", `p${long}:x`, `p${long}:12;`, `u${people.mira.id}:12`, `p${long}:1234`])
-    assert.equal((await post("/corpus/arrange", "zan", { places: "", shapes })).status, 400, shapes);
+    assert.equal((await post("/corpus/arrange", "zak", { places: "", shapes })).status, 400, shapes);
   // (what cannot be read keeps nothing, of either)
-  assert.equal((await post("/corpus/arrange", "zan", { places: `p${long}:50,50`, shapes: "nonsense" })).status, 400);
+  assert.equal((await post("/corpus/arrange", "zak", { places: `p${long}:50,50`, shapes: "nonsense" })).status, 400);
   assert.deepEqual([posts.byId(long).corpus_x, posts.byId(long).corpus_w], [null, null]);
   assert.equal((await post("/corpus/arrange", "mira", { shapes: `p${long}:12` })).status, 403);
-  assert.equal(sentTo(await post("/corpus/arrange", "zan", { places: `p${long}:-250,-90`, shapes: `p${long}:12 p${unseen}:9 p999999:9` })), "/corpus?edit=1&saved=1");
+  assert.equal(sentTo(await post("/corpus/arrange", "zak", { places: `p${long}:-250,-90`, shapes: `p${long}:12 p${unseen}:9 p999999:9` })), "/corpus?edit=1&saved=1");
   assert.deepEqual([posts.byId(long).corpus_x, posts.byId(long).corpus_y, posts.byId(long).corpus_w], [-250, -90, 12]);
   assert.equal(posts.byId(unseen).corpus_w, null);
   assert.deepEqual(await linesOf(long), narrowLines);
-  assert.match(await read("/corpus?arrange=1", "zan"), new RegExp(`data-id="p${long}"[^>]*data-wrap="12"`));
+  assert.match(await read("/corpus?arrange=1", "zak"), new RegExp(`data-id="p${long}"[^>]*data-wrap="12"`));
   // a place saved without a shape leaves the shape, and a shape of 0 lets the title go back to how it is broken by itself
-  sentTo(await post("/corpus/arrange", "zan", { places: `p${long}:-260,-90` }));
+  sentTo(await post("/corpus/arrange", "zak", { places: `p${long}:-260,-90` }));
   assert.equal(posts.byId(long).corpus_w, 12);
-  sentTo(await post("/corpus/arrange", "zan", { places: "", shapes: `p${long}:0` }));
+  sentTo(await post("/corpus/arrange", "zak", { places: "", shapes: `p${long}:0` }));
   assert.equal(posts.byId(long).corpus_w, null);
   assert.deepEqual(await linesOf(long), byItself);
-  sentTo(await post("/corpus/arrange", "zan", { shapes: `p${long}:20` }));
+  sentTo(await post("/corpus/arrange", "zak", { shapes: `p${long}:20` }));
 
   // begun again, every title goes back to where it would stand by itself, and to its own shape
-  assert.equal(sentTo(await post("/corpus/arrange", "zan", { reset: "1" })), "/corpus?edit=1");
+  assert.equal(sentTo(await post("/corpus/arrange", "zak", { reset: "1" })), "/corpus?edit=1");
   assert.deepEqual([posts.byId(work).corpus_x, posts.byId(work).corpus_y], [null, null]);
   assert.deepEqual([posts.byId(long).corpus_x, posts.byId(long).corpus_w], [null, null]);
   now = await placesFor();
   assert.notDeepEqual(now(work), [-4000, 4000], "it is found a place again, about the essay");
   assert.ok(Math.hypot(...now(work)) < 1500);
 
-  for (const id of [work, written, unseen, later, long]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [work, written, unseen, later, long]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("in Editor Mode a work is changed from its panel where it stands, the works that are not published are drawn, and the claims are typed over", async () => {
   const work = await addWork({ title: "Changed from its panel", creator: "Mary Ann Evans", medium: "Essay", link: "https://example.org/panel", body: "What was *noted* first.", text: "Its own text, kept whole." });
   const bare = await addWork({ title: "With nothing noted of it", creator: "Someone", medium: "Poem" });
   const held = await addWork({ title: "Held back from the map", creator: "Nobody Yet" });
-  sentTo(await post(`/p/${held}/published`, "zan", [["published", "0"]]));
+  sentTo(await post(`/p/${held}/published`, "zak", [["published", "0"]]));
   const written = await publish({ title: "Not a work at all", body: "Written here." });
   const drawn = (page, id) => page.match(new RegExp(`<a\\s+class="node [^"]*"\\s+href="/p/${id}"[\\s\\S]*?</a>`))?.[0];
 
@@ -1951,7 +1951,7 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
   assert.match(await read("/static/corpus.js", "mira"), /"Read piece"/);
 
   // in Editor Mode the panel of a work is a form: its title, its type, whether it is published, and its notes as they were typed
-  const editing = await read("/corpus?edit=1", "zan");
+  const editing = await read("/corpus?edit=1", "zak");
   const panel = (page, id) => page.match(new RegExp(`<template data-graph-edit="p${id}">([\\s\\S]*?)</template>`))?.[1];
   const form = panel(editing, work);
   assert.match(form, /^<form class="graph__edit" method="post" action="\/corpus\/node" data-node-form>/);
@@ -1968,7 +1968,7 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
   assert.match(drawn(editing, held), /^<a\s+class="node node--work[^"]* is-draft"/);
   assert.doesNotMatch(drawn(editing, work), /is-draft/);
   assert.match(panel(editing, held), /<input type="checkbox" name="published" value="1"\s*\/>/);
-  assert.equal(drawn(await read("/corpus", "zan"), held), undefined, "not even an admin, outside Editor Mode");
+  assert.equal(drawn(await read("/corpus", "zak"), held), undefined, "not even an admin, outside Editor Mode");
 
   // it is the admins' to save, of a work that is there, with a title
   const before = posts.byId(work);
@@ -1976,15 +1976,15 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
   const ticked = (fields, on) => [...Object.entries(fields), ["published", "0"], ...(on ? [["published", "1"]] : [])];
   assert.equal((await post("/corpus/node", "mira", ticked(said, true))).status, 403);
   await publishing("mira", async () => assert.equal((await post("/corpus/node", "mira", ticked(said, true))).status, 403));
-  assert.equal((await post("/corpus/node", "zan", ticked(said, true), { csrf: false })).status, 403);
-  assert.equal((await post("/corpus/node", "zan", ticked({ ...said, id: String(written) }, true))).status, 404);
-  assert.equal((await post("/corpus/node", "zan", ticked({ ...said, id: "999999" }, true))).status, 404);
-  assert.equal((await post("/corpus/node", "zan", ticked({ ...said, title: " " }, true))).status, 422);
+  assert.equal((await post("/corpus/node", "zak", ticked(said, true), { csrf: false })).status, 403);
+  assert.equal((await post("/corpus/node", "zak", ticked({ ...said, id: String(written) }, true))).status, 404);
+  assert.equal((await post("/corpus/node", "zak", ticked({ ...said, id: "999999" }, true))).status, 404);
+  assert.equal((await post("/corpus/node", "zak", ticked({ ...said, title: " " }, true))).status, 422);
   assert.deepEqual(posts.byId(work), before, "nothing was kept of any of those");
   assert.deepEqual(posts.byId(written).title, "Not a work at all");
 
   // saved without the script, it comes back to Editor Mode; what the panel does not ask stays as it is kept
-  assert.equal(sentTo(await post("/corpus/node", "zan", ticked(said, true))), "/corpus?edit=1");
+  assert.equal(sentTo(await post("/corpus/node", "zak", ticked(said, true))), "/corpus?edit=1");
   let now = posts.byId(work);
   assert.deepEqual([now.title, now.medium, now.body, now.status], ["Changed where it stands", "Paper", "Noted **again**.", "published"]);
   const untouched = ({ title: _title, medium: _medium, body: _body, updated_at: _at, revised_at: _revised, version: _version, ...rest }) => rest;
@@ -1996,8 +1996,8 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
     fetch(base + "/corpus/node", {
       method: "POST",
       redirect: "manual",
-      headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
-      body: new URLSearchParams([["_csrf", people.zan.csrf], ...fields]),
+      headers: { Origin: base, Cookie: people.zak.cookie, Accept: "application/json" },
+      body: new URLSearchParams([["_csrf", people.zak.csrf], ...fields]),
     });
   const answered = await quietly(ticked({ ...said, title: "Untyped and held back", medium: "", body: "" }, false));
   assert.equal(answered.status, 200);
@@ -2012,16 +2012,16 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
   assert.ok((await refused.json()).error);
   // taken off the corpus from its panel, it is no longer on the one everyone reads; and the script can ask how it is now drawn
   assert.equal(drawn(await read("/corpus", "mira"), work), undefined);
-  const shape = await get(`/corpus/shape?id=p${work}&w=0`, "zan");
+  const shape = await get(`/corpus/shape?id=p${work}&w=0`, "zak");
   assert.equal(shape.status, 200);
   assert.match((await shape.json()).drawn.replace(/<[^>]+>/g, " "), /Untyped\s+and\s+held\s+back/);
   // with no type said, a work is drawn as its title and nothing under it; it is on the corpus all the same once it is published
-  sentTo(await post("/corpus/node", "zan", ticked({ ...said, title: "Untyped, and on the map", medium: "", body: "" }, true)));
+  sentTo(await post("/corpus/node", "zak", ticked({ ...said, title: "Untyped, and on the map", medium: "", body: "" }, true)));
   const plain = drawn(await read("/corpus", "mira"), work);
   assert.match(plain, /<tspan class="node__title"[^>]*>[^<]+<\/tspan>(?:<tspan class="node__title"[^>]*>[^<]+<\/tspan>)*<\/text>/);
   assert.doesNotMatch(plain, /node__extent|node__fold/);
   // where it has notes and no type, the word that says so stands under the title by itself
-  sentTo(await post("/corpus/node", "zan", ticked({ ...said, title: "Untyped, and on the map", medium: "", body: "Noted." }, true)));
+  sentTo(await post("/corpus/node", "zak", ticked({ ...said, title: "Untyped, and on the map", medium: "", body: "Noted." }, true)));
   assert.match(drawn(await read("/corpus", "mira"), work), /<tspan class="node__fold" x="0"[^>]*>Notes ▾<\/tspan><\/text>/);
 
   // the claims: in Editor Mode the bullets of the Claims piece's text are typed over where they stand
@@ -2029,7 +2029,7 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
   const claimed = await publish({ title: "What is claimed here", body: "An opening line.\n\n- One thing\n- Another\n\nBetween the two.\n\n* A last thing\n\nThe end." });
   posts.pin(claimed);
   const claims = (page) => page.match(/<section class="corpus__section corpus__section--claims" id="claims"[^>]*>([\s\S]*?)<\/section>/)[1];
-  const typing = claims(await read("/corpus?edit=1", "zan"));
+  const typing = claims(await read("/corpus?edit=1", "zak"));
   assert.match(typing, new RegExp(`<form class="claims__form" id="p${claimed}" method="post" action="/corpus/claims" data-claims-form>`));
   assert.deepEqual([...typing.matchAll(/<textarea id="claims-\d+" name="claims"[^>]*data-claims>([^<]*)<\/textarea>/g)].map((found) => found[1]), ["- One thing\n- Another", "* A last thing"]);
   assert.match(typing, new RegExp(`<button class="button button--small" type="submit">Save claims</button>\\s*<a href="/p/${claimed}">Read the full text</a>`));
@@ -2043,14 +2043,14 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
   const typed = (first, last, at = posts.byId(claimed).updated_at) => [["base", at], ["claims", first], ["claims", last]];
   assert.equal((await post("/corpus/claims", "mira", typed("- Mine", "- Now"))).status, 403);
   await publishing("mira", async () => assert.equal((await post("/corpus/claims", "mira", typed("- Mine", "- Now"))).status, 403));
-  assert.equal((await post("/corpus/claims", "zan", typed("- Mine", "- Now"), { csrf: false })).status, 403);
+  assert.equal((await post("/corpus/claims", "zak", typed("- Mine", "- Now"), { csrf: false })).status, 403);
   // what was typed against a text that has changed since is not laid over it
-  assert.equal((await post("/corpus/claims", "zan", typed("- Late", "- Late", "2001-01-01T00:00:00.000Z"))).status, 409);
-  assert.equal((await post("/corpus/claims", "zan", [["base", posts.byId(claimed).updated_at], ["claims", "- Only one of the two"]])).status, 409);
+  assert.equal((await post("/corpus/claims", "zak", typed("- Late", "- Late", "2001-01-01T00:00:00.000Z"))).status, 409);
+  assert.equal((await post("/corpus/claims", "zak", [["base", posts.byId(claimed).updated_at], ["claims", "- Only one of the two"]])).status, 409);
   assert.equal(posts.byId(claimed).body, "An opening line.\n\n- One thing\n- Another\n\nBetween the two.\n\n* A last thing\n\nThe end.");
   // saved, those lines of the text are changed and no others; a line with no dash before it is given one
   const versions = revisions.list(claimed).length;
-  assert.equal(sentTo(await post("/corpus/claims", "zan", typed("- One thing, *reworded*\r\n  - and one under it\r\nA third, typed bare", "* A last thing"))), "/corpus?edit=1#claims");
+  assert.equal(sentTo(await post("/corpus/claims", "zak", typed("- One thing, *reworded*\r\n  - and one under it\r\nA third, typed bare", "* A last thing"))), "/corpus?edit=1#claims");
   assert.equal(
     posts.byId(claimed).body,
     "An opening line.\n\n- One thing, *reworded*\n  - and one under it\n- A third, typed bare\n\nBetween the two.\n\n* A last thing\n\nThe end."
@@ -2062,13 +2062,13 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
   );
   // saved again as it stands, nothing is changed and no wording is kept
   const kept = posts.byId(claimed);
-  sentTo(await post("/corpus/claims", "zan", typed("- One thing, *reworded*\n  - and one under it\n- A third, typed bare", "* A last thing")));
+  sentTo(await post("/corpus/claims", "zak", typed("- One thing, *reworded*\n  - and one under it\n- A third, typed bare", "* A last thing")));
   assert.deepEqual(posts.byId(claimed), kept);
   // a run that is emptied is taken out of the text, and the rest of the text stays
-  sentTo(await post("/corpus/claims", "zan", typed("- One thing, *reworded*", "")));
+  sentTo(await post("/corpus/claims", "zak", typed("- One thing, *reworded*", "")));
   assert.equal(posts.byId(claimed).body, "An opening line.\n\n- One thing, *reworded*\n\nBetween the two.\n\nThe end.");
   // the piece's own page and form have no box of claims: they are edited in its text
-  for (const path of [`/p/${claimed}`, `/p/${claimed}/edit`]) assert.doesNotMatch(await read(path, "zan"), /name="annotation"|<summary>Claims<\/summary>|post__claims/, path);
+  for (const path of [`/p/${claimed}`, `/p/${claimed}/edit`]) assert.doesNotMatch(await read(path, "zak"), /name="annotation"|<summary>Claims<\/summary>|post__claims/, path);
 
   // a text with no bullets has no claims to list; what was once kept as its claims, in a box of their own, stands in for them
   // until they are saved into the text, and is still kept after
@@ -2076,47 +2076,47 @@ test("in Editor Mode a work is changed from its panel where it stands, the works
   assert.match(claims(await read("/corpus", "mira")), /<ul class="claims">\s*<\/ul>/);
   posts.curate(claimed, { annotation: "The first, as it was kept\n- The second" });
   assert.match(claims(await read("/corpus", "mira")), /<ul class="claims">\s*<li>The first, as it was kept<\/li>\s*<li>The second<\/li>\s*<\/ul>/);
-  const borrowed = claims(await read("/corpus?edit=1", "zan"));
+  const borrowed = claims(await read("/corpus?edit=1", "zak"));
   assert.match(borrowed, /data-claims>- The first, as it was kept\n- The second<\/textarea>/);
   assert.match(borrowed, /Saving puts them into its text/);
-  sentTo(await post("/corpus/claims", "zan", [["base", posts.byId(claimed).updated_at], ["claims", "- The first, as it was kept\n- The second"]]));
+  sentTo(await post("/corpus/claims", "zak", [["base", posts.byId(claimed).updated_at], ["claims", "- The first, as it was kept\n- The second"]]));
   assert.equal(posts.byId(claimed).body, "No bullets in it at all.\n\n- The first, as it was kept\n- The second\n");
   assert.equal(posts.byId(claimed).annotation, "The first, as it was kept\n- The second", "what was kept is not taken away");
-  assert.doesNotMatch(claims(await read("/corpus?edit=1", "zan")), /Saving puts them into its text/);
+  assert.doesNotMatch(claims(await read("/corpus?edit=1", "zak")), /Saving puts them into its text/);
 
   // while the Claims piece is not published nobody is shown its claims but the admins in Editor Mode, who are told why;
   // and with none pinned there is nothing to type over
-  sentTo(await post(`/p/${claimed}/published`, "zan", [["published", "0"]]));
+  sentTo(await post(`/p/${claimed}/published`, "zak", [["published", "0"]]));
   assert.doesNotMatch(await read("/corpus", "mira"), /id="claims"/);
-  assert.doesNotMatch(await read("/corpus", "zan"), /id="claims"/);
-  assert.match(claims(await read("/corpus?edit=1", "zan")), /The Claims piece is not published, so nobody else is shown these yet\./);
+  assert.doesNotMatch(await read("/corpus", "zak"), /id="claims"/);
+  assert.match(claims(await read("/corpus?edit=1", "zak")), /The Claims piece is not published, so nobody else is shown these yet\./);
   posts.pin(null);
-  assert.equal((await post("/corpus/claims", "zan", [["base", ""], ["claims", "- Nothing to hold it"]])).status, 404);
-  assert.match(claims(await read("/corpus?edit=1", "zan")), /No piece is pinned as the Claims yet/);
+  assert.equal((await post("/corpus/claims", "zak", [["base", ""], ["claims", "- Nothing to hold it"]])).status, 404);
+  assert.match(claims(await read("/corpus?edit=1", "zak")), /No piece is pinned as the Claims yet/);
 
   if (was) posts.pin(was);
-  for (const id of [work, bare, held, written, claimed]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [work, bare, held, written, claimed]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("a piece written here is of the apocrypha until it is moved to the foundations, which is one way, asked about where it leaves anything behind, and loses nothing that is kept", async () => {
   // the form a piece is written with asks which category it is of, of those who edit: a Foundation, or of the Apocrypha, which
   // a new piece is. Said to be a Foundation before it is begun, it is a work to be added to them, and the page's script goes to
   // the form for that; and so does the form itself, sent without the script
-  const blank = await read("/write", "zan");
+  const blank = await read("/write", "zak");
   assert.match(
     blank,
     /<label for="layer">Category<\/label>\s*<select id="layer" name="layer" data-leads="\/submit">\s*<option value="foundations"\s*>Foundation<\/option>\s*<option value="apocrypha" selected>Apocrypha<\/option>\s*<\/select>/
   );
   assert.doesNotMatch(blank, />Layer</);
   // which takes the title that was typed with it, and nothing else
-  assert.match(await read("/submit?title=Typed%20before%20the%20layer%20was%20chosen", "zan"), /<input id="title" name="title" value="Typed before the layer was chosen" maxlength="200"/);
-  assert.match(await read("/submit?title=%3Cb%3E%22quoted%22", "zan"), /<input id="title" name="title" value="&lt;b&gt;&quot;quoted&quot;" maxlength="200"/);
-  assert.match(await read(`/submit?title=${"x".repeat(900)}`, "zan"), new RegExp(`<input id="title" name="title" value="x{200}" maxlength="200"`), "and no more of it than a title may be");
+  assert.match(await read("/submit?title=Typed%20before%20the%20layer%20was%20chosen", "zak"), /<input id="title" name="title" value="Typed before the layer was chosen" maxlength="200"/);
+  assert.match(await read("/submit?title=%3Cb%3E%22quoted%22", "zak"), /<input id="title" name="title" value="&lt;b&gt;&quot;quoted&quot;" maxlength="200"/);
+  assert.match(await read(`/submit?title=${"x".repeat(900)}`, "zak"), new RegExp(`<input id="title" name="title" value="x{200}" maxlength="200"`), "and no more of it than a title may be");
   const count = () => db.prepare("SELECT COUNT(*) AS n FROM posts").get().n;
   const rowIn = (page, id) => page.match(new RegExp(`<tr data-id="${id}"[^>]*>[\\s\\S]*?</tr>`))[0];
   const before = count();
-  assert.equal(sentTo(await post("/write", "zan", { status: "published", title: "Begun as a Foundation", body: "Typed first.", layer: "foundations" })), "/submit?title=Begun%20as%20a%20Foundation");
-  assert.equal(sentTo(await post("/write", "zan", { status: "published", title: "", body: "", layer: "foundations" })), "/submit");
+  assert.equal(sentTo(await post("/write", "zak", { status: "published", title: "Begun as a Foundation", body: "Typed first.", layer: "foundations" })), "/submit?title=Begun%20as%20a%20Foundation");
+  assert.equal(sentTo(await post("/write", "zak", { status: "published", title: "", body: "", layer: "foundations" })), "/submit");
   assert.equal(count(), before, "nothing is kept of a piece that was never one");
 
   const piece = await publish({ title: "A large piece that joins the foundations", body: "Written here, and stood among what it descends from.", hand: "b" });
@@ -2125,7 +2125,7 @@ test("a piece written here is of the apocrypha until it is moved to the foundati
   assert.deepEqual([piece, other, work].map((id) => posts.byId(id).layer), ["apocrypha", "apocrypha", "foundations"]);
 
   const tableOf = async (id) => {
-    const list = await read("/", "zan");
+    const list = await read("/", "zak");
     return [...list.matchAll(/<table class="members ledger ledger--(\w+)">[\s\S]*?<\/table>/g)].find((found) => found[0].includes(`<tr data-id="${id}"`))?.[1];
   };
   /* the sections of the corpus a title is in: drawn among the foundations, or listed among the apocrypha */
@@ -2138,7 +2138,7 @@ test("a piece written here is of the apocrypha until it is moved to the foundati
 
   // each row of the Apocrypha has the way to move it, for those who edit: a form of its own, which says what the move would
   // leave behind so that the script can ask first. A work has none, and nor has anyone who only writes
-  let list = await read("/", "zan");
+  let list = await read("/", "zak");
   assert.match(
     rowIn(list, piece),
     new RegExp(`<form class="ledger__moves" method="post" action="/p/${piece}/move" data-move data-name="A large piece that joins the foundations" data-leaves="its text and its superscript">[\\s\\S]*?<button class="link" type="submit" title="[^"]*It cannot be moved back\\.">Move to Foundations</button>\\s*</form>\\s*<a class="link" href="/p/${piece}/edit">Edit</a>`)
@@ -2151,47 +2151,47 @@ test("a piece written here is of the apocrypha until it is moved to the foundati
     assert.equal((await post(`/p/${mine}/move`, "mira", { sure: "1" })).status, 403);
     assert.equal((await get(`/p/${mine}/move`, "mira")).status, 403);
     assert.equal(posts.byId(mine).kind, "writing");
-    sentTo(await post(`/p/${mine}/delete`, "zan"));
+    sentTo(await post(`/p/${mine}/delete`, "zak"));
   });
   assert.equal((await post(`/p/${piece}/move`, "mira", { sure: "1" })).status, 403);
-  assert.equal((await post(`/p/${piece}/move`, "zan", { sure: "1" }, { csrf: false })).status, 403);
-  assert.match(await read("/static/scribe.js", "zan"), /data-move/);
+  assert.equal((await post(`/p/${piece}/move`, "zak", { sure: "1" }, { csrf: false })).status, 403);
+  assert.match(await read("/static/scribe.js", "zak"), /data-move/);
 
   // only a piece of the Apocrypha is moved: not a work, not a commentary, not the Claims, and not what is not there
-  const answer = sentTo(await post("/write", "zan", { status: "published", on: String(other), body: "An answer to it." }));
+  const answer = sentTo(await post("/write", "zak", { status: "published", on: String(other), body: "An answer to it." }));
   const commentary = Number(answer.match(/(\d+)$/)[1]);
   const pinnedBefore = posts.pinned()?.id ?? null;
   posts.pin(other);
   for (const id of [work, commentary, other]) {
-    assert.equal((await post(`/p/${id}/move`, "zan", { sure: "1" })).status, 422, String(id));
-    assert.equal((await get(`/p/${id}/move`, "zan")).status, 422, String(id));
+    assert.equal((await post(`/p/${id}/move`, "zak", { sure: "1" })).status, 422, String(id));
+    assert.equal((await get(`/p/${id}/move`, "zak")).status, 422, String(id));
   }
-  assert.doesNotMatch(rowIn(await read("/", "zan"), other), /Move to Foundations/, "the Claims are not offered it");
+  assert.doesNotMatch(rowIn(await read("/", "zak"), other), /Move to Foundations/, "the Claims are not offered it");
   // (nor from its form: what was typed is not lost by asking)
   const refused = await revise(other, { title: "A piece that stays where it is", body: "Of the apocrypha, still.", layer: "foundations" });
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /The Claims piece stays where it is[\s\S]*Of the apocrypha, still\./);
   assert.deepEqual([posts.byId(other).kind, posts.byId(other).layer, posts.byId(other).body], ["writing", "apocrypha", "Of the apocrypha."]);
   posts.pin(pinnedBefore);
-  assert.equal((await post("/p/999999/move", "zan", { sure: "1" })).status, 404);
+  assert.equal((await post("/p/999999/move", "zak", { sure: "1" })).status, 404);
 
   // a piece with a text or a superscript is asked about first. Without the script that is a page, which says what is left
   // behind and that there is no way back; nothing is moved by asking
   const was = posts.byId(piece);
-  const asked = await post(`/p/${piece}/move`, "zan");
+  const asked = await post(`/p/${piece}/move`, "zak");
   assert.equal(asked.status, 200);
   const asking = await asked.text();
   assert.match(asking, /<h1 class="page-title page-title--form">Move to Foundations<\/h1>/);
   assert.match(asking, new RegExp(`<form class="form" method="post" action="/p/${piece}/move">[\\s\\S]*?<input type="hidden" name="sure" value="1" />`));
   assert.match(asking, /Moving <strong>A large piece that joins the foundations<\/strong> to the Foundations discards its text and its superscript: Foundations hold a PDF or a link, not text\.[\s\S]*It cannot be moved back to Apocrypha\./);
   assert.match(asking, /<button class="button button--small" type="submit">Move to Foundations<\/button>\s*<a class="compose__cancel" href="\/">Cancel<\/a>/);
-  assert.match(await read(`/p/${piece}/move`, "zan"), /discards its text and its superscript/);
+  assert.match(await read(`/p/${piece}/move`, "zak"), /discards its text and its superscript/);
   assert.deepEqual(posts.byId(piece), was);
 
   // moved, it is a Foundation: a work, at the end of their table, with nothing yet said of whose it is, what type of thing, its
   // notes or where it is found
   const last = Math.max(...db.prepare("SELECT position FROM posts").all().map((each) => each.position));
-  assert.equal(sentTo(await post(`/p/${piece}/move`, "zan", { sure: "1" })), "/");
+  assert.equal(sentTo(await post(`/p/${piece}/move`, "zak", { sure: "1" })), "/");
   let now = posts.byId(piece);
   assert.deepEqual([now.kind, now.layer, now.position], ["work", "foundations", last + 1]);
   assert.deepEqual([now.creator, now.medium, now.link, now.more_links, now.body, now.work_text], [null, null, null, null, "", null]);
@@ -2201,7 +2201,7 @@ test("a piece written here is of the apocrypha until it is moved to the foundati
   assert.equal(now.hand, "b");
   assert.deepEqual([now.title, now.status, now.stage, now.author_id, now.created_at, now.published_at], [was.title, was.status, was.stage, was.author_id, was.created_at, was.published_at]);
   assert.ok(revisions.list(piece).some((version) => version.body === "Written here, and stood among what it descends from."), "and every wording it had is still kept");
-  list = await read("/", "zan");
+  list = await read("/", "zak");
   assert.equal(await tableOf(piece), "foundations");
   const foundations = list.match(/<table class="members ledger ledger--foundations">[\s\S]*?<\/table>/)[0];
   assert.equal([...foundations.matchAll(/<tr data-id="(\d+)"/g)].at(-1)[1], String(piece), "the last of them");
@@ -2219,46 +2219,46 @@ test("a piece written here is of the apocrypha until it is moved to the foundati
   const page = await read(`/p/${piece}`, "mira");
   assert.match(page, /post__title--work/);
   assert.doesNotMatch(page, /stood among what it descends from|class="hand"/);
-  const form = await read(`/p/${piece}/edit`, "zan");
+  const form = await read(`/p/${piece}/edit`, "zak");
   assert.match(form, /class="form compose compose--work"[\s\S]*?data-editor="w\d+"/);
   assert.match(form, /<input id="title" name="title" value="A large piece that joins the foundations"/);
   assert.match(form, /<input id="creator" name="creator" value=""/);
   assert.doesNotMatch(form, /stood among what it descends from|name="layer"/);
   // it is not moved again, nor back: a work stays where works are, whatever is sent with it
-  assert.equal((await post(`/p/${piece}/move`, "zan", { sure: "1" })).status, 422);
-  sentTo(await post(`/p/${piece}/edit`, "zan", { title: "A large piece that joins the foundations", layer: "apocrypha" }));
+  assert.equal((await post(`/p/${piece}/move`, "zak", { sure: "1" })).status, 422);
+  sentTo(await post(`/p/${piece}/edit`, "zak", { title: "A large piece that joins the foundations", layer: "apocrypha" }));
   assert.deepEqual([posts.byId(piece).kind, posts.byId(piece).layer], ["work", "foundations"]);
   // what is said of it afterwards does not touch what was put by
-  sentTo(await post(`/p/${piece}/edit`, "zan", { title: "A large piece that joins the foundations", creator: "Its Author", medium: "Essay", body: "Notes on it." }));
+  sentTo(await post(`/p/${piece}/edit`, "zak", { title: "A large piece that joins the foundations", creator: "Its Author", medium: "Essay", body: "Notes on it." }));
   now = posts.byId(piece);
   assert.deepEqual([now.creator, now.medium, now.body, now.text_before, now.hand], ["Its Author", "Essay", "Notes on it.", "Written here, and stood among what it descends from.", "b"]);
-  assert.doesNotMatch(rowIn(await read("/", "zan"), piece), /ledger__warn/);
+  assert.doesNotMatch(rowIn(await read("/", "zak"), piece), /ledger__warn/);
 
   // a piece with nothing to leave behind is moved without being asked about
   const empty = await publish({ title: "Only a title so far", body: "x", status: "draft" });
   db.prepare("UPDATE posts SET body = '' WHERE id = ?").run(empty);
-  assert.match(rowIn(await read("/", "zan"), empty), /data-leaves="">/);
-  assert.equal(sentTo(await post(`/p/${empty}/move`, "zan")), "/");
+  assert.match(rowIn(await read("/", "zak"), empty), /data-leaves="">/);
+  assert.equal(sentTo(await post(`/p/${empty}/move`, "zak")), "/");
   assert.deepEqual([posts.byId(empty).kind, posts.byId(empty).layer, posts.byId(empty).status, posts.byId(empty).text_before], ["work", "foundations", "draft", ""]);
   // (asked for by its address, it is asked about all the same, and told nothing is left behind)
   const quiet = await publish({ title: "Another with only a title", body: "x", status: "draft" });
   db.prepare("UPDATE posts SET body = '' WHERE id = ?").run(quiet);
-  assert.match(await read(`/p/${quiet}/move`, "zan"), /discards nothing/);
+  assert.match(await read(`/p/${quiet}/move`, "zak"), /discards nothing/);
 
   // from the form a piece is changed with: saying it is a Foundation saves what was typed as it stands, then asks about the
   // move, and goes on to the form the work is changed with; cancelled, it is the piece it was, with what was typed
-  const editing = await read(`/p/${other}/edit`, "zan");
+  const editing = await read(`/p/${other}/edit`, "zak");
   assert.match(editing, /<label for="layer">Category<\/label>\s*<select id="layer" name="layer"\s*>\s*<option value="foundations"\s*>Foundation<\/option>\s*<option value="apocrypha" selected>Apocrypha<\/option>/);
   assert.equal(sentTo(await revise(other, { title: "A piece that stays where it is", body: "Reworded before the move.", layer: "foundations" })), `/p/${other}/move?to=edit`);
   assert.deepEqual([posts.byId(other).kind, posts.byId(other).layer, posts.byId(other).body], ["writing", "apocrypha", "Reworded before the move."]);
-  const from = await read(`/p/${other}/move?to=edit`, "zan");
+  const from = await read(`/p/${other}/move?to=edit`, "zak");
   assert.match(from, new RegExp(`<input type="hidden" name="to" value="edit" />[\\s\\S]*discards its text:[\\s\\S]*<a class="compose__cancel" href="/p/${other}/edit">Cancel</a>`));
   // a form that says nothing of the category leaves it, and so does a word that is not one
   sentTo(await revise(other, { title: "A piece that stays where it is", body: "Reworded." }));
   sentTo(await revise(other, { title: "A piece that stays where it is", body: "Reworded.", layer: "nonsense" }));
   sentTo(await revise(other, { title: "A piece that stays where it is", body: "Reworded.", layer: "apocrypha" }));
   assert.deepEqual([posts.byId(other).kind, posts.byId(other).layer], ["writing", "apocrypha"]);
-  assert.equal(sentTo(await post(`/p/${other}/move`, "zan", { sure: "1", to: "edit" })), `/p/${other}/edit`);
+  assert.equal(sentTo(await post(`/p/${other}/move`, "zak", { sure: "1", to: "edit" })), `/p/${other}/edit`);
   assert.deepEqual([posts.byId(other).kind, posts.byId(other).text_before], ["work", "Reworded."]);
   assert.equal(posts.byId(commentary).parent_id, other, "what answered it still does");
 
@@ -2268,14 +2268,14 @@ test("a piece written here is of the apocrypha until it is moved to the foundati
   posts.curate(old, { layer: "foundations" });
   assert.equal(await tableOf(old), "foundations");
   assert.match(await read("/corpus", "mira"), new RegExp(`class="node node--article[^"]* node--found node--found-\\d[^"]*"\\s+href="/p/${old}"`));
-  assert.match(await read(`/p/${old}/edit`, "zan"), /<option value="foundations" selected>Foundation<\/option>/);
+  assert.match(await read(`/p/${old}/edit`, "zak"), /<option value="foundations" selected>Foundation<\/option>/);
   const kept = posts.byId(old);
   sentTo(await revise(old, { title: "Joined as it was, before", body: "Still a piece, with its text.", hand: "c", layer: "apocrypha" }));
   const back = posts.byId(old);
   assert.deepEqual([back.layer, back.kind, back.body, back.hand, back.status, back.position], ["apocrypha", "writing", kept.body, "c", kept.status, kept.position]);
   assert.equal(await tableOf(old), "apocrypha");
 
-  for (const id of [commentary, piece, other, work, empty, quiet, old]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [commentary, piece, other, work, empty, quiet, old]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 /* ---------------------------------------------------------------- the canon */
@@ -2291,7 +2291,7 @@ test("what the main admin publishes is the canon, which has a page of its own", 
   );
   const gloss = await publish({ on: String(answer), title: "The canon answers back", body: "By the main admin." });
 
-  assert.equal(users.main().id, people.zan.id, "the first admin is the main one until another is named");
+  assert.equal(users.main().id, people.zak.id, "the first admin is the main one until another is named");
   assert.equal(sentTo(await get("/canon")), "/login?next=%2Fcanon");
 
   // the page: for every member, with everything the main admin published and nothing else
@@ -2299,7 +2299,7 @@ test("what the main admin publishes is the canon, which has a page of its own", 
   assert.equal(response.status, 200);
   const page = await response.text();
   assert.match(page, /<a href="\/corpus" aria-current="true">Corpus<\/a>/, "it stands under the corpus in the menu");
-  assert.match(page, /<a href="\/m\/zan">Zan Huang<\/a>/);
+  assert.match(page, /<a href="\/m\/zak">Zak Hurst<\/a>/);
   for (const id of [article, short, gloss]) assert.match(page, new RegExp(`href="/p/${id}"`));
   assert.doesNotMatch(page, new RegExp(`href="/p/${draft}"`), "a draft is not in the canon");
   assert.doesNotMatch(page, /Not canon until it is published/);
@@ -2311,7 +2311,7 @@ test("what the main admin publishes is the canon, which has a page of its own", 
   assert.match(await read(`/p/${article}`, "mira"), CANON_TAG);
   assert.match(await read(`/p/${gloss}`, "mira"), CANON_TAG);
   assert.doesNotMatch(await read(`/p/${answer}`, "mira"), /tag--canon/);
-  assert.doesNotMatch(await read(`/p/${draft}`, "zan"), /tag--canon/);
+  assert.doesNotMatch(await read(`/p/${draft}`, "zak"), /tag--canon/);
 
   // what the main admin puts here for someone else, with a letter after its title to say so, is not the main admin's own
   const theirs = await publish({ title: "Put here for another", body: "By Bryce.", hand: "b" });
@@ -2319,11 +2319,11 @@ test("what the main admin publishes is the canon, which has a page of its own", 
   const lettered = await read(`/p/${theirs}`, "mira");
   assert.match(lettered, /<h1 class="post__title post__title--text">Put here for another<\/h1>/);
   assert.doesNotMatch(lettered, /class="hand"/);
-  assert.match(await read(`/p/${theirs}`, "zan"), /<h1 class="post__title post__title--text">Put here for another<sup class="hand">b<\/sup><\/h1>/);
-  assert.doesNotMatch(lettered, /tag--canon|Zan Huang/);
+  assert.match(await read(`/p/${theirs}`, "zak"), /<h1 class="post__title post__title--text">Put here for another<sup class="hand">b<\/sup><\/h1>/);
+  assert.doesNotMatch(lettered, /tag--canon|Zak Hurst/);
   assert.doesNotMatch(await read("/canon", "mira"), /Put here for another/);
-  assert.doesNotMatch(await read("/m/zan", "mira"), /Put here for another/);
-  assert.match(await read("/m/zan", "mira"), /A text of the canon/);
+  assert.doesNotMatch(await read("/m/zak", "mira"), /Put here for another/);
+  assert.match(await read("/m/zak", "mira"), /A text of the canon/);
 
   // on the corpus the canon is not set apart: what is written here is one list, whoever wrote it
   const graph = await read("/corpus", "tomas");
@@ -2335,11 +2335,11 @@ test("what the main admin publishes is the canon, which has a page of its own", 
   assert.match(about, new RegExp(`aria-label="A text of the canon — an article[ ·"]`));
   assert.doesNotMatch(about, /node--canon|node__halo|In the canon|an article by/);
   // where the members are drawn, around a piece, the main admin is said to be that
-  assert.match(await read(`/corpus?around=p${article}&show=people`, "tomas"), /aria-label="Zan Huang · Main admin, whose writing is the canon/);
+  assert.match(await read(`/corpus?around=p${article}&show=people`, "tomas"), /aria-label="Zak Hurst · Main admin, whose writing is the canon/);
 
   // a member's own page says who they are and what they wrote, and nothing of what they are here: not even of the main admin
-  assert.doesNotMatch(await read("/m/zan", "mira"), /Main admin/);
-  assert.doesNotMatch(await read("/m/mira", "zan"), /Main admin/);
+  assert.doesNotMatch(await read("/m/zak", "mira"), /Main admin/);
+  assert.doesNotMatch(await read("/m/mira", "zak"), /Main admin/);
 });
 
 test("there is one main admin, who alone can hand the canon on, and only to another admin", async () => {
@@ -2362,29 +2362,29 @@ test("there is one main admin, who alone can hand the canon on, and only to anot
 
   // the handing on is not offered where the members are listed, to the main admin or to anyone: it is done on purpose, from the
   // server or by asking for it outright. The list does not say who the main admin is
-  const list = await read("/invitations", "zan");
+  const list = await read("/invitations", "zak");
   assert.doesNotMatch(list, /Main admin|Make main admin|tag--canon|\/main"/);
   assert.doesNotMatch(await read("/invitations", "ines"), /\/main"/);
 
   // nobody else can do it, to anyone
   assert.equal((await post(main, "mira")).status, 403);
   assert.equal((await post(main, "ines")).status, 403);
-  assert.equal((await post(`/members/${people.zan.id}/main`, "ines")).status, 403);
-  assert.equal((await post(main, "zan", {}, { csrf: false })).status, 403);
+  assert.equal((await post(`/members/${people.zak.id}/main`, "ines")).status, 403);
+  assert.equal((await post(main, "zak", {}, { csrf: false })).status, 403);
   // and it goes to an admin or to no one
-  assert.equal((await post(`/members/${people.mira.id}/main`, "zan")).status, 400);
-  assert.equal((await post("/members/999999/main", "zan")).status, 404);
-  assert.equal(users.main().id, people.zan.id);
+  assert.equal((await post(`/members/${people.mira.id}/main`, "zak")).status, 400);
+  assert.equal((await post("/members/999999/main", "zak")).status, 404);
+  assert.equal(users.main().id, people.zak.id);
 
   // another admin cannot take the place by way of the main admin's password: the page the main admin's line is changed on does not offer it
-  assert.doesNotMatch(await read("/invitations", "ines"), new RegExp(`action="/members/${people.zan.id}/password"`));
-  assert.doesNotMatch(await read(`/members/${people.zan.id}/edit`, "ines"), /New password|\/password"/);
+  assert.doesNotMatch(await read("/invitations", "ines"), new RegExp(`action="/members/${people.zak.id}/password"`));
+  assert.doesNotMatch(await read(`/members/${people.zak.id}/edit`, "ines"), /New password|\/password"/);
   assert.match(await read(`/members/${people.mira.id}/edit`, "ines"), new RegExp(`action="/members/${people.mira.id}/password"`));
-  assert.equal((await post(`/members/${people.zan.id}/password`, "ines")).status, 400);
-  assert.equal((await get("/", "zan")).status, 200, "zan is still signed in");
+  assert.equal((await post(`/members/${people.zak.id}/password`, "ines")).status, 400);
+  assert.equal((await get("/", "zak")).status, 200, "zak is still signed in");
 
   // handed on: the canon is now what the new main admin wrote
-  assert.equal(sentTo(await post(main, "zan")), "/invitations");
+  assert.equal(sentTo(await post(main, "zak")), "/invitations");
   assert.equal(users.main().id, people.ines.id);
   const canon = await read("/canon", "mira");
   assert.match(canon, /Written by the second admin/);
@@ -2396,7 +2396,7 @@ test("there is one main admin, who alone can hand the canon on, and only to anot
   assert.equal(users.all().filter((each) => each.main).length, 1, "still exactly one");
 
   // the one who handed it on cannot take it back
-  assert.equal((await post(`/members/${people.zan.id}/main`, "zan")).status, 403);
+  assert.equal((await post(`/members/${people.zak.id}/main`, "zak")).status, 403);
   assert.equal(users.main().id, people.ines.id);
 
   // whoever runs the server can name the main admin from its command line: an admin, and no one else
@@ -2412,14 +2412,14 @@ test("there is one main admin, who alone can hand the canon on, and only to anot
   assert.equal(await name("mira"), 1);
   assert.equal(await name("nobody"), 1);
   assert.equal(users.main().id, people.ines.id);
-  assert.equal(await name("zan"), 0);
-  assert.equal(users.main().id, people.zan.id);
+  assert.equal(await name("zak"), 0);
+  assert.equal(users.main().id, people.zak.id);
   assert.match(await read(`/p/${his}`, "mira"), CANON_TAG);
 
   // if the one named is no longer an admin, the place falls to the admin who has been here longest
   users.setMain(people.mira.id);
-  assert.equal(users.main().id, people.zan.id);
-  users.setMain(people.zan.id);
+  assert.equal(users.main().id, people.zak.id);
+  users.setMain(people.zak.id);
 });
 
 /* --------------------------------------------------------------- typography */
@@ -2434,12 +2434,12 @@ test("quotation marks are set curled wherever a text is read, and kept as typed 
   assert.match(page, /e called it “the slow art” and it’s stuck\./);
   assert.match(page, /<code>&quot;this&quot;<\/code>/);
   // so is its name in the list of every piece, and on the page of what a search finds, which is cut from the text
-  assert.match(await read("/", "zan"), /<a href="\/p\/\d+" title="[^"]*"\s*>On “slowness”<\/a/);
+  assert.match(await read("/", "zak"), /<a href="\/p\/\d+" title="[^"]*"\s*>On “slowness”<\/a/);
   assert.match(await read("/search?q=slow+art", "mira"), /On “slowness”[\s\S]*?e called it “the <mark class="hit">slow<\/mark> <mark class="hit">art<\/mark>” and it’s stuck\./);
 
   // what is stored is what was typed, and that is what the editing box holds
   assert.equal(posts.byId(id).body, body);
-  const editing = await read(`/p/${id}/edit`, "zan");
+  const editing = await read(`/p/${id}/edit`, "zak");
   assert.match(editing, /value="On &quot;slowness&quot;"/);
   assert.match(editing, /<textarea[^>]*>He called it &quot;the slow art&quot; and it&#39;s stuck\./);
 
@@ -2497,7 +2497,7 @@ test("the menu is the corpus and preferences, and for those who keep the corpus 
 
   // whoever keeps the corpus has Editorial before those, and comes to it first; the main admin has the page that sends to the
   // chats elsewhere, and an admin the page of who is here and who is invited, each a place of its own
-  const his = await read("/", "zan");
+  const his = await read("/", "zak");
   assert.deepEqual(menu(his), [
     ["/", "Editorial"],
     ["/corpus", "Corpus"],
@@ -2522,18 +2522,18 @@ test("the menu is the corpus and preferences, and for those who keep the corpus 
 
   // a page that stands under a place says so, and the place's own page says it is that page
   wheel(await read("/account", "mira"), 'aria-current="page"');
-  assert.match(await read("/house", "zan"), /<a href="\/house" aria-current="page">House Management<\/a>/);
-  assert.match(await read("/house/map", "zan"), /<a href="\/house" aria-current="true">House Management<\/a>/);
-  assert.match(await read("/invitations", "zan"), /<a href="\/invitations" aria-current="page">Member Log<\/a>/);
-  assert.match(await read("/stream", "zan"), /<a href="\/stream" aria-current="page">Stream<\/a>/);
+  assert.match(await read("/house", "zak"), /<a href="\/house" aria-current="page">House Management<\/a>/);
+  assert.match(await read("/house/map", "zak"), /<a href="\/house" aria-current="true">House Management<\/a>/);
+  assert.match(await read("/invitations", "zak"), /<a href="\/invitations" aria-current="page">Member Log<\/a>/);
+  assert.match(await read("/stream", "zak"), /<a href="\/stream" aria-current="page">Stream<\/a>/);
   assert.match(await read("/outer", "mira"), /<a href="\/outer" aria-current="page">Outer Site<\/a>/);
   assert.match(await read("/outer/history", "mira"), /<a href="\/outer" aria-current="true">Outer Site<\/a>/);
-  assert.match(await read(`/members/${people.mira.id}/permissions`, "zan"), /<a href="\/invitations" aria-current="true">Member Log<\/a>/);
-  assert.match(await read("/write", "zan"), /<a href="\/" aria-current="true">Editorial<\/a>/);
+  assert.match(await read(`/members/${people.mira.id}/permissions`, "zak"), /<a href="\/invitations" aria-current="true">Member Log<\/a>/);
+  assert.match(await read("/write", "zak"), /<a href="\/" aria-current="true">Editorial<\/a>/);
   // where the chats were sent to from, before, leads to where they are sent to from now
-  assert.equal(sentTo(await get("/send", "zan")), "/stream");
+  assert.equal(sentTo(await get("/send", "zak")), "/stream");
   assert.match(await read("/canon", "mira"), /<a href="\/corpus" aria-current="true">Corpus<\/a>/);
-  assert.match(await read("/submit", "zan"), /<a href="\/corpus" aria-current="true">Corpus<\/a>/);
+  assert.match(await read("/submit", "zak"), /<a href="\/corpus" aria-current="true">Corpus<\/a>/);
 
   // every page stands between the vines of the landing page, which are pictures and say nothing
   for (const page of [hers, his, await read("/account", "mira")])
@@ -2557,7 +2557,7 @@ test("the menu is the corpus and preferences, and for those who keep the corpus 
 test("someone who is not signed in is shown nothing of the menu: no Editorial, Member Log, House Management, Stream, preferences or way out, and no page of the forum", async () => {
   const MENU = /masthead|href="\/"[^>]*>Editorial|Member Log|House Management|>Stream<|href="\/stream"|href="\/invitations"|href="\/house"|href="\/account"|action="\/logout"|Sign out|Preferences|Editor Mode|href="\/corpus/;
   // every page of the forum sends them to where it is signed in to, and comes back to what was asked for
-  for (const path of ["/", "/corpus", "/corpus?edit=1", "/corpus?around=p1", "/invitations", "/house", "/stream", "/account", "/write", "/submit", "/search?q=a", "/m/zan"])
+  for (const path of ["/", "/corpus", "/corpus?edit=1", "/corpus?around=p1", "/invitations", "/house", "/stream", "/account", "/write", "/submit", "/search?q=a", "/m/zak"])
     assert.equal(sentTo(await get(path)), path === "/" ? "/login" : `/login?next=${encodeURIComponent(path)}`, path);
   // and nothing is done for them
   for (const path of ["/corpus/arrange", "/corpus/node", "/corpus/claims", "/order", "/logout"]) {
@@ -2581,8 +2581,8 @@ test("someone who is not signed in is shown nothing of the menu: no Editorial, M
 
 test("there is no guide: nothing leads to one, and its address is no page", async () => {
   assert.equal((await get("/guide", "mira")).status, 404);
-  assert.equal((await get("/guide", "zan")).status, 404);
-  for (const [path, who] of [["/corpus", "mira"], ["/account", "mira"], ["/", "zan"], ["/invitations", "zan"], ["/submit", "tomas"]])
+  assert.equal((await get("/guide", "zak")).status, 404);
+  for (const [path, who] of [["/corpus", "mira"], ["/account", "mira"], ["/", "zak"], ["/invitations", "zak"], ["/submit", "tomas"]])
     assert.doesNotMatch(await read(path, who), /href="\/guide|>Guide</, path);
 });
 
@@ -2617,9 +2617,9 @@ test("a project is seen by those working on it, and by no other member", async (
   assert.equal(sentTo(await get(`/projects/${id}`)), `/login?next=%2Fprojects%2F${id}`);
 
   // an admin sees it, and is told that it is private
-  const list = await read("/projects", "zan");
+  const list = await read("/projects", "zak");
   assert.match(list, /Private projects of others[\s\S]*On the commons/);
-  assert.match(await read(`/projects/${id}`, "zan"), /as an admin you can do what its owner can/);
+  assert.match(await read(`/projects/${id}`, "zak"), /as an admin you can do what its owner can/);
 
   // its owner lists it as theirs
   assert.match(await read("/projects", "mira"), /Yours[\s\S]*On the commons[\s\S]*Private/);
@@ -2636,7 +2636,7 @@ test("the owner chooses who works on a project; they can leave, and only the own
   // someone working on it cannot change its settings, its people, or delete it
   assert.equal((await get(`/projects/${id}/settings`, "tomas")).status, 403);
   assert.equal((await post(`/projects/${id}/settings`, "tomas", { title: "Taken over", open: "1" })).status, 403);
-  assert.equal((await post(`/projects/${id}/people`, "tomas", { who: String(people.zan.id) })).status, 403);
+  assert.equal((await post(`/projects/${id}/people`, "tomas", { who: String(people.zak.id) })).status, 403);
   assert.equal((await post(`/projects/${id}/delete`, "tomas")).status, 403);
   assert.equal(projects.byId(id).title, "Chosen company");
 
@@ -2916,13 +2916,13 @@ test("a page taken out of a project is kept and can be put back; a deleted proje
 test("an admin can do in any project what its owner can", async () => {
   const project = await startProject("mira", { title: "Overseen" });
   const id = await addPage(project, "mira", { title: "Page", body: "Hers." });
-  sentTo(await savePage(id, "zan", { base: "1", title: "Page", body: "Hers, and the keeper's." }));
+  sentTo(await savePage(id, "zak", { base: "1", title: "Page", body: "Hers, and the keeper's." }));
   assert.equal(pages.byId(id).version, 2);
-  sentTo(await post(`/projects/${project}/people`, "zan", { who: String(people.tomas.id) }));
+  sentTo(await post(`/projects/${project}/people`, "zak", { who: String(people.tomas.id) }));
   assert.equal(projects.has(project, people.tomas.id), true);
-  sentTo(await post(`/projects/${project}/settings`, "zan", { title: "Overseen, renamed", open: "0" }));
+  sentTo(await post(`/projects/${project}/settings`, "zak", { title: "Overseen, renamed", open: "0" }));
   assert.equal(projects.byId(project).title, "Overseen, renamed");
-  sentTo(await post(`/projects/${project}/delete`, "zan"));
+  sentTo(await post(`/projects/${project}/delete`, "zak"));
   assert.equal(projects.byId(project), undefined);
 });
 
@@ -2974,7 +2974,7 @@ test("the common room is every member's, and the menu counts what has not been r
   assert.match(room, /class="say say--run"/);
   // he cannot remove hers; she and an admin can
   assert.doesNotMatch(room, new RegExp(`/m/${id}/remove`));
-  assert.match(await read(`/chat/${common}`, "zan"), new RegExp(`/m/${id}/remove`));
+  assert.match(await read(`/chat/${common}`, "zak"), new RegExp(`/m/${id}/remove`));
   // having looked, he has none of it unread
   assert.equal(await unreadShown("tomas"), before);
 
@@ -2999,8 +2999,8 @@ test("a conversation is between the members chosen for it, and shown to no one e
   // the same people always come back to the same one, whoever opens it
   assert.equal(await conversation("mira", "tomas"), room);
   assert.equal(await conversation("tomas", "mira"), room);
-  assert.notEqual(await conversation("mira", "tomas", "zan"), room);
-  assert.notEqual(await conversation("mira", "zan"), room);
+  assert.notEqual(await conversation("mira", "tomas", "zak"), room);
+  assert.notEqual(await conversation("mira", "zak"), room);
 
   const id = await sayIn(room, "mira", "Between ourselves.");
   assert.match(await read(`/chat/${room}`, "tomas"), /Between ourselves\./);
@@ -3008,12 +3008,12 @@ test("a conversation is between the members chosen for it, and shown to no one e
   assert.match(await read("/chat", "mira"), new RegExp(`href="/chat/${room}">Tomás Lindqvist</a>`));
 
   // an admin is no more in it than anyone else
-  assert.equal((await get(`/chat/${room}`, "zan")).status, 404);
-  assert.equal((await get(`/chat/${room}/stream`, "zan")).status, 404);
-  assert.equal((await post(`/chat/${room}`, "zan", { body: "Let me in." })).status, 404);
-  assert.equal((await post(`/chat/${room}/read`, "zan")).status, 404);
-  assert.equal((await post(`/chat/${room}/m/${id}/remove`, "zan")).status, 404);
-  assert.doesNotMatch(await read("/chat", "zan"), /Between ourselves/);
+  assert.equal((await get(`/chat/${room}`, "zak")).status, 404);
+  assert.equal((await get(`/chat/${room}/stream`, "zak")).status, 404);
+  assert.equal((await post(`/chat/${room}`, "zak", { body: "Let me in." })).status, 404);
+  assert.equal((await post(`/chat/${room}/read`, "zak")).status, 404);
+  assert.equal((await post(`/chat/${room}/m/${id}/remove`, "zak")).status, 404);
+  assert.doesNotMatch(await read("/chat", "zak"), /Between ourselves/);
   assert.equal(messages.byId(id).removed_at, null);
 
   // it needs someone to be with, who is a member
@@ -3029,7 +3029,7 @@ test("a message is removed by whoever wrote it, or by an admin", async () => {
 
   assert.equal((await post(`/chat/${common}/m/${hers}/remove`, "tomas")).status, 403);
   assert.equal(sentTo(await post(`/chat/${common}/m/${hers}/remove`, "mira")), `/chat/${common}#m${hers}`);
-  sentTo(await post(`/chat/${common}/m/${his}/remove`, "zan"));
+  sentTo(await post(`/chat/${common}/m/${his}/remove`, "zak"));
   const room = await read(`/chat/${common}`, "tomas");
   assert.doesNotMatch(room, /Said in haste|Said at leisure/);
   assert.match(room, /A message was removed\./);
@@ -3061,7 +3061,7 @@ test("each project has a room for those working on it, where what is done is not
   await sayIn(room, "tomas", "Shall we add a second item?");
   assert.match(await read(`/chat/${room}`, "mira"), /Shall we add a second item\?/);
   // an admin may look in; a member who is only reading the project may not
-  assert.equal((await get(`/chat/${room}`, "zan")).status, 200);
+  assert.equal((await get(`/chat/${room}`, "zak")).status, 200);
   sentTo(await post(`/projects/${project}/people/${people.tomas.id}/remove`, "mira"));
   assert.equal((await get(`/pages/${id}`, "tomas")).status, 200);
   assert.equal((await get(`/chat/${room}`, "tomas")).status, 404);
@@ -3095,7 +3095,7 @@ test("messages can be shown beside any page: the list and a room come as parts a
   // looking back at earlier messages is a page of its own, and so is everything for someone not signed in
   assert.match(await read(`/chat/${room}?part=1&before=999999`, "tomas"), /<html/);
   assert.equal(sentTo(await get("/chat?part=1")), "/login?next=%2Fchat%3Fpart%3D1");
-  assert.equal((await get(`/chat/${room}?part=1`, "zan")).status, 404);
+  assert.equal((await get(`/chat/${room}?part=1`, "zak")).status, 404);
 
   // a conversation begun from a page is answered with where it is, for the page to open beside itself
   const begun = await fetch(base + "/chat", {
@@ -3151,7 +3151,7 @@ test("a project's conversation is on the project's page, for those working on it
   const reader = await read(`/projects/${apart}`, "tomas");
   assert.match(reader, /Read, not worked on/);
   assert.doesNotMatch(reader, /id="conversation"|A note to myself/);
-  assert.match(await read(`/projects/${project}`, "zan"), /data-talking="project" data-unread="0"/);
+  assert.match(await read(`/projects/${project}`, "zak"), /data-talking="project" data-unread="0"/);
   // the old way to it still leads there
   assert.equal(sentTo(await get(`/projects/${project}/talk`, "tomas")), `/chat/${room}`);
 });
@@ -3166,7 +3166,7 @@ test("the projects have their place at the head of the journal", async () => {
   assert.match(shelf, /<a href="\/projects">All projects<\/a>\s*<a href="\/projects\/new">Start one<\/a>/);
   sentTo(await grant("tomas", []));
   // a private project of someone else's is not named to those who are not working on it
-  const [, hers] = (await read("/", "zan")).match(/<nav class="shelf" aria-labelledby="shelf-title">([\s\S]*?)<\/nav>/);
+  const [, hers] = (await read("/", "zak")).match(/<nav class="shelf" aria-labelledby="shelf-title">([\s\S]*?)<\/nav>/);
   assert.doesNotMatch(hers, /On the shelf/);
   // the list of them all is still a page, for every member, and a project leads back to it
   assert.equal((await get("/projects", "tomas")).status, 200);
@@ -3401,12 +3401,12 @@ test("a device that asks is told of messages and tags, sealed so that only it ca
   );
   // and so is one in a post, once: saving the post again does not say it again
   from = pushed.length;
-  const tagging = await publish({ title: "For Tomás", body: "This one is for @tomas." }, "zan");
+  const tagging = await publish({ title: "For Tomás", body: "This one is for @tomas." }, "zak");
   sentTo(await revise(tagging, { title: "For Tomás", body: "This one is for @tomas. Reworded." }));
   await pause(150);
   assert.deepEqual(
     toldTo("/send/tomas-phone", phone, from).map((each) => [each.title, each.body, each.url]),
-    [["Zan Huang tagged you", "in For Tomás", `/p/${tagging}`]]
+    [["Zak Hurst tagged you", "in For Tomás", `/p/${tagging}`]]
   );
 
   // what he is told of is his to choose, for all his devices: here tags only, and without the words
@@ -3558,16 +3558,16 @@ test("a page that is open on a room is sent what is said there as it is said", a
 });
 
 test("a long conversation shows its latest messages, and leads back to the earlier ones", async () => {
-  const room = await conversation("tomas", "zan");
+  const room = await conversation("tomas", "zak");
   for (let i = 1; i <= 64; i++) messages.create({ roomId: room, userId: people.tomas.id, body: `Message number ${i}.` });
-  const latest = await read(`/chat/${room}`, "zan");
+  const latest = await read(`/chat/${room}`, "zak");
   assert.match(latest, /Message number 64\./);
   assert.match(latest, /Message number 5\./);
   assert.doesNotMatch(latest, /Message number 4\./);
   const back = latest.match(new RegExp(`href="(/chat/${room}\\?before=\\d+)">Earlier messages`));
   assert.ok(back, "there is a way back to earlier messages");
 
-  const earlier = await read(back[1], "zan");
+  const earlier = await read(back[1], "zak");
   assert.match(earlier, /Message number 1\./);
   assert.match(earlier, /Message number 4\./);
   assert.doesNotMatch(earlier, /Message number 5\./);
@@ -3732,7 +3732,7 @@ test("the pages are paper for a member until they choose the night, and the door
 
 test("preferences are the lighting of the pages, the screen name, the password and what a member is told of", async () => {
   assert.equal(sentTo(await get("/account")), "/login?next=%2Faccount");
-  for (const who of ["mira", "zan"]) {
+  for (const who of ["mira", "zak"]) {
     const page = await read("/account", who);
     assert.match(page, /<title>Preferences · Gesserit<\/title>/);
     assert.match(page, /<h1 class="page-title page-title--preferences">Preferences<\/h1>/);
@@ -3779,9 +3779,9 @@ test("preferences are the lighting of the pages, the screen name, the password a
 });
 
 test("the members stand in the order an admin puts them in, with the main admin pinned first", async () => {
-  const rows = async (who = "zan") => [...(await read("/invitations", who)).split('id="invited"')[0].matchAll(/<tr data-id="(\d+)"/g)].map((found) => Number(found[1]));
+  const rows = async (who = "zak") => [...(await read("/invitations", who)).split('id="invited"')[0].matchAll(/<tr data-id="(\d+)"/g)].map((found) => Number(found[1]));
   const main = users.main();
-  const list = await read("/invitations", "zan");
+  const list = await read("/invitations", "zak");
   // the main admin stands first, in a body of their own outside the order of the rest, with a pin where the others have a handle;
   // nobody is pinned or unpinned from here
   assert.match(list, new RegExp(`<tbody class="ledger__pinned"><tr data-id="${main.id}"`));
@@ -3800,7 +3800,7 @@ test("the members stand in the order an admin puts them in, with the main admin 
   // the rest are put in whatever order an admin says, and stay in it
   const before = (await rows()).slice(1);
   assert.ok(before.length >= 2);
-  const arrange = (ids, who = "zan", how) => post("/members/order", who, { ids: ids.join(" ") }, how);
+  const arrange = (ids, who = "zak", how) => post("/members/order", who, { ids: ids.join(" ") }, how);
   const turned = [...before].reverse();
   assert.equal(sentTo(await arrange(turned)), "/invitations");
   assert.deepEqual(await rows(), [main.id, ...turned]);
@@ -3811,8 +3811,8 @@ test("the members stand in the order an admin puts them in, with the main admin 
   const quiet = await fetch(base + "/members/order", {
     method: "POST",
     redirect: "manual",
-    headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
-    body: new URLSearchParams({ _csrf: people.zan.csrf, ids: turned.join(" ") }),
+    headers: { Origin: base, Cookie: people.zak.cookie, Accept: "application/json" },
+    body: new URLSearchParams({ _csrf: people.zak.csrf, ids: turned.join(" ") }),
   });
   assert.deepEqual([quiet.status, await quiet.json()], [200, { ok: true }]);
   assert.deepEqual(await rows(), [main.id, ...turned]);
@@ -3827,7 +3827,7 @@ test("the members stand in the order an admin puts them in, with the main admin 
 
   // it is the admins' to do, and takes the ids of members and nothing else
   assert.equal((await arrange(before, "mira")).status, 403);
-  assert.equal((await arrange(before, "zan", { csrf: false })).status, 403);
+  assert.equal((await arrange(before, "zak", { csrf: false })).status, 403);
   for (const ids of [[], ["x"], [before[0], before[0]], ["1;drop"], ["-1"]]) assert.equal((await arrange(ids)).status, 400, String(ids));
   assert.deepEqual(await rows(), [main.id, una.id, ...before]);
   // a sub-admin who manages the members sees them in that order, and is given nothing to move them with
@@ -3877,12 +3877,12 @@ test("a member chooses the screen name they sign in with and are tagged by, and 
 
   // an admin has the way to change a member's name and screen name from the list, and nobody else has
   const edit = `/members/${nell.id}/edit`;
-  assert.match(await read("/invitations", "zan"), new RegExp(`<a class="link" href="${edit}">Edit</a>`));
+  assert.match(await read("/invitations", "zak"), new RegExp(`<a class="link" href="${edit}">Edit</a>`));
   for (const who of ["mira", "nell"]) {
     assert.equal((await get(edit, who)).status, 403, who);
     assert.equal((await post(edit, who, { name: "Mine", username: "mine" })).status, 403, who);
   }
-  const form = await read(edit, "zan");
+  const form = await read(edit, "zak");
   assert.match(form, /<a href="\/invitations" aria-current="true">Member Log<\/a>/);
   assert.match(form, /<h1 class="page-title">Nell Ashby<\/h1>/);
   assert.match(form, /<input id="name" name="name" value="Nell Ashby"/);
@@ -3898,32 +3898,32 @@ test("a member chooses the screen name they sign in with and are tagged by, and 
     [{ name: "Nell Ashby", username: "tomas" }, /That screen name is taken/],
     [{ name: "Nell Ashby", username: "no spaces" }, /A screen name is 2 to 32 letters/],
   ]) {
-    const refused = await post(edit, "zan", fields);
+    const refused = await post(edit, "zak", fields);
     assert.equal(refused.status, 422);
     assert.match(await refused.text(), said);
   }
-  assert.equal(sentTo(await post(edit, "zan", { name: "Eleanor  Ashby", username: "ReverendNell" })), "/invitations?done=saved");
+  assert.equal(sentTo(await post(edit, "zak", { name: "Eleanor  Ashby", username: "ReverendNell" })), "/invitations?done=saved");
   assert.deepEqual([users.byId(nell.id).name, users.byId(nell.id).username], ["Eleanor Ashby", "ReverendNell"]);
-  assert.match(await read("/invitations", "zan"), /<strong><a href="\/m\/ReverendNell">Eleanor Ashby<\/a><\/strong/);
+  assert.match(await read("/invitations", "zak"), /<strong><a href="\/m\/ReverendNell">Eleanor Ashby<\/a><\/strong/);
   assert.equal((await get("/account", "nell")).status, 200, "she is still signed in");
-  assert.equal((await get("/members/999999/edit", "zan")).status, 404);
+  assert.equal((await get("/members/999999/edit", "zak")).status, 404);
 
   // their role is chosen there too, from those there are, or typed as a new one; a form that says nothing of it leaves it
   const fields = { name: "Eleanor Ashby", username: "ReverendNell" };
-  assert.equal(sentTo(await post(edit, "zan", { ...fields, role: "Reverend Mother" })), "/invitations?done=saved");
+  assert.equal(sentTo(await post(edit, "zak", { ...fields, role: "Reverend Mother" })), "/invitations?done=saved");
   assert.equal(users.byId(nell.id).title, "Reverend Mother");
-  assert.match(await read(edit, "zan"), /<option value="Reverend Mother" selected>Reverend Mother<\/option>/);
-  sentTo(await post(edit, "zan", fields));
+  assert.match(await read(edit, "zak"), /<option value="Reverend Mother" selected>Reverend Mother<\/option>/);
+  sentTo(await post(edit, "zak", fields));
   assert.equal(users.byId(nell.id).title, "Reverend Mother", "a form that does not ask leaves it");
-  sentTo(await post(edit, "zan", { ...fields, role: "+", new_role: "" }));
+  sentTo(await post(edit, "zak", { ...fields, role: "+", new_role: "" }));
   assert.equal(users.byId(nell.id).title, "Reverend Mother", "and so does a new role that was never typed");
-  sentTo(await post(edit, "zan", { ...fields, role: "+", new_role: "Keeper of the Lamp" }));
+  sentTo(await post(edit, "zak", { ...fields, role: "+", new_role: "Keeper of the Lamp" }));
   assert.equal(users.byId(nell.id).title, "Keeper of the Lamp");
-  assert.match(await read("/invitations", "zan"), /<option value="Keeper of the Lamp"/, "a role someone holds is offered from then on");
-  sentTo(await post(edit, "zan", { ...fields, role: "" }));
+  assert.match(await read("/invitations", "zak"), /<option value="Keeper of the Lamp"/, "a role someone holds is offered from then on");
+  sentTo(await post(edit, "zak", { ...fields, role: "" }));
   assert.equal(users.byId(nell.id).title, null, "and it can be taken away");
   // what is the matter with one thing keeps the rest from being saved
-  assert.equal((await post(edit, "zan", { name: " ", username: "ReverendNell", role: "Reverend Mother" })).status, 422);
+  assert.equal((await post(edit, "zak", { name: " ", username: "ReverendNell", role: "Reverend Mother" })).status, 422);
   assert.equal(users.byId(nell.id).title, null);
 
   // another admin may change anyone's line, the main admin's among them and their own; what makes someone the main admin is not on it
@@ -3939,30 +3939,30 @@ test("a member chooses the screen name they sign in with and are tagged by, and 
   assert.equal(sentTo(await post(`/members/${nell.id}/edit`, "orla", { name: "Nell Ashby", username: "nell" })), "/invitations?done=saved");
 
   // what the admins note of her is the last and largest thing on the page: kept as it was typed, for the admins alone
-  assert.match(await read(edit, "zan"), /<label for="notes">Notes<\/label>\s*<textarea class="sheet-form__notes" id="notes" name="notes" rows="5" maxlength="20000"><\/textarea>/);
+  assert.match(await read(edit, "zak"), /<label for="notes">Notes<\/label>\s*<textarea class="sheet-form__notes" id="notes" name="notes" rows="5" maxlength="20000"><\/textarea>/);
   const line = { name: "Nell Ashby", username: "nell" };
   const noted = "Came by way of the reading group.\n\nAsks after <the> second essay & its sources.";
-  assert.equal(sentTo(await post(edit, "zan", { ...line, notes: `  ${noted}\n` })), "/invitations?done=saved");
+  assert.equal(sentTo(await post(edit, "zak", { ...line, notes: `  ${noted}\n` })), "/invitations?done=saved");
   assert.equal(users.notes(nell.id), noted);
   assert.match(await read(edit, "orla"), /name="notes" rows="5" maxlength="20000">Came by way of the reading group\.\n\nAsks after &lt;the&gt; second essay &amp; its sources\.<\/textarea>/);
   // a form that says nothing of them leaves them as they are, as does anything else that changes her line
-  sentTo(await post(edit, "zan", { ...line, role: "Reverend Mother" }));
+  sentTo(await post(edit, "zak", { ...line, role: "Reverend Mother" }));
   assert.equal(users.notes(nell.id), noted);
   // too long, they are not kept, and what was typed is given back to be cut
-  const long = await post(edit, "zan", { ...line, notes: "n".repeat(20001) });
+  const long = await post(edit, "zak", { ...line, notes: "n".repeat(20001) });
   assert.equal(long.status, 422);
   assert.match(await long.text(), /Keep the notes under 20000 characters\./);
   assert.equal(users.notes(nell.id), noted);
   // they are nowhere but on that page: not in the log, not on her profile, not on her own preferences
-  for (const [path, who] of [["/invitations", "zan"], ["/m/nell", "zan"], ["/m/nell", "mira"], ["/account", "nell"]])
+  for (const [path, who] of [["/invitations", "zak"], ["/m/nell", "zak"], ["/m/nell", "mira"], ["/account", "nell"]])
     assert.doesNotMatch(await read(path, who), /reading group/, `${path} as ${who}`);
   // emptied, nothing is noted
-  sentTo(await post(edit, "zan", { ...line, notes: "" }));
+  sentTo(await post(edit, "zak", { ...line, notes: "" }));
   assert.equal(users.notes(nell.id), "");
 
   // her screen name is also typed over where it stands in the log, and saved as it is left: the answer says what is shown
   // from then on, or what is the matter, in which case nothing is changed
-  const cell = (path, fields, who = "zan") =>
+  const cell = (path, fields, who = "zak") =>
     fetch(base + path, {
       method: "POST",
       headers: { Origin: base, Cookie: people[who].cookie, Accept: "application/json" },
@@ -4025,11 +4025,11 @@ test("a search finds what the member asking could read anyway, and nothing else"
   const find = async (q, who = "tomas") => read(`/search?q=${encodeURIComponent(q)}`, who);
   assert.equal(sentTo(await get("/search?q=quince")), "/login?next=%2Fsearch%3Fq%3Dquince");
   // the box to search from is on the page the corpus is kept from; what it finds is any member's to ask for
-  assert.match(await read("/", "zan"), /<form class="search" action="\/search" method="get" role="search">/);
+  assert.match(await read("/", "zak"), /<form class="search" action="\/search" method="get" role="search">/);
 
   const article = await publish({ title: "On the quince", body: "A hard fruit, and *fragrant*; the medlar is softer. It costs 100% more." });
   const other = await publish({ title: "Orchards", body: "Where the Quince grows beside the pear, and the wall is warm." });
-  const draft = Number(sentTo(await post("/write", "zan", { status: "draft", title: "Quince, unfinished", body: "Not yet." })).match(/\d+/)[0]);
+  const draft = Number(sentTo(await post("/write", "zak", { status: "draft", title: "Quince, unfinished", body: "Not yet." })).match(/\d+/)[0]);
   const kept = noteId(sentTo(await post(`/p/${article}/notes`, "mira", { body: "My grandmother made quince paste." })));
   const gone = noteId(sentTo(await post(`/p/${article}/notes`, "mira", { body: "A quince remark I regret." })));
   sentTo(await post(`/notes/${gone}/remove`, "mira"));
@@ -4056,7 +4056,7 @@ test("a search finds what the member asking could read anyway, and nothing else"
 
   // those working on a project find its pages, and so does an admin; even an admin finds no one's draft
   assert.match(await find("quince", "mira"), new RegExp(`href="/pages/${hidden}">Quince, medicinal</a>`));
-  const forAdmin = await find("quince", "zan");
+  const forAdmin = await find("quince", "zak");
   assert.match(forAdmin, /Quince, medicinal/);
   assert.doesNotMatch(forAdmin, /unfinished/);
 
@@ -4082,7 +4082,7 @@ test("a search finds what the member asking could read anyway, and nothing else"
 /* --------------------------------------------------------------- sub-admins */
 
 /** an admin ticks what a member is to be able to do, as the page for it would send it */
-const grant = (who, keys, by = "zan") =>
+const grant = (who, keys, by = "zak") =>
   post(`/members/${people[who].id}/permissions`, by, keys.map((key) => ["can", key]));
 
 test("an admin makes a member a sub-admin by choosing what they may do, and can take it back", async () => {
@@ -4090,28 +4090,28 @@ test("an admin makes a member a sub-admin by choosing what they may do, and can 
   const path = `/members/${petra.id}/permissions`;
 
   // the page that offers it is an admin's; nothing is ticked for a member
-  const offered = await read(path, "zan");
+  const offered = await read(path, "zak");
   assert.match(offered, /What Petra Vance may do/);
   for (const key of ["write", "edit", "moderate", "members", "projects"])
     assert.match(offered, new RegExp(`<input type="checkbox" name="can" value="${key}"\\s*/>`));
   assert.equal((await get(path, "mira")).status, 403);
   assert.equal((await get(path, "petra")).status, 403);
-  assert.match(await read("/invitations", "zan"), new RegExp(`<a class="link" href="${path}">Make sub-admin</a>`));
+  assert.match(await read("/invitations", "zak"), new RegExp(`<a class="link" href="${path}">Make sub-admin</a>`));
 
   // nobody but an admin gives it, not even to themselves, and not without the page's token
   assert.equal((await grant("petra", ["write"], "mira")).status, 403);
   assert.equal((await grant("petra", ["write", "edit", "moderate", "members", "projects"], "petra")).status, 403);
-  assert.equal((await post(path, "zan", { can: "write" }, { csrf: false })).status, 403);
+  assert.equal((await post(path, "zak", { can: "write" }, { csrf: false })).status, 403);
   assert.equal(users.byId(petra.id).permissions, "");
 
   // what is ticked is what she has; what is not a permission is passed over
   assert.equal(sentTo(await grant("petra", ["moderate", "write", "crown", "admin"])), `/invitations?changed=${petra.id}`);
   assert.equal(users.byId(petra.id).permissions, "write moderate");
-  const list = await read(`/invitations?changed=${petra.id}`, "zan");
+  const list = await read(`/invitations?changed=${petra.id}`, "zak");
   assert.match(list, /Petra Vance is a sub-admin, and can now: write, moderate\./);
   assert.match(list, /<span class="members__can">Sub-admin · Write · Moderate<\/span>/);
   assert.match(list, new RegExp(`<a class="link" href="${path}">Permissions</a>`));
-  assert.match(await read(path, "zan"), /name="can" value="write" checked \/>[\s\S]*name="can" value="edit"\s*\/>[\s\S]*name="can" value="moderate" checked \/>/);
+  assert.match(await read(path, "zak"), /name="can" value="write" checked \/>[\s\S]*name="can" value="edit"\s*\/>[\s\S]*name="can" value="moderate" checked \/>/);
 
   // it holds from her next page, without signing in again: she has the page the corpus is kept from, and its place in the menu
   const hers = await read("/", "petra");
@@ -4125,9 +4125,9 @@ test("an admin makes a member a sub-admin by choosing what they may do, and can 
   // an admin has no need of it, nobody chooses their own, and there must be someone to give it to
   const hale = await newcomer("hale", "Hale Whitlow", "admin");
   assert.equal((await grant("hale", ["write"])).status, 400);
-  assert.equal((await get(`/members/${hale.id}/permissions`, "zan")).status, 400);
-  assert.equal((await grant("zan", ["write"])).status, 400);
-  assert.equal((await post("/members/999999/permissions", "zan", { can: "write" })).status, 404);
+  assert.equal((await get(`/members/${hale.id}/permissions`, "zak")).status, 400);
+  assert.equal((await grant("zak", ["write"])).status, 400);
+  assert.equal((await post("/members/999999/permissions", "zak", { can: "write" })).status, 404);
   assert.equal(users.byId(hale.id).permissions, "");
   // one admin's sub-admin is every admin's to change
   sentTo(await grant("petra", ["edit"], "hale"));
@@ -4136,7 +4136,7 @@ test("an admin makes a member a sub-admin by choosing what they may do, and can 
   // with nothing ticked she is a member again, and her menu is a member's
   assert.equal(sentTo(await grant("petra", [])), `/invitations?changed=${petra.id}`);
   assert.equal(users.byId(petra.id).permissions, "");
-  assert.match(await read(`/invitations?changed=${petra.id}`, "zan"), /Petra Vance is a member, with nothing more than any member can do\./);
+  assert.match(await read(`/invitations?changed=${petra.id}`, "zak"), /Petra Vance is a member, with nothing more than any member can do\./);
   assert.equal(sentTo(await get("/", "petra")), "/corpus");
   assert.doesNotMatch(await read("/corpus", "petra"), />Editorial</);
 });
@@ -4144,7 +4144,7 @@ test("an admin makes a member a sub-admin by choosing what they may do, and can 
 test("a sub-admin can do what they were given, and nothing else that an admin can", async () => {
   await newcomer("wren", "Wren Abara");
   const article = await publish({ title: "Kept by the keeper", body: "As the main admin wrote it." });
-  const draft = Number(sentTo(await post("/write", "zan", { status: "draft", title: "Not yet for reading", body: "Unfinished." })).match(/\d+/)[0]);
+  const draft = Number(sentTo(await post("/write", "zak", { status: "draft", title: "Not yet for reading", body: "Unfinished." })).match(/\d+/)[0]);
   const note = () => post(`/p/${article}/notes`, "mira", { body: "A note that may have to go." }).then((sent) => noteId(sentTo(sent)));
   const common = rooms.common().id;
   const project = await startProject("mira", { title: "Behind a closed door" });
@@ -4195,8 +4195,8 @@ test("a sub-admin can do what they were given, and nothing else that an admin ca
   assert.equal((await get(`/members/${people.mira.id}/permissions`, "wren")).status, 403);
   assert.equal((await grant("mira", ["write"], "wren")).status, 403);
   assert.equal((await grant("wren", [], "wren")).status, 403);
-  assert.equal((await post(`/members/${people.wren.id}/main`, "zan")).status, 400, "a sub-admin is not an admin, and cannot be the main one");
-  assert.equal((await post(`/members/${people.zan.id}/main`, "wren")).status, 403);
+  assert.equal((await post(`/members/${people.wren.id}/main`, "zak")).status, 400, "a sub-admin is not an admin, and cannot be the main one");
+  assert.equal((await post(`/members/${people.zak.id}/main`, "wren")).status, 403);
   assert.equal(users.byId(people.mira.id).permissions, "");
   // and a private conversation is no more hers than it is an admin's
   const between = await conversation("mira", "tomas");
@@ -4218,7 +4218,7 @@ test("a sub-admin who manages the members reaches members, and no admin or other
   const list = await read("/invitations", "odile");
   assert.match(list, new RegExp(`action="/members/${cato.id}/password"`));
   assert.match(list, new RegExp(`action="/members/${cato.id}/remove"`));
-  assert.doesNotMatch(list, new RegExp(`action="/members/(${basil.id}|${hale.id}|${people.zan.id})/`));
+  assert.doesNotMatch(list, new RegExp(`action="/members/(${basil.id}|${hale.id}|${people.zak.id})/`));
   assert.doesNotMatch(list, /\/permissions"|Make sub-admin|Make main admin/);
   // nor what is an admin's on that page: to say what role someone has or what they are called, and to invite
   assert.doesNotMatch(list, /\/role"|\/edit"|href="\/invitations\/new"|<select/);
@@ -4246,7 +4246,7 @@ test("a sub-admin who manages the members reaches members, and no admin or other
 
   // an admin's password would be the admin's place, and another sub-admin's would be theirs
   const before = (id) => users.byId(id).password_hash;
-  for (const target of [hale, basil, people.zan]) {
+  for (const target of [hale, basil, people.zak]) {
     const hash = before(target.id);
     assert.equal((await post(`/members/${target.id}/password`, "odile")).status, 403);
     assert.equal((await post(`/members/${target.id}/remove`, "odile")).status, 403);
@@ -4258,14 +4258,14 @@ test("a sub-admin who manages the members reaches members, and no admin or other
   assert.equal((await post(`/members/${cato.id}/password`, "basil")).status, 403, "moderating is not managing the members");
 
   // an admin still reaches a sub-admin; removed, a sub-admin is one no longer, and comes back as a member
-  assert.equal((await post(`/members/${basil.id}/password`, "zan")).status, 200);
-  sentTo(await post(`/members/${basil.id}/remove`, "zan"));
+  assert.equal((await post(`/members/${basil.id}/password`, "zak")).status, 200);
+  sentTo(await post(`/members/${basil.id}/remove`, "zak"));
   assert.equal(users.byId(basil.id).permissions, "");
   assert.equal((await grant("basil", ["moderate"])).status, 400, "nothing is given to someone who has been removed");
   sentTo(await post(`/members/${basil.id}/restore`, "odile"));
   assert.equal(users.byId(basil.id).active, 1);
   assert.equal(users.byId(basil.id).permissions, "");
-  assert.match(await read("/invitations", "zan"), new RegExp(`href="/members/${basil.id}/permissions">Make sub-admin</a>`));
+  assert.match(await read("/invitations", "zak"), new RegExp(`href="/members/${basil.id}/permissions">Make sub-admin</a>`));
 });
 
 /* ------------------------------------------------- what the corpus says of a piece */
@@ -4277,7 +4277,7 @@ test("what the corpus says of a piece: a work's notes, and of the Claims piece t
   const essay = await publish({ ...about, annotation: CLAIMS });
   assert.equal(posts.byId(essay).annotation, null);
   const was = posts.pinned()?.id ?? null;
-  assert.equal(sentTo(await post(`/p/${essay}/pin`, "zan")), "/");
+  assert.equal(sentTo(await post(`/p/${essay}/pin`, "zak")), "/");
   sentTo(await revise(essay, { ...about, annotation: CLAIMS }));
   assert.equal(posts.byId(essay).annotation, null);
   // the claims it was once given in a box of their own are still kept, and no saving of its form takes them away
@@ -4295,7 +4295,7 @@ test("what the corpus says of a piece: a work's notes, and of the Claims piece t
   assert.deepEqual([posts.byId(graft).hand, posts.byId(graft).missionaria, posts.byId(plain).missionaria], ["c", 0, 0]);
   // a piece that was said to show and tell, before, is still the lighter green; and Missionaria is said in the list of every piece
   posts.curate(light, { showTell: true });
-  sentTo(await post(`/p/${graft}/missionaria`, "zan", [["missionaria", "0"], ["missionaria", "1"]]));
+  sentTo(await post(`/p/${graft}/missionaria`, "zak", [["missionaria", "0"], ["missionaria", "1"]]));
   assert.equal(posts.byId(graft).missionaria, 1);
   // a piece that was said, before, to be grafted on an older stock is still drawn so
   db.prepare("UPDATE posts SET tone = 'graft' WHERE id = ?").run(graft);
@@ -4312,15 +4312,15 @@ test("what the corpus says of a piece: a work's notes, and of the Claims piece t
 
   // a piece's form asks for the letter after its title and nothing else of what the corpus says; the form of the Claims piece
   // is as every other's is, with no box of claims: they are the bullets of its text
-  const editing = await read(`/p/${graft}/edit`, "zan");
+  const editing = await read(`/p/${graft}/edit`, "zak");
   assert.doesNotMatch(editing, /class="curation"|name="annotation"|name="show_tell"|name="missionaria"|<legend>On the corpus<\/legend>|class="grant__says"|class="hint"/);
   assert.doesNotMatch(editing, /name="tone"|Brown into green|Lighter green|curation__tone/);
   assert.match(editing, /<label for="hand">Superscript<\/label>\s*<input id="hand" name="hand" value="c" maxlength="2"/);
-  const central = await read(`/p/${essay}/edit`, "zan");
+  const central = await read(`/p/${essay}/edit`, "zak");
   assert.doesNotMatch(central, /class="curation"|name="annotation"|>Claims<|<fieldset class="curation">|name="show_tell"|name="missionaria"|>Annotation<|Vitality can be/);
   const labels = (form) => [...form.matchAll(/<label for="(\w+)"/g)].map((found) => found[1]);
   assert.deepEqual(labels(central), labels(editing), "it asks what the form of any piece asks");
-  const working = await read(`/p/${passage}/edit`, "zan");
+  const working = await read(`/p/${passage}/edit`, "zak");
   assert.match(working, /<input type="checkbox" name="show_tell" value="1" checked \/> <span>Show and Tell<\/span>/);
   assert.match(working, /<label for="body" id="body-label">Notes<\/label>\s*<div class="rich" data-rich>[\s\S]*?<textarea id="body" name="body" rows="3" maxlength="20000" data-suggest="people articles">Strong on what health looks like; weak on how it is kept\.<\/textarea>\s*<\/div>/);
   assert.doesNotMatch(working, /name="tone"|name="hand"|name="annotation"|class="grant__says"|Writing that both shows and tells/);
@@ -4349,7 +4349,7 @@ test("what the corpus says of a piece: a work's notes, and of the Claims piece t
     // what was said of a piece when its form still asked is kept, whoever saves the piece afterwards: no form takes it away
     posts.curate(hers, { showTell: true, missionaria: true, annotation: "Said of it once." });
     sentTo(await revise(hers, { title: "Hers, and unadorned", body: "By Mira, reworded again." }, "mira"));
-    sentTo(await revise(hers, { title: "Hers, and unadorned", body: "By Mira, reworded a third time." }, "zan"));
+    sentTo(await revise(hers, { title: "Hers, and unadorned", body: "By Mira, reworded a third time." }, "zak"));
     const still = posts.byId(hers);
     assert.deepEqual([still.show_tell, still.missionaria, still.annotation], [1, 1, "Said of it once."]);
     // and only what is said anew is changed
@@ -4366,7 +4366,7 @@ test("what the corpus says of a piece: a work's notes, and of the Claims piece t
   assert.match(listed(corpus, plain), new RegExp(`<tr id="p${plain}" class="">\\s*<td class="ledger__title">\\s*<strong\\s*><a href="/p/${plain}"\\s*>An ordinary leaf</a\\s*></strong\\s*>`));
   assert.match(listed(corpus, graft), new RegExp(`<a href="/p/${graft}"\\s*>Grafted on an older stock</a\\s*>`));
   assert.doesNotMatch(corpus, /class="hand"|node__hand|<sup/);
-  assert.doesNotMatch(await read("/corpus?edit=1", "zan"), /class="hand"|node__hand|<sup/, "nor in Editor Mode");
+  assert.doesNotMatch(await read("/corpus?edit=1", "zak"), /class="hand"|node__hand|<sup/, "nor in Editor Mode");
   for (const id of [plain, light, graft]) assert.equal(drawn(id), "", "and is not drawn");
   // where it is drawn, around a piece, it is green, lighter where it shows and tells, and brown running into green for a graft
   const drawnAbout = async (id) => (await read(`/corpus?around=p${id}`, "mira")).match(new RegExp(`<a\\s+class="([^"]+)"\\s+href="/p/${id}"[\\s\\S]*?</a>`))?.[0] ?? "";
@@ -4429,18 +4429,18 @@ test("what the corpus says of a piece: a work's notes, and of the Claims piece t
 
   // the card of a piece on the corpus leads to its page, which is where those who edit change it from: no title says where its form is
   assert.doesNotMatch(corpus, /data-edit=/);
-  assert.doesNotMatch(await read("/corpus", "zan"), /data-edit=/);
+  assert.doesNotMatch(await read("/corpus", "zak"), /data-edit=/);
   const cards = await (await fetch(`${base}/static/corpus.js`)).text();
   assert.match(cards, /"Open their page" : "Read piece"/);
   assert.doesNotMatch(cards, /dataset\.edit|"Edit"|"Open"|"Profile"/);
 
   // that a piece is for the wider public is said to those who keep the corpus, and to no one else yet
-  assert.match(await read(`/p/${graft}`, "zan"), /<span class="tag tag--quiet">Missionaria<\/span>/);
+  assert.match(await read(`/p/${graft}`, "zak"), /<span class="tag tag--quiet">Missionaria<\/span>/);
   assert.doesNotMatch(await read(`/p/${graft}`, "mira"), /Missionaria/);
-  assert.match(await read("/", "zan"), new RegExp(`href="/p/${graft}" title="Grafted on an older stock"\\s*>Grafted on an older stock<sup class="hand">c</sup></a`));
+  assert.match(await read("/", "zak"), new RegExp(`href="/p/${graft}" title="Grafted on an older stock"\\s*>Grafted on an older stock<sup class="hand">c</sup></a`));
 
   // deleted from the form, a piece is gone from the corpus
-  assert.equal(sentTo(await post(`/p/${plain}/delete`, "zan")), "/");
+  assert.equal(sentTo(await post(`/p/${plain}/delete`, "zak")), "/");
   assert.doesNotMatch(await read("/corpus", "mira"), /An ordinary leaf/);
 
   // unpinned, the essay is a piece like any other, listed with the rest: what was kept as its claims is kept still, and is not
@@ -4451,7 +4451,7 @@ test("what the corpus says of a piece: a work's notes, and of the Claims piece t
     assert.match(after, new RegExp(`<tr id="p${essay}"`));
     assert.doesNotMatch(after, /Vitality can be/);
     assert.doesNotMatch(await read(`/p/${essay}`, "mira"), /class="fold annotation"|<summary>/);
-    assert.doesNotMatch(await read(`/p/${essay}/edit`, "zan"), /name="annotation"/);
+    assert.doesNotMatch(await read(`/p/${essay}/edit`, "zak"), /name="annotation"/);
     sentTo(await revise(essay, about));
     assert.equal(posts.byId(essay).annotation, CLAIMS);
   }
@@ -4503,7 +4503,7 @@ test("unless they are asked for there are no messages, no projects, no notificat
   await plainForum(async (plain) => {
     const text = async (path, who) => (await plain.get(path, who)).text();
     // the pages are not there, for a member or an admin, to read or to send to
-    for (const who of ["mira", "zan"]) {
+    for (const who of ["mira", "zak"]) {
       for (const path of ["/chat", `/chat/${common}`, "/chat?part=1", "/projects", `/projects/${project}`, `/pages/${page}`, "/projects/new", "/account/push"])
         assert.equal((await plain.get(path, who)).status, 404, `${path} for ${who}`);
       assert.equal((await plain.post(`/chat/${common}`, who, { body: "Is anyone there?" })).status, 404);
@@ -4516,7 +4516,7 @@ test("unless they are asked for there are no messages, no projects, no notificat
     assert.equal(subscriptions.of(people.mira.id).length, before, "no device is taken on");
 
     // and no page leads to them: not the menu, not the script, not the first page, not a member's
-    for (const [path, who] of [["/corpus", "mira"], ["/account", "mira"], ["/m/tomas", "mira"], ["/", "zan"], ["/invitations", "zan"], [`/p/${article}`, "mira"]]) {
+    for (const [path, who] of [["/corpus", "mira"], ["/account", "mira"], ["/m/tomas", "mira"], ["/", "zak"], ["/invitations", "zak"], [`/p/${article}`, "mira"]]) {
       const html = await text(path, who);
       assert.doesNotMatch(html, /href="\/chat|action="\/chat|data-messages|static\/chat\.js|static\/notify\.js|href="\/projects|class="shelf"|unread message/, path);
       assert.match(html, /data-pushed="0"/, path);
@@ -4528,13 +4528,13 @@ test("unless they are asked for there are no messages, no projects, no notificat
 
     // what a device had asked to be told of it is not told: here a tag in a piece, which was sent as it was published
     const from = pushed.length;
-    const tagging = await plain.post("/write", "zan", { status: "published", title: "Nettle soup", body: "A word for @tomas while it is quiet." });
+    const tagging = await plain.post("/write", "zak", { status: "published", title: "Nettle soup", body: "A word for @tomas while it is quiet." });
     assert.equal(tagging.status, 303);
     await pause(250);
     assert.equal(toldTo("/send/tomas-put-away", phone, from).length, 0);
 
     // the margins of what is written are put away too: a piece is its text, with nothing under it to read or to write in
-    for (const who of ["mira", "zan"]) {
+    for (const who of ["mira", "zak"]) {
       const piece = await text(`/p/${article}`, who);
       assert.match(piece, /till here to be found/);
       assert.doesNotMatch(piece, /id="notes"|Margin notes|Add a margin note|id="commentaries"|Commentaries|Write a commentary|\/notes"|class="flourish"|A gloss on nettles|An answer to the soup/, who);
@@ -4544,9 +4544,9 @@ test("unless they are asked for there are no messages, no projects, no notificat
     }
     assert.equal(notes.byId(noted).body, "A gloss on nettles, kept in the margin.", "what was written there is kept as it was");
     // nothing is written in answer to a piece, and the list of every piece does not count what is in its margin
-    assert.equal((await plain.get(`/write?on=${article}`, "zan")).status, 404);
-    assert.equal((await plain.post("/write", "zan", { status: "published", on: String(article), title: "A second answer", body: "Not taken." })).status, 404);
-    assert.doesNotMatch(await text("/", "zan"), /#notes"/);
+    assert.equal((await plain.get(`/write?on=${article}`, "zak")).status, 404);
+    assert.equal((await plain.post("/write", "zak", { status: "published", on: String(article), title: "A second answer", body: "Not taken." })).status, 404);
+    assert.doesNotMatch(await text("/", "zak"), /#notes"/);
     // and a search does not find what is in them
     const gloss = await text("/search?q=nettles+margin", "mira");
     assert.doesNotMatch(gloss, /A gloss on nettles|In the margins|#note-/);
@@ -4554,20 +4554,20 @@ test("unless they are asked for there are no messages, no projects, no notificat
 
     // the rest of the forum is as it is with them
     assert.equal((await plain.get("/corpus", "mira")).status, 200);
-    assert.equal((await plain.get("/submit", "zan")).status, 200);
+    assert.equal((await plain.get("/submit", "zak")).status, 200);
 
     // the earlier wordings of a piece are kept, and are not shown: their pages are not there, and nothing leads to them
     for (const path of [`/p/${article}/history`, `/p/${article}/v/1`, `/p/${article}/changes`])
-      assert.equal((await plain.get(path, "zan")).status, 404, path);
-    assert.equal((await plain.post(`/p/${article}/restore`, "zan", { n: "1" })).status, 404);
-    assert.equal((await plain.post(`/p/${article}/edit`, "zan", { title: "Sorrel soup", body: "Still here to be found, with a word for @tomas. And a second wording.", status: "published", summary: "Said more" })).status, 303);
+      assert.equal((await plain.get(path, "zak")).status, 404, path);
+    assert.equal((await plain.post(`/p/${article}/restore`, "zak", { n: "1" })).status, 404);
+    assert.equal((await plain.post(`/p/${article}/edit`, "zak", { title: "Sorrel soup", body: "Still here to be found, with a word for @tomas. And a second wording.", status: "published", summary: "Said more" })).status, 303);
     assert.equal(revisions.list(article).length, 2, "the wording it had is still kept");
-    assert.doesNotMatch(await text(`/p/${article}`, "zan"), /\/history|Version 2|revised/);
-    assert.doesNotMatch(await text(`/p/${article}/edit`, "zan"), /name="summary"|What changed/);
+    assert.doesNotMatch(await text(`/p/${article}`, "zak"), /\/history|Version 2|revised/);
+    assert.doesNotMatch(await text(`/p/${article}/edit`, "zak"), /name="summary"|What changed/);
 
     // the page of who is here and who is invited is not put away with anything: it is an admin's whatever is asked for
-    assert.equal((await plain.get("/invitations", "zan")).status, 200);
-    assert.match(await text("/", "zan"), /<a href="\/invitations"\s*>Member Log<\/a>/);
+    assert.equal((await plain.get("/invitations", "zak")).status, 200);
+    assert.match(await text("/", "zak"), /<a href="\/invitations"\s*>Member Log<\/a>/);
     assert.equal((await plain.get("/invitations", "mira")).status, 404);
     assert.equal((await plain.get(`/p/${article}`, "tomas")).status, 200);
   });
@@ -4583,17 +4583,17 @@ test("unless they are asked for there are no messages, no projects, no notificat
 /* ---------------------------------------------------- what came with the sixth spec */
 
 test("a piece that was drafted and waits to be read is said to need review, and is kept as drafted with a mark that it waits", async () => {
-  const id = Number(sentTo(await post("/write", "zan", { title: "Waiting to be read", body: "A whole draft.", status: "draft" })).match(/\d+/)[0]);
+  const id = Number(sentTo(await post("/write", "zak", { title: "Waiting to be read", body: "A whole draft.", status: "draft" })).match(/\d+/)[0]);
   const chosen = async () => {
-    const list = await read("/", "zan");
+    const list = await read("/", "zak");
     const row = list.slice(list.indexOf(`<tr data-id="${id}">`), list.indexOf("</tr>", list.indexOf(`<tr data-id="${id}">`)));
     return row.match(/<option value="([^"]+)" selected>([^<]+)<\/option>/).slice(1);
   };
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "drafted" }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "drafted" }));
   assert.deepEqual(await chosen(), ["drafted", "Drafted"]);
   assert.deepEqual([posts.byId(id).stage, posts.byId(id).review], ["drafted", 0]);
 
-  assert.equal(sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review" })), "/");
+  assert.equal(sentTo(await post(`/p/${id}/status`, "zak", { status: "needs-review" })), "/");
   assert.deepEqual(await chosen(), ["needs-review", "Needs Review"]);
   // what is kept is one of the four stages there always were, and beside it that the piece waits
   assert.deepEqual([posts.byId(id).stage, posts.byId(id).review], ["drafted", 1]);
@@ -4601,13 +4601,13 @@ test("a piece that was drafted and waits to be read is said to need review, and 
   assert.deepEqual([posts.byId(id).title, posts.byId(id).body, posts.byId(id).status], ["Waiting to be read", "A whole draft.", "draft"]);
 
   // said to be anything else, it waits no longer
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "finished" }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "finished" }));
   assert.deepEqual(await chosen(), ["finished", "Completed"]);
   assert.deepEqual([posts.byId(id).stage, posts.byId(id).review], ["finished", 0]);
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review" }));
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "in-progress" }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "needs-review" }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "in-progress" }));
   assert.deepEqual([posts.byId(id).stage, posts.byId(id).review], ["in-progress", 0]);
-  assert.equal((await post(`/p/${id}/status`, "zan", { status: "reviewed-twice" })).status, 400);
+  assert.equal((await post(`/p/${id}/status`, "zak", { status: "reviewed-twice" })).status, 400);
   // it is its keeper's to say, as every status is
   assert.notEqual((await post(`/p/${id}/status`, "tomas", { status: "needs-review" })).status, 303);
   assert.equal(posts.byId(id).review, 0);
@@ -4615,31 +4615,31 @@ test("a piece that was drafted and waits to be read is said to need review, and 
   // a piece that needs review says who is to review it: a box beside its status, which is there only while it waits,
   // and has no word in it: it is seen only when its row is pointed at
   const row = async () => {
-    const list = await read("/", "zan");
+    const list = await read("/", "zak");
     return list.slice(list.indexOf(`<tr data-id="${id}">`), list.indexOf("</tr>", list.indexOf(`<tr data-id="${id}">`)));
   };
   const box = (markup) => markup.match(/<input\s+class="ledger__reviewer"[\s\S]*?\/>/)[0];
   assert.match(box(await row()), /name="reviewer"\s+value=""\s+maxlength="40"\s+aria-label="Who is to review Waiting to be read"\s+autocomplete="off"\s+data-reviewer\s+hidden disabled\s*\/>/);
   assert.doesNotMatch(box(await row()), /placeholder/);
   assert.equal(posts.byId(id).reviewer, null);
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review", reviewer: "  Someone   Else " }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "needs-review", reviewer: "  Someone   Else " }));
   assert.deepEqual([posts.byId(id).stage, posts.byId(id).review, posts.byId(id).reviewer], ["drafted", 1, "Someone Else"]);
   assert.match(box(await row()), /value="Someone Else"/);
   assert.doesNotMatch(box(await row()), /hidden|disabled/);
   // it is a name that is typed and no more: it leads nowhere, and is kept no longer than the box allows
   assert.doesNotMatch(await row(), /href="[^"]*Someone/);
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review", reviewer: "<b>x</b>".padEnd(60, "y") }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "needs-review", reviewer: "<b>x</b>".padEnd(60, "y") }));
   assert.equal(posts.byId(id).reviewer.length, 40);
   assert.match(box(await row()), /value="&lt;b&gt;x&lt;\/b&gt;y+"/);
   // said again without the box, who reviews is as it was; emptied, nobody does
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review", reviewer: "Someone Else" }));
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review" }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "needs-review", reviewer: "Someone Else" }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "needs-review" }));
   assert.equal(posts.byId(id).reviewer, "Someone Else");
   // a piece that no longer waits keeps the name for when it next does, and the box is put away
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "drafted", reviewer: "Nobody" }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "drafted", reviewer: "Nobody" }));
   assert.deepEqual([posts.byId(id).review, posts.byId(id).reviewer], [0, "Someone Else"]);
   assert.match(box(await row()), /hidden disabled/);
-  sentTo(await post(`/p/${id}/status`, "zan", { status: "needs-review", reviewer: "" }));
+  sentTo(await post(`/p/${id}/status`, "zak", { status: "needs-review", reviewer: "" }));
   assert.deepEqual([posts.byId(id).review, posts.byId(id).reviewer], [1, null]);
   // nothing else of the piece changed by any of it
   assert.deepEqual([posts.byId(id).title, posts.byId(id).body, posts.byId(id).status], ["Waiting to be read", "A whole draft.", "draft"]);
@@ -4667,20 +4667,20 @@ test("a work can be kept here whole: a PDF sent up in place of its link, and its
   // it is sent up by those who keep the corpus, with the page's token, and is a PDF by what its bytes say
   assert.equal((await sendUp(null, PDF)).status, 401);
   assert.equal((await sendUp("mira", PDF)).status, 403);
-  assert.equal((await sendUp("zan", PDF, { csrf: false })).status, 403);
-  assert.equal((await sendUp("zan", Buffer.alloc(0))).status, 400);
-  const not = await sendUp("zan", DOT, { name: "called a.pdf" });
+  assert.equal((await sendUp("zak", PDF, { csrf: false })).status, 403);
+  assert.equal((await sendUp("zak", Buffer.alloc(0))).status, 400);
+  const not = await sendUp("zak", DOT, { name: "called a.pdf" });
   assert.equal(not.status, 415);
   assert.match((await not.json()).error, /not a PDF/);
   assert.equal(count(), 0);
 
-  const sent = await sendUp("zan", PDF);
+  const sent = await sendUp("zak", PDF);
   assert.equal(sent.status, 201);
   const { url, name } = await sent.json();
   assert.match(url, /^\/papers\/[a-z0-9]+\.pdf$/);
   assert.equal(name, "a paper (final).pdf");
   const kept = db.prepare("SELECT * FROM documents").get();
-  assert.deepEqual([`/papers/${kept.name}`, kept.user_id, kept.bytes, kept.original], [url, people.zan.id, PDF.length, "a paper (final).pdf"]);
+  assert.deepEqual([`/papers/${kept.name}`, kept.user_id, kept.bytes, kept.original], [url, people.zak.id, PDF.length, "a paper (final).pdf"]);
 
   // it is read by any member and by nobody signed out; it may be shown within a page of this forum and of no other site
   assert.equal(sentTo(await get(url)), `/login?next=${encodeURIComponent(url)}`);
@@ -4697,11 +4697,11 @@ test("a work can be kept here whole: a PDF sent up in place of its link, and its
   for (const path of ["/papers/nothing.pdf", "/papers/..%2Fgesserit.db", `${url}x`, "/papers/"]) assert.equal((await get(path, "tomas")).status, 404, path);
 
   // a work's link is then that address, which only a paper that is kept here can be
-  const refused = await post("/submit", "zan", { title: "A paper", medium: "Paper", link: "/papers/nothing.pdf" });
+  const refused = await post("/submit", "zak", { title: "A paper", medium: "Paper", link: "/papers/nothing.pdf" });
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /That PDF is not here\. Upload it again, or give a link instead\./);
   // (and an address of this forum that is not a paper's is no link at all)
-  assert.match(await (await post("/submit", "zan", { title: "A paper", medium: "Paper", link: "/papers/../account" })).text(), /web address, beginning with https:\/\/, or a PDF uploaded here/);
+  assert.match(await (await post("/submit", "zak", { title: "A paper", medium: "Paper", link: "/papers/../account" })).text(), /web address, beginning with https:\/\/, or a PDF uploaded here/);
   const id = await addWork({ title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." });
   const work = posts.byId(id);
   assert.deepEqual([work.link, work.work_text, work.body], [url, "The whole of it, **typed out**.\n\nIn two paragraphs.", "Said of it."]);
@@ -4737,30 +4737,30 @@ test("a work can be kept here whole: a PDF sent up in place of its link, and its
 
   // where it is changed, the PDF stands in the link's place, with the name others see it by to be typed over (empty
   // while it goes by the work's title) and the way to open it; and the form has its text in the box
-  const edit = await read(`/p/${id}/edit`, "zan");
+  const edit = await read(`/p/${id}/edit`, "zak");
   assert.match(edit, new RegExp(`<input id="link" name="link" type="text" inputmode="url" value="${url}"`));
   assert.match(edit, new RegExp(`<div class="paper-kept" data-paper-kept\\s*>[\\s\\S]*?name="paper_name"\\s+value=""[\\s\\S]*?<a class="paper-kept__act" href="${called}" target="_blank" rel="noopener" data-paper-open>Open</a>`));
   assert.doesNotMatch(edit, /A PDF is kept here|a paper \(final\)/);
   assert.match(edit, /<textarea[^>]*\sid="text"[^>]*>The whole of it, \*\*typed out\*\*\.\s+In two paragraphs\.<\/textarea>/);
   // given a name, it goes by that: on the work's page, in the address it is opened by, and as the copy that is saved
-  sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, paper_name: "  On Growth:  a study.pdf ", body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." }));
+  sentTo(await post(`/p/${id}/edit`, "zak", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, paper_name: "  On Growth:  a study.pdf ", body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." }));
   assert.equal(db.prepare("SELECT title FROM documents").get().title, "On Growth: a study");
   const renamed = `${url.replace(/\.pdf$/, "")}/On%20Growth%3A%20a%20study.pdf`;
   assert.match(await read(`/p/${id}`, "tomas"), leadsTo(renamed));
-  assert.match(await read(`/p/${id}/edit`, "zan"), /name="paper_name"\s+value="On Growth: a study"/);
+  assert.match(await read(`/p/${id}/edit`, "zak"), /name="paper_name"\s+value="On Growth: a study"/);
   assert.equal((await get(renamed, "tomas")).headers.get("content-disposition"), `inline; filename="On Growth a study.pdf"; filename*=UTF-8''On%20Growth%3A%20a%20study.pdf`);
   // (the address it was first reached by still leads to it, whatever it ends in)
   assert.equal((await get(called, "tomas")).status, 200);
   // saved by a form that does not ask what it is called, it keeps its name; saved with the name emptied, it goes by the title again
-  sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." }));
+  sentTo(await post(`/p/${id}/edit`, "zak", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." }));
   assert.equal(db.prepare("SELECT title FROM documents").get().title, "On Growth: a study");
-  sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, paper_name: "", body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." }));
+  sentTo(await post(`/p/${id}/edit`, "zak", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, paper_name: "", body: "Said of it.", text: "The whole of it, **typed out**.\n\nIn two paragraphs." }));
   assert.equal(db.prepare("SELECT title FROM documents").get().title, null);
   assert.match(await read(`/p/${id}`, "tomas"), leadsTo(called));
   // saved by a form that has no such box, the text stays as it was; saved with the box emptied, it is gone
-  sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, body: "Said of it, again." }));
+  sentTo(await post(`/p/${id}/edit`, "zak", { title: "A paper kept here", creator: "A. Scholar", medium: "Paper", link: url, body: "Said of it, again." }));
   assert.deepEqual([posts.byId(id).work_text, posts.byId(id).body], ["The whole of it, **typed out**.\n\nIn two paragraphs.", "Said of it, again."]);
-  sentTo(await post(`/p/${id}/edit`, "zan", { title: "A paper kept here", medium: "Paper", link: url, body: "", text: "" }));
+  sentTo(await post(`/p/${id}/edit`, "zak", { title: "A paper kept here", medium: "Paper", link: url, body: "", text: "" }));
   assert.equal(posts.byId(id).work_text, null);
   // and the paper, which is then all of the work that is kept here, is set out where the text was
   const bare = await read(`/p/${id}`, "tomas");
@@ -4773,14 +4773,14 @@ test("a work can be kept here whole: a PDF sent up in place of its link, and its
   assert.equal(posts.byId(piece).work_text, null);
 
   // deleting the work leaves the paper where it is: nothing is deleted that nobody pressed for
-  assert.equal(sentTo(await post(`/p/${id}/delete`, "zan")), "/");
-  assert.equal(sentTo(await post(`/p/${plain}/delete`, "zan")), "/");
+  assert.equal(sentTo(await post(`/p/${id}/delete`, "zak")), "/");
+  assert.equal(sentTo(await post(`/p/${plain}/delete`, "zak")), "/");
   assert.equal(count(), 1);
   assert.equal((await get(url, "tomas")).status, 200);
 });
 
 test("the pictures of a work that is kept here whole have no captions under them", async () => {
-  const { url } = await (await upload("zan", DOT)).json();
+  const { url } = await (await upload("zak", DOT)).json();
   const text = `It begins.\n\n![A dot, drawn in pencil](${url}#w=40 "After a dot, much enlarged")\n\nAnd goes on.`;
   const id = await addWork({ title: "A work with a picture in it", medium: "Essay", text });
   const page = await read(`/p/${id}`, "mira");
@@ -4789,16 +4789,16 @@ test("the pictures of a work that is kept here whole have no captions under them
   assert.doesNotMatch(page, /figcaption|After a dot/);
   // nothing was taken out of the text for that: the caption is kept as it was written, and is in the box where the text is changed
   assert.equal(posts.byId(id).work_text, text);
-  assert.match(await read(`/p/${id}/edit`, "zan"), /After a dot, much enlarged/);
+  assert.match(await read(`/p/${id}/edit`, "zak"), /After a dot, much enlarged/);
   // a piece written here shows the caption of the same picture, as it always has
   const piece = await publish({ title: "A piece with the same picture", body: text });
   assert.match(await read(`/p/${piece}`, "mira"), /<figcaption>After a dot, much enlarged<\/figcaption>/);
-  sentTo(await post(`/p/${id}/delete`, "zan"));
-  sentTo(await post(`/p/${piece}/delete`, "zan"));
+  sentTo(await post(`/p/${id}/delete`, "zak"));
+  sentTo(await post(`/p/${piece}/delete`, "zak"));
 });
 
 test("a picture that was sized in the editor is as wide on the page as it was made", async () => {
-  const { url } = await (await upload("zan", DOT)).json();
+  const { url } = await (await upload("zak", DOT)).json();
   const id = await publish({ title: "A picture, sized", body: `Before it.\n\n![A dot](${url}#w=40 "Made smaller")\n\n![Another](${url})` });
   const page = await read(`/p/${id}`, "mira");
   assert.match(page, new RegExp(`<figure class="figure"><img src="${url}" alt="A dot" style="width:40%"[^>]*><figcaption>Made smaller</figcaption></figure>`));
@@ -4814,12 +4814,12 @@ test("a picture that was sized in the editor is as wide on the page as it was ma
   assert.equal(sides.match(/<figure class="figure[ "]/g).length, 2);
   assert.doesNotMatch(sides, /#middle"|#left,right"|src="[^"]*#/);
   assert.match(posts.byId(sided).body, /#left\)[\s\S]*#w=35,right "Small"\)/);
-  sentTo(await post(`/p/${sided}/delete`, "zan"));
+  sentTo(await post(`/p/${sided}/delete`, "zak"));
   // the box that is asked of a picture asks only for its caption: the script that asks is the one the page brings
-  const script = await (await get("/static/editor.js", "zan")).text();
+  const script = await (await get("/static/editor.js", "zak")).text();
   assert.match(script, /Caption \(optional\)/);
   assert.doesNotMatch(script, /What it shows/);
-  sentTo(await post(`/p/${id}/delete`, "zan"));
+  sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("a piece opens on a larger capital only where that is asked for", async () => {
@@ -4829,7 +4829,7 @@ test("a piece opens on a larger capital only where that is asked for", async () 
   await plainForum(async ({ get }) => {
     assert.match(await (await get(`/p/${id}`, "mira")).text(), /<p class="opens"><span class="initial" data-letter="G">G<\/span>ardens are made\.<\/p>/);
   }, { DROPCAPS: "on" });
-  sentTo(await post(`/p/${id}/delete`, "zan"));
+  sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("a piece's page brings what makes its contents, unless that is switched off", async () => {
@@ -4846,7 +4846,7 @@ test("a piece's page brings what makes its contents, unless that is switched off
   assert.doesNotMatch(script, /fetch\(|XMLHttpRequest|localStorage|sessionStorage|"wheel"|"keydown"/);
   // nowhere but on a piece, and on a work of the foundations that keeps its text here
   assert.doesNotMatch(await read("/corpus", "mira"), /contents\.js/);
-  assert.doesNotMatch(await read(`/p/${id}/edit`, "zan"), /contents\.js/);
+  assert.doesNotMatch(await read(`/p/${id}/edit`, "zak"), /contents\.js/);
   const kept = await addWork({ title: "A work kept whole, in parts", text: "It begins.\n\n# The first\n\nOne.\n\n# Not shown {.unseen}\n\nTwo." });
   const whole = await read(`/p/${kept}`, "mira");
   assert.match(whole, /<script src="\/static\/contents\.js\?v=[^"]+" defer><\/script>/);
@@ -4872,8 +4872,8 @@ test("a piece's page brings what makes its contents, unless that is switched off
   assert.match(mosaic, /prefers-reduced-motion: reduce/);
   assert.doesNotMatch(mosaic, /fetch\(|XMLHttpRequest|localStorage|sessionStorage/);
   // the form it is changed with has the mark as it was typed, and the editor keeps it where a picture is sized or put to a side
-  assert.match(await read(`/p/${cut}/edit`, "zan"), /\/media\/abcdefgh1234\.jpg#grid=8x7\)/);
-  assert.match(await (await get("/static/editor.js", "zan")).text(), /\[width && `w=\$\{width\}`, side, placedOf\(src\)\.grid\]/);
+  assert.match(await read(`/p/${cut}/edit`, "zak"), /\/media\/abcdefgh1234\.jpg#grid=8x7\)/);
+  assert.match(await (await get("/static/editor.js", "zak")).text(), /\[width && `w=\$\{width\}`, side, placedOf\(src\)\.grid\]/);
   // a picture that is said to be the net of a solid brings what folds it, and no other page does
   assert.doesNotMatch(squares, /fold\.js/);
   const net = await addWork({ title: "A work with a map that folds", text: "![The world, laid flat](/media/abcdefgh5678.webp#fold=dymaxion)\n\nUnder it." });
@@ -4889,7 +4889,7 @@ test("a piece's page brings what makes its contents, unless that is switched off
   const pieces = [...fold.matchAll(/\{ at: \[(.+?)\], from: (-?\d+), by: (null|\[.+?\]) \}/g)];
   assert.equal(pieces.length, 22);
   assert.ok(pieces.every((piece, i) => (i === 0 ? piece[2] === "-1" && piece[3] === "null" : Number(piece[2]) >= 0 && Number(piece[2]) < i && piece[3] !== "null")));
-  assert.match(await read(`/p/${net}/edit`, "zan"), /\/media\/abcdefgh5678\.webp#fold=dymaxion\)/);
+  assert.match(await read(`/p/${net}/edit`, "zak"), /\/media\/abcdefgh5678\.webp#fold=dymaxion\)/);
   // so does a picture over which space is to be folded: the same script draws that, and it is not cut from the picture
   const space = await addWork({ title: "A work with space that folds", text: "![A sheet of points and lines](/media/abcdefgh9012.webp#fold=space)\n\nUnder it." });
   const bends = await read(`/p/${space}`, "mira");
@@ -4897,8 +4897,8 @@ test("a piece's page brings what makes its contents, unless that is switched off
   assert.match(bends, /<figure class="figure figure--fold" data-fold="space"><img src="\/media\/abcdefgh9012\.webp"/);
   assert.match(fold, /figure\.dataset\.fold === "space"/);
   assert.match(fold, /function laySpace\(figure, picture\)/);
-  assert.match(await read(`/p/${space}/edit`, "zan"), /\/media\/abcdefgh9012\.webp#fold=space\)/);
-  for (const each of [titled, piece, cut, net, space]) sentTo(await post(`/p/${each}/delete`, "zan"));
+  assert.match(await read(`/p/${space}/edit`, "zak"), /\/media\/abcdefgh9012\.webp#fold=space\)/);
+  for (const each of [titled, piece, cut, net, space]) sentTo(await post(`/p/${each}/delete`, "zak"));
   const pointed = await addWork({ title: "A work that is only pointed to", link: "https://example.org/elsewhere" });
   assert.doesNotMatch(await read(`/p/${pointed}`, "mira"), /contents\.js/);
   // what a section begins with is let in as it is come down to, and what it ends with as it is come back up to,
@@ -4909,13 +4909,13 @@ test("a piece's page brings what makes its contents, unless that is switched off
   assert.match(sheet, /@keyframes section-entered-below \{\s*from \{\s*opacity: 0;\s*translate: 0 1\.5rem;/);
   assert.match(sheet, /@keyframes section-entered-above \{\s*from \{\s*opacity: 0;\s*translate: 0 -1\.5rem;/);
   assert.match(await (await get("/static/forum.css", "mira")).text(), /@media \(prefers-reduced-motion: reduce\), print \{\s*\.prose \.enters \{\s*opacity: 1;/);
-  for (const each of [kept, pointed]) sentTo(await post(`/p/${each}/delete`, "zan"));
+  for (const each of [kept, pointed]) sentTo(await post(`/p/${each}/delete`, "zak"));
   await plainForum(async ({ get }) => {
     const plain = await (await get(`/p/${id}`, "mira")).text();
     assert.doesNotMatch(plain, /contents\.js/);
     assert.match(plain, /<h2>The first<\/h2>/);
   }, { CONTENTS: "off" });
-  sentTo(await post(`/p/${id}/delete`, "zan"));
+  sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("a work can be said to be foundational, and its title then stands in a lit frame under a star where the foundations are drawn", async () => {
@@ -4940,24 +4940,24 @@ test("a work can be said to be foundational, and its title then stands in a lit 
   assert.match(sheet, /\.node__lodestar \{[^}]*fill: var\(--gilt\);/);
 
   // its form says so, to those who keep the corpus, and only of a work
-  const form = await read(`/p/${founding}/edit`, "zan");
+  const form = await read(`/p/${founding}/edit`, "zak");
   assert.match(form, /<input type="hidden" name="foundational_asked" value="1" \/>\s*<label class="check" title="[^"]+"\s*><input type="checkbox" name="foundational" value="1" checked \/> <span>Foundational<\/span><\/label\s*>/);
   const written = await publish({ title: "Not a work", body: "Written here." });
-  assert.doesNotMatch(await read(`/p/${written}/edit`, "zan"), /name="foundational|Foundational/);
-  sentTo(await post(`/p/${written}/delete`, "zan"));
+  assert.doesNotMatch(await read(`/p/${written}/edit`, "zak"), /name="foundational|Foundational/);
+  sentTo(await post(`/p/${written}/delete`, "zak"));
 
   // what does not ask leaves it as it is kept: the panel a work is changed with on the corpus, and a form sent without the question
-  assert.equal((await post("/corpus/node", "zan", { id: String(founding), title: "On Beginnings", medium: "Essay", published: "1", body: "" })).status, 303);
+  assert.equal((await post("/corpus/node", "zak", { id: String(founding), title: "On Beginnings", medium: "Essay", published: "1", body: "" })).status, 303);
   assert.equal(posts.byId(founding).foundational, 1);
-  assert.equal(sentTo(await post(`/p/${founding}/edit`, "zan", { title: "On Beginnings", creator: "Ada Lovelace", medium: "Essay", body: "", show_tell: "1" })), `/p/${founding}`);
+  assert.equal(sentTo(await post(`/p/${founding}/edit`, "zak", { title: "On Beginnings", creator: "Ada Lovelace", medium: "Essay", body: "", show_tell: "1" })), `/p/${founding}`);
   assert.deepEqual([posts.byId(founding).foundational, posts.byId(founding).show_tell], [1, 1]);
   // and the form that asks, with the box not ticked, takes it away; the work is then drawn as any other
-  assert.equal(sentTo(await post(`/p/${founding}/edit`, "zan", { title: "On Beginnings", creator: "Ada Lovelace", medium: "Essay", body: "", foundational_asked: "1" })), `/p/${founding}`);
+  assert.equal(sentTo(await post(`/p/${founding}/edit`, "zak", { title: "On Beginnings", creator: "Ada Lovelace", medium: "Essay", body: "", foundational_asked: "1" })), `/p/${founding}`);
   assert.equal(posts.byId(founding).foundational, 0);
   corpus = await read("/corpus", "mira");
   assert.doesNotMatch(drawnIn(corpus, founding), /node__lightbox|node__lodestar|a founding text/);
   assert.match(drawnIn(corpus, founding), /aria-label="On Beginnings — Ada Lovelace · Essay"/);
-  for (const id of [plain, founding]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [plain, founding]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("a founding text can be given its place in the order they are read in, which is written before its title as a Roman numeral", async () => {
@@ -4988,11 +4988,11 @@ test("a founding text can be given its place in the order they are read in, whic
   for (const id of [first, fourth, unplaced]) assert.ok(far(id) < far(plain), `${id} is nearer the middle`);
 
   // the form begins with the place that is kept
-  assert.match(await read(`/p/${fourth}/edit`, "zan"), /<input type="text" name="reading" value="4" inputmode="numeric"/);
-  assert.match(await read(`/p/${unplaced}/edit`, "zan"), /<input type="text" name="reading" value="" inputmode="numeric"/);
+  assert.match(await read(`/p/${fourth}/edit`, "zak"), /<input type="text" name="reading" value="4" inputmode="numeric"/);
+  assert.match(await read(`/p/${unplaced}/edit`, "zak"), /<input type="text" name="reading" value="" inputmode="numeric"/);
   // what is no place in the order is not kept: the form comes back saying so, with what was typed, and nothing is changed
   for (const typed of ["0", "four", "IV", "1.5", "-2", "100", '"><b>']) {
-    const refused = await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end, changed", ...said, reading: typed });
+    const refused = await post(`/p/${fourth}/edit`, "zak", { title: "Read near the end, changed", ...said, reading: typed });
     assert.equal(refused.status, 422, typed);
     const page = await refused.text();
     assert.match(page, /The reading order is a number from 1 to 99: 1 for the text that is read first\. Leave it empty for a text that has no place in it\./, typed);
@@ -5000,21 +5000,21 @@ test("a founding text can be given its place in the order they are read in, whic
     assert.deepEqual([posts.byId(fourth).reading, posts.byId(fourth).title], [4, "Read near the end"], typed);
   }
   // what does not ask leaves it as it is kept: the panel a work is changed with on the corpus, and a form sent without the field
-  assert.equal((await post("/corpus/node", "zan", { id: String(fourth), title: "Read near the end", medium: "Essay", published: "1", body: "" })).status, 303);
-  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end", ...said })), `/p/${fourth}`);
+  assert.equal((await post("/corpus/node", "zak", { id: String(fourth), title: "Read near the end", medium: "Essay", published: "1", body: "" })).status, 303);
+  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zak", { title: "Read near the end", ...said })), `/p/${fourth}`);
   assert.deepEqual([posts.byId(fourth).reading, posts.byId(fourth).foundational], [4, 1]);
   // a text that is no longer a founding one keeps the place it had, for the day it is one again, and is drawn without it
-  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end", creator: "Ada Lovelace", medium: "Essay", body: "", foundational_asked: "1", reading: "4" })), `/p/${fourth}`);
+  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zak", { title: "Read near the end", creator: "Ada Lovelace", medium: "Essay", body: "", foundational_asked: "1", reading: "4" })), `/p/${fourth}`);
   assert.deepEqual([posts.byId(fourth).reading, posts.byId(fourth).foundational], [4, 0]);
   assert.doesNotMatch(drawnIn(await read("/corpus", "mira"), fourth), /node__numeral|in the order/);
   // the place is changed by typing another, and taken away by leaving the field empty
-  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end", ...said, reading: "12" })), `/p/${fourth}`);
+  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zak", { title: "Read near the end", ...said, reading: "12" })), `/p/${fourth}`);
   assert.equal(posts.byId(fourth).reading, 12);
   assert.match(drawnIn(await read("/corpus", "mira"), fourth), /<tspan class="node__numeral"[^>]*>XII\.\u00a0<\/tspan>/);
-  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zan", { title: "Read near the end", ...said, reading: "" })), `/p/${fourth}`);
+  assert.equal(sentTo(await post(`/p/${fourth}/edit`, "zak", { title: "Read near the end", ...said, reading: "" })), `/p/${fourth}`);
   assert.equal(posts.byId(fourth).reading, null);
   assert.doesNotMatch(drawnIn(await read("/corpus", "mira"), fourth), /node__numeral/);
-  for (const id of [first, fourth, unplaced, plain]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [first, fourth, unplaced, plain]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("a piece's title stands at the head of its text, and is not said twice where the text opens with it", async () => {
@@ -5038,7 +5038,7 @@ test("a piece's title stands at the head of its text, and is not said twice wher
 });
 
 test("the bar over the text has a tool that makes a link, beside bold and italic", async () => {
-  const form = await read("/write", "zan");
+  const form = await read("/write", "zak");
   assert.match(
     form,
     /data-do="bold"[\s\S]{0,400}data-do="italic"[\s\S]{0,400}<button class="tool tool--pictured" type="button" data-do="link" title="Insert link" aria-label="Insert link" data-key="K">\s*<svg/
@@ -5054,8 +5054,8 @@ test("the bar over the text has a tool that makes a link, beside bold and italic
   // (a new piece has nothing yet to be commented on; a piece that is edited has the way to its comments in the same group)
   assert.doesNotMatch(form, /data-remark\b/);
   const piece = await publish({ title: "With a bar over it", body: "Words." });
-  assert.match(await read(`/p/${piece}/edit`, "zan"), /data-do="link"[\s\S]{0,900}<button class="tool tool--pictured tool--count"[^>]*data-remark[^>]*>[\s\S]{0,900}data-do="picture"/);
-  sentTo(await post(`/p/${piece}/delete`, "zan"));
+  assert.match(await read(`/p/${piece}/edit`, "zak"), /data-do="link"[\s\S]{0,900}<button class="tool tool--pictured tool--count"[^>]*data-remark[^>]*>[\s\S]{0,900}data-do="picture"/);
+  sentTo(await post(`/p/${piece}/delete`, "zak"));
 });
 
 test("the page of the canon is put away unless it is asked for: nothing leads to it, and what is canon is kept as it is", async () => {
@@ -5065,14 +5065,14 @@ test("the page of the canon is put away unless it is asked for: nothing leads to
   assert.match(await read(`/p/${article}`, "mira"), CANON_TAG);
   await plainForum(async (plain) => {
     // the address leads to the corpus, for a member and an admin; signed out, to the door as every page does
-    for (const who of ["mira", "zan"]) {
+    for (const who of ["mira", "zak"]) {
       const asked = await plain.get("/canon", who);
       assert.deepEqual([asked.status, asked.headers.get("location")], [303, "/corpus"], who);
     }
     assert.equal((await plain.get("/canon")).headers.get("location"), "/login?next=%2Fcanon");
     // and no page says Canon, or leads there
-    for (const path of [`/p/${article}`, "/", "/corpus", "/m/zan"]) {
-      const page = await plain.get(path, "zan");
+    for (const path of [`/p/${article}`, "/", "/corpus", "/m/zak"]) {
+      const page = await plain.get(path, "zak");
       assert.equal(page.status, 200, path);
       assert.doesNotMatch(await page.text(), /href="\/canon"|tag--canon/, path);
     }
@@ -5080,42 +5080,42 @@ test("the page of the canon is put away unless it is asked for: nothing leads to
   // what is canon is still marked so where it is kept, for the day the page comes back
   assert.equal(posts.byId(article).canon, 1);
   assert.match(await read("/canon", "mira"), new RegExp(`href="/p/${article}"`));
-  sentTo(await post(`/p/${article}/delete`, "zan"));
+  sentTo(await post(`/p/${article}/delete`, "zak"));
 });
 
 test("those who edit comment on a piece between themselves, where it is edited, and nobody else reads what they say", async () => {
   const id = await publish({ title: "Commented on by its editors", body: "A passage that could be clearer. And another." });
   const edit = `/p/${id}/edit`;
-  const blank = await read(edit, "zan");
+  const blank = await read(edit, "zak");
   assert.match(blank, /<section class="remarks" id="comments" data-remarks aria-labelledby="remarks-title">/);
   // they are called Comments, and are said to be internal only
   assert.match(blank, /<h2 class="section-title" id="remarks-title">Comments<\/h2>/);
   assert.match(blank, /<p class="hint remarks__hint">Internal only<\/p>/);
   assert.doesNotMatch(blank, /Internal comments/);
   // the one that is being written is a card with whose it will be at its head, by the first of their names
-  assert.match(blank, /<form class="form remark-form" method="post" action="\/p\/\d+\/comments">[\s\S]*?<p class="remark__who"><span class="remark__mark" aria-hidden="true">Z<\/span> <strong>Zan<\/strong><\/p>[\s\S]*?placeholder="Comment or mention others with @"[\s\S]*?<button class="remark-form__cancel" type="reset" data-remark-cancel>Cancel<\/button>\s*<button class="remark-form__send" type="submit">Comment<\/button>/);
+  assert.match(blank, /<form class="form remark-form" method="post" action="\/p\/\d+\/comments">[\s\S]*?<p class="remark__who"><span class="remark__mark" aria-hidden="true">Z<\/span> <strong>Zak<\/strong><\/p>[\s\S]*?placeholder="Comment or mention others with @"[\s\S]*?<button class="remark-form__cancel" type="reset" data-remark-cancel>Cancel<\/button>\s*<button class="remark-form__send" type="submit">Comment<\/button>/);
   assert.match(blank, /<p class="empty empty--remarks" data-count="0">No comments yet\.<\/p>/);
   assert.match(blank, /<button class="tool tool--pictured tool--count"[^>]*data-remark[^>]*>/);
   assert.match(blank, /<script src="\/static\/remarks\.js\?v=\w+" defer><\/script>/);
   // a new piece has none yet to be commented on
-  assert.doesNotMatch(await read("/write", "zan"), /data-remarks|remarks\.js|data-remark\b/);
+  assert.doesNotMatch(await read("/write", "zak"), /data-remarks|remarks\.js|data-remark\b/);
 
   const say = (who, fields, how) => post(`/p/${id}/comments`, who, fields, how);
-  assert.equal((await say("zan", { body: "   " })).status, 422);
-  assert.equal((await say("zan", { body: "x".repeat(4001) })).status, 422);
-  assert.equal((await say("zan", { body: "No token." }, { csrf: false })).status, 403);
+  assert.equal((await say("zak", { body: "   " })).status, 422);
+  assert.equal((await say("zak", { body: "x".repeat(4001) })).status, 422);
+  assert.equal((await say("zak", { body: "No token." }, { csrf: false })).status, 403);
   assert.equal((await say("mira", { body: "A member's." })).status, 403);
-  assert.equal(sentTo(await say("zan", { quote: "A passage that\n could be clearer.", body: "Is <this> what is meant?\n\nSay it plainly." })), `${edit}#comments`);
+  assert.equal(sentTo(await say("zak", { quote: "A passage that\n could be clearer.", body: "Is <this> what is meant?\n\nSay it plainly." })), `${edit}#comments`);
   const [first] = db.prepare("SELECT * FROM post_comments WHERE post_id = ?").all(id);
-  assert.deepEqual([first.user_id, first.quote, first.body, first.resolved_at, first.removed_at], [people.zan.id, "A passage that could be clearer.", "Is <this> what is meant?\n\nSay it plainly.", null, null]);
+  assert.deepEqual([first.user_id, first.quote, first.body, first.resolved_at, first.removed_at], [people.zak.id, "A passage that could be clearer.", "Is <this> what is meant?\n\nSay it plainly.", null, null]);
 
-  const shown = await read(edit, "zan");
+  const shown = await read(edit, "zak");
   assert.match(shown, /<ol class="remarks__list" data-count="1">/);
   // who made it is said by the first of their names, with its first letter in a mark before it; when it was made is not said
-  assert.match(shown, new RegExp(`<li class="remark" id="comment-${first.id}">\\s*<div class="remark__head">\\s*<p class="remark__who">\\s*<span class="remark__mark" aria-hidden="true">Z</span>\\s*<strong>Zan</strong>[\\s\\S]*?<div class="remark__acts">[\\s\\S]*?Resolve[\\s\\S]*?Delete[\\s\\S]*?</div>\\s*</div>\\s*<blockquote class="note__quote remark__quote">A passage that could be clearer\\.</blockquote>[\\s\\S]*?<p>Is &lt;this&gt; what is meant\\?</p>\\s*<p>Say it plainly\\.</p>`));
-  assert.doesNotMatch(shown.slice(shown.indexOf(`id="comment-${first.id}"`), shown.indexOf("</li>", shown.indexOf(`id="comment-${first.id}"`))), /<time|Zan Huang/);
+  assert.match(shown, new RegExp(`<li class="remark" id="comment-${first.id}">\\s*<div class="remark__head">\\s*<p class="remark__who">\\s*<span class="remark__mark" aria-hidden="true">Z</span>\\s*<strong>Zak</strong>[\\s\\S]*?<div class="remark__acts">[\\s\\S]*?Resolve[\\s\\S]*?Delete[\\s\\S]*?</div>\\s*</div>\\s*<blockquote class="note__quote remark__quote">A passage that could be clearer\\.</blockquote>[\\s\\S]*?<p>Is &lt;this&gt; what is meant\\?</p>\\s*<p>Say it plainly\\.</p>`));
+  assert.doesNotMatch(shown.slice(shown.indexOf(`id="comment-${first.id}"`), shown.indexOf("</li>", shown.indexOf(`id="comment-${first.id}"`))), /<time|Zak Hurst/);
   // nothing of it is on the piece's own page, for a member or for an admin, and nothing of it is found by a search
-  for (const who of ["mira", "zan"]) assert.doesNotMatch(await read(`/p/${id}`, who), /Say it plainly|Internal comments|data-remarks/, who);
+  for (const who of ["mira", "zak"]) assert.doesNotMatch(await read(`/p/${id}`, who), /Say it plainly|Internal comments|data-remarks/, who);
   assert.doesNotMatch(await read("/search?q=plainly", "mira"), /Say it plainly/);
   // the page it is on is not a member's to open
   assert.notEqual((await get(edit, "mira")).status, 200);
@@ -5145,30 +5145,30 @@ test("those who edit comment on a piece between themselves, where it is edited, 
   let kept = db.prepare("SELECT * FROM post_comments WHERE id = ?").get(first.id);
   assert.ok(kept.resolved_at);
   assert.equal(kept.resolved_by, editor.id);
-  const settled = await read(edit, "zan");
+  const settled = await read(edit, "zak");
   assert.match(settled, /<ol class="remarks__list" data-count="1">/);
   assert.match(settled, new RegExp(`<li class="remark is-resolved" id="comment-${first.id}">[\\s\\S]*?<span class="remark__state">Resolved</span>[\\s\\S]*?value="open">\\s*Reopen`));
-  sentTo(await post(`/comments/${first.id}/resolve`, "zan", { to: "open" }));
+  sentTo(await post(`/comments/${first.id}/resolve`, "zak", { to: "open" }));
   kept = db.prepare("SELECT * FROM post_comments WHERE id = ?").get(first.id);
   assert.deepEqual([kept.resolved_at, kept.resolved_by], [null, null]);
   assert.equal((await post(`/comments/${first.id}/resolve`, "mira", { to: "resolved" })).status, 403);
-  assert.equal((await post("/comments/999999/resolve", "zan", { to: "resolved" })).status, 404);
+  assert.equal((await post("/comments/999999/resolve", "zak", { to: "resolved" })).status, 404);
 
   // a comment is deleted by whoever made it, or by an admin: it is gone from the page, and what it said is still kept
   assert.equal((await post(`/comments/${first.id}/remove`, "edith")).status, 403);
   assert.doesNotMatch(await read(edit, "edith"), new RegExp(`action="/comments/${first.id}/remove"`));
   assert.match(await read(edit, "edith"), new RegExp(`action="/comments/${second}/remove"`));
   assert.equal(sentTo(await post(`/comments/${second}/remove`, "edith")), `${edit}#comments`);
-  assert.equal(sentTo(await post(`/comments/${first.id}/remove`, "zan")), `${edit}#comments`);
-  assert.match(await read(edit, "zan"), /No comments yet\./);
+  assert.equal(sentTo(await post(`/comments/${first.id}/remove`, "zak")), `${edit}#comments`);
+  assert.match(await read(edit, "zak"), /No comments yet\./);
   const rows = db.prepare("SELECT body, removed_at, removed_by FROM post_comments WHERE post_id = ? ORDER BY id").all(id);
   assert.deepEqual(rows.map((row) => row.body), ["Is <this> what is meant?\n\nSay it plainly.", "It is, I think."]);
   assert.ok(rows.every((row) => row.removed_at));
-  assert.deepEqual(rows.map((row) => row.removed_by), [people.zan.id, editor.id]);
+  assert.deepEqual(rows.map((row) => row.removed_by), [people.zak.id, editor.id]);
 
   // a foundation, which is not edited as a piece is, has none
   const work = await addWork({ title: "A work nobody comments on" });
-  assert.equal((await post(`/p/${work}/comments`, "zan", { body: "On a work." })).status, 404);
+  assert.equal((await post(`/p/${work}/comments`, "zak", { body: "On a work." })).status, 404);
   users.setPermissions(editor.id, []);
   users.setPermissions(writer.id, []);
 });
@@ -5181,7 +5181,7 @@ test("a member's page is what they have written here, in the order Editorial kee
   const unseen = Number(sentTo(await post("/write", "iris", { title: "Iris: not yet published", body: "Half.", status: "draft" })).match(/\d+/)[0]);
   const work = await addWork({ title: "Iris: a foundation she added", creator: "Someone Else" }, "iris");
   // Editorial's order is set by hand: the third, the first, the second
-  sentTo(await post("/order", "zan", { ids: [three, one, two].join(" ") }));
+  sentTo(await post("/order", "zak", { ids: [three, one, two].join(" ") }));
 
   const page = await read("/m/iris", "mira");
   assert.match(page, /<h1 class="page-title page-title--member">Iris Calloway<\/h1>/);
@@ -5248,13 +5248,13 @@ test("those who edit mark a title in Editorial, struck through or highlighted; n
   const draft = await publish({ title: "A draft to be marked", body: "Not out.", status: "draft" });
   const work = await addWork({ title: "A work to be noted", creator: "Ada Quill", medium: "Essay" });
   const rowIn = (page, id) => page.match(new RegExp(`<tr data-id="${id}"[^>]*>[\\s\\S]*?</tr>`))[0];
-  const row = async (id, who = "zan") => rowIn(await read("/", who), id);
+  const row = async (id, who = "zak") => rowIn(await read("/", who), id);
   const quietly = (path, fields) =>
     fetch(base + path, {
       method: "POST",
       redirect: "manual",
-      headers: { Origin: base, Cookie: people.zan.cookie, Accept: "application/json" },
-      body: new URLSearchParams([["_csrf", people.zan.csrf], ...fields]),
+      headers: { Origin: base, Cookie: people.zak.cookie, Accept: "application/json" },
+      body: new URLSearchParams([["_csrf", people.zak.csrf], ...fields]),
     });
 
   // after each title are two small buttons, each a form of its own: one strikes the title through, one highlights it; and third
@@ -5272,7 +5272,7 @@ test("those who edit mark a title in Editorial, struck through or highlighted; n
 
   // struck through, the row says so, and the button is pressed and offers to take the mark off
   const before = { ...posts.byId(piece) };
-  const mark = (id, fields, who = "zan", how) => post(`/p/${id}/mark`, who, fields, how);
+  const mark = (id, fields, who = "zak", how) => post(`/p/${id}/mark`, who, fields, how);
   assert.equal(sentTo(await mark(piece, { struck: "1" })), "/");
   listed = await row(piece);
   assert.match(listed, new RegExp(`^<tr data-id="${piece}" class="is-struck">`));
@@ -5302,14 +5302,14 @@ test("those who edit mark a title in Editorial, struck through or highlighted; n
   // it is for those who edit, of a piece that is there, with the page's token
   assert.equal((await mark(piece, { struck: "1" }, "mira")).status, 403);
   await publishing("mira", async () => assert.equal((await mark(piece, { struck: "1" }, "mira")).status, 403));
-  assert.equal((await mark(piece, { struck: "1" }, "zan", { csrf: false })).status, 403);
+  assert.equal((await mark(piece, { struck: "1" }, "zak", { csrf: false })).status, 403);
   assert.equal((await mark(999999, { struck: "1" })).status, 404);
   assert.deepEqual([posts.byId(piece).struck, posts.byId(piece).highlit], [0, 1]);
 
   // where one of the apocrypha has its status, a foundation had a note: a few words. That column is put away: what is said of a
   // foundation is said in its comments. The table of the foundations has no heading for it and no row a box for it
-  const note = (id, fields, who = "zan", how) => post(`/p/${id}/note`, who, fields, how);
-  let list = await read("/", "zan");
+  const note = (id, fields, who = "zak", how) => post(`/p/${id}/note`, who, fields, how);
+  let list = await read("/", "zak");
   const foundations = list.match(/<table class="members ledger ledger--foundations">[\s\S]*?<\/table>/)[0];
   assert.deepEqual([...foundations.match(/<thead>[\s\S]*?<\/thead>/)[0].matchAll(/<th\s[^>]*>(?:<span[^>]*>)?\s*(?:<a[^>]*>)?([^<]+)</g)].map((found) => found[1].trim()), ["Order", "Foundations", "Published", "Missionaria", "Add Foundation"]);
   assert.doesNotMatch(list, /data-note|ledger__note|ledger__status--note|>Note</);
@@ -5317,9 +5317,9 @@ test("those who edit mark a title in Editorial, struck through or highlighted; n
   // what was noted is kept, and no saving takes it away: the work's own form does not ask, and leaves it and how its title is marked
   posts.setNote(work, "ask Ada first");
   const noted = { ...posts.byId(work) };
-  sentTo(await post(`/p/${work}/edit`, "zan", { title: "A work to be noted", creator: "Ada Quill", medium: "Essay", body: "Said of it." }));
+  sentTo(await post(`/p/${work}/edit`, "zak", { title: "A work to be noted", creator: "Ada Quill", medium: "Essay", body: "Said of it." }));
   assert.deepEqual([posts.byId(work).note, posts.byId(work).highlit, posts.byId(work).body], ["ask Ada first", 1, "Said of it."]);
-  sentTo(await post("/corpus/node", "zan", [["id", String(work)], ["title", "A work to be noted"], ["medium", "Essay"], ["body", "Said of it."], ["published", "0"], ["published", "1"]]));
+  sentTo(await post("/corpus/node", "zak", [["id", String(work)], ["title", "A work to be noted"], ["medium", "Essay"], ["body", "Said of it."], ["published", "0"], ["published", "1"]]));
   sentTo(await mark(work, { struck: "1" }));
   sentTo(await mark(work, { struck: "0" }));
   assert.equal(posts.byId(work).note, noted.note);
@@ -5330,7 +5330,7 @@ test("those who edit mark a title in Editorial, struck through or highlighted; n
   // choose from; and it is saved as it was
   await plainForum(
     async (plain) => {
-      const page = await (await plain.get("/", "zan")).text();
+      const page = await (await plain.get("/", "zak")).text();
       const its = rowIn(page, work);
       assert.match(page, /<th scope="col" class="ledger__status">Note<\/th>/);
       assert.match(
@@ -5341,9 +5341,9 @@ test("those who edit mark a title in Editorial, struck through or highlighted; n
       );
       assert.doesNotMatch(rowIn(page, piece), /data-note|ledger__note/, "one of the apocrypha has its status there");
       const was = { ...posts.byId(work) };
-      assert.equal((await plain.post(`/p/${work}/note`, "zan", { note: "  needs   both\nlinks <soon> " })).status, 303);
+      assert.equal((await plain.post(`/p/${work}/note`, "zak", { note: "  needs   both\nlinks <soon> " })).status, 303);
       assert.deepEqual({ ...posts.byId(work) }, { ...was, note: "needs both links <soon>" }, "and nothing else of the work is changed");
-      assert.match(rowIn(await (await plain.get("/", "zan")).text(), work), /name="note" value="needs both links &lt;soon&gt;" maxlength="200"/);
+      assert.match(rowIn(await (await plain.get("/", "zak")).text(), work), /name="note" value="needs both links &lt;soon&gt;" maxlength="200"/);
     },
     { LEDGER_NOTES: "on" }
   );
@@ -5356,21 +5356,21 @@ test("those who edit mark a title in Editorial, struck through or highlighted; n
   assert.equal(posts.byId(work).note, "ask Ada first");
   // it is for those who edit, with the page's token
   assert.equal((await note(work, { note: "Mine to say?" }, "mira")).status, 403);
-  assert.equal((await note(work, { note: "No token." }, "zan", { csrf: false })).status, 403);
+  assert.equal((await note(work, { note: "No token." }, "zak", { csrf: false })).status, 403);
   assert.equal((await note(999999, { note: "Of nothing." })).status, 404);
   assert.equal(posts.byId(work).note, "ask Ada first");
   sentTo(await note(work, { note: "" }));
   assert.equal(posts.byId(work).note, null);
 
-  for (const id of [piece, draft, work]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [piece, draft, work]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("each piece has a chatbox in Editorial, third after its title, which counts what those who edit have said of it and opens on the thread; a thread is resolved whole and kept, and a comment is reworded by whoever made it", async () => {
   const waiting = await publish({ title: "Flagged while it waits", body: "To be looked over.", status: "draft" });
-  sentTo(await post(`/p/${waiting}/status`, "zan", { status: "needs-review", reviewer: "Mira" }));
+  sentTo(await post(`/p/${waiting}/status`, "zak", { status: "needs-review", reviewer: "Mira" }));
   const work = await addWork({ title: "A work that is flagged", creator: "Ada Quill" });
   const rowIn = (page, id) => page.match(new RegExp(`<tr data-id="${id}"[^>]*>[\\s\\S]*?</tr>`))[0];
-  const row = async (id, who = "zan") => rowIn(await read("/", who), id);
+  const row = async (id, who = "zak") => rowIn(await read("/", who), id);
   const all = (id) => db.prepare("SELECT * FROM post_comments WHERE post_id = ? ORDER BY id").all(id);
   const open = (id) => all(id).filter((each) => !each.resolved_at && !each.removed_at);
 
@@ -5394,28 +5394,28 @@ test("each piece has a chatbox in Editorial, third after its title, which counts
 
   // what is said from it is one of the piece's comments, as those made where it is edited are; the chatbox then says how many
   // there are, and its box holds the thread: who said each, by their first name and its first letter, with no word of when
-  const say = (id, fields, who = "zan", how) => post(`/p/${id}/comments`, who, { back: "editorial", ...fields }, how);
+  const say = (id, fields, who = "zak", how) => post(`/p/${id}/comments`, who, { back: "editorial", ...fields }, how);
   assert.equal(sentTo(await say(waiting, { body: "Cut the <second> half?\n\nOr move it." })), "/");
   const [first] = open(waiting);
-  assert.deepEqual([first.user_id, first.body, first.quote], [people.zan.id, "Cut the <second> half?\n\nOr move it.", null]);
+  assert.deepEqual([first.user_id, first.body, first.quote], [people.zak.id, "Cut the <second> half?\n\nOr move it.", null]);
   listed = await row(waiting);
   assert.match(listed, /<details class="flag is-raised" data-flag>\s*<summary class="flag__mark" title="1 comment" aria-label="Comments on Flagged while it waits: 1">\s*<svg[\s\S]*?<\/svg><span class="flag__count" data-flag-count aria-hidden="true">1<\/span>/);
   assert.match(
     listed,
     new RegExp(
-      `<div class="flag__list" data-flag-list>\\s*<div class="flag__thread">\\s*<form class="flag__resolve" method="post" action="/p/${waiting}/comments/resolve" data-flag-act="resolve">[\\s\\S]*?<input type="hidden" name="back" value="editorial" />\\s*<button type="submit" title="Mark as resolved" aria-label="Mark as resolved"><svg class="flag__glyph flag__glyph--check"[\\s\\S]*?</svg></button>\\s*</form>\\s*<ol class="flag__comments">\\s*<li class="flag__comment" id="flag-comment-${first.id}">\\s*<div class="flag__who">\\s*<span class="remark__mark" aria-hidden="true">Z</span> <strong>Zan</strong>\\s*<details class="flag__menu" data-flag-menu>\\s*<summary class="flag__dots" title="Edit or delete" aria-label="Edit or delete this comment"><svg[\\s\\S]*?</svg></summary>\\s*<div class="flag__menu-list">\\s*<details class="flag__rework" data-flag-rework>\\s*<summary>Edit</summary>\\s*<form class="flag__edit" method="post" action="/comments/${first.id}/edit" data-flag-act="edit">[\\s\\S]*?<textarea id="flag-edit-${first.id}" name="body" rows="2" maxlength="4000" required>Cut the &lt;second&gt; half\\?\\n\\nOr move it\\.</textarea>[\\s\\S]*?<button class="flag__text" type="submit">Save</button>[\\s\\S]*?</form>\\s*</details>\\s*<form method="post" action="/comments/${first.id}/remove" data-flag-act="remove">[\\s\\S]*?<button type="submit" data-confirm="Delete this comment\\?">Delete</button>\\s*</form>\\s*</div>\\s*</details>\\s*</div>\\s*<div class="flag__words"><p>Cut the &lt;second&gt; half\\?</p><p>Or move it\\.</p></div>\\s*</li>\\s*</ol>\\s*</div>\\s*</div>`
+      `<div class="flag__list" data-flag-list>\\s*<div class="flag__thread">\\s*<form class="flag__resolve" method="post" action="/p/${waiting}/comments/resolve" data-flag-act="resolve">[\\s\\S]*?<input type="hidden" name="back" value="editorial" />\\s*<button type="submit" title="Mark as resolved" aria-label="Mark as resolved"><svg class="flag__glyph flag__glyph--check"[\\s\\S]*?</svg></button>\\s*</form>\\s*<ol class="flag__comments">\\s*<li class="flag__comment" id="flag-comment-${first.id}">\\s*<div class="flag__who">\\s*<span class="remark__mark" aria-hidden="true">Z</span> <strong>Zak</strong>\\s*<details class="flag__menu" data-flag-menu>\\s*<summary class="flag__dots" title="Edit or delete" aria-label="Edit or delete this comment"><svg[\\s\\S]*?</svg></summary>\\s*<div class="flag__menu-list">\\s*<details class="flag__rework" data-flag-rework>\\s*<summary>Edit</summary>\\s*<form class="flag__edit" method="post" action="/comments/${first.id}/edit" data-flag-act="edit">[\\s\\S]*?<textarea id="flag-edit-${first.id}" name="body" rows="2" maxlength="4000" required>Cut the &lt;second&gt; half\\?\\n\\nOr move it\\.</textarea>[\\s\\S]*?<button class="flag__text" type="submit">Save</button>[\\s\\S]*?</form>\\s*</details>\\s*<form method="post" action="/comments/${first.id}/remove" data-flag-act="remove">[\\s\\S]*?<button type="submit" data-confirm="Delete this comment\\?">Delete</button>\\s*</form>\\s*</div>\\s*</details>\\s*</div>\\s*<div class="flag__words"><p>Cut the &lt;second&gt; half\\?</p><p>Or move it\\.</p></div>\\s*</li>\\s*</ol>\\s*</div>\\s*</div>`
     )
   );
   // no date and no underlined word to resolve it with; and once there is a thread, what is typed under it is a reply
-  assert.doesNotMatch(listed, /<time|>Resolve<|Zan Huang<\/strong>|data-flag-resolve/);
+  assert.doesNotMatch(listed, /<time|>Resolve<|Zak Hurst<\/strong>|data-flag-resolve/);
   assert.match(listed, new RegExp(`<textarea id="flag-${waiting}" name="body" rows="1" maxlength="4000" placeholder="Reply" required>`));
   // it is the same comment where the piece is edited
-  assert.match(await read(`/p/${waiting}/edit`, "zan"), new RegExp(`<li class="remark" id="comment-${first.id}">[\\s\\S]*?Or move it\\.`));
+  assert.match(await read(`/p/${waiting}/edit`, "zak"), new RegExp(`<li class="remark" id="comment-${first.id}">[\\s\\S]*?Or move it\\.`));
   // no other piece's chatbox counts it
   assert.match(await row(work), /<details class="flag" data-flag>/);
 
   // a foundation, which has no page its comments are read on, is commented on from its chatbox and nowhere else
-  assert.equal((await post(`/p/${work}/comments`, "zan", { body: "On a work, from nowhere." })).status, 404);
+  assert.equal((await post(`/p/${work}/comments`, "zak", { body: "On a work, from nowhere." })).status, 404);
   assert.equal(sentTo(await say(work, { body: "Is this the right edition?" })), "/");
   assert.match(await row(work), /<details class="flag is-raised" data-flag>[\s\S]*?<p>Is this the right edition\?<\/p>/);
 
@@ -5435,26 +5435,26 @@ test("each piece has a chatbox in Editorial, third after its title, which counts
   let now = await answered.json();
   assert.deepEqual(Object.keys(now), ["html", "count"]);
   assert.equal(now.count, 2);
-  assert.match(now.html, /^<div class="flag__thread">[\s\S]*<ol class="flag__comments">[\s\S]*<strong>Zan<\/strong>[\s\S]*Or move it\.[\s\S]*<span class="remark__mark" aria-hidden="true">F<\/span> <strong>Flora<\/strong>[\s\S]*<p>Move it, I think\.<\/p>/);
+  assert.match(now.html, /^<div class="flag__thread">[\s\S]*<ol class="flag__comments">[\s\S]*<strong>Zak<\/strong>[\s\S]*Or move it\.[\s\S]*<span class="remark__mark" aria-hidden="true">F<\/span> <strong>Flora<\/strong>[\s\S]*<p>Move it, I think\.<\/p>/);
   assert.equal(now.html.match(/<ol class="flag__comments">/g).length, 1, "one flat list");
   assert.equal(now.html.match(/class="flag__resolve"/g).length, 1, "and one check for the whole of it");
   assert.match(await row(waiting, "flora"), /title="2 comments" aria-label="Comments on Flagged while it waits: 2">[\s\S]*?data-flag-count aria-hidden="true">2<\/span>/);
   const second = open(waiting)[1];
 
   // under the three dots of a comment is what can be done with it: whoever made it edits it, and they or an admin delete it.
-  // Flora, who is no admin, has neither for Zan's, and both for her own
+  // Flora, who is no admin, has neither for Zak's, and both for her own
   const hers = now.html.match(new RegExp(`<li class="flag__comment" id="flag-comment-${second.id}">[\\s\\S]*?</li>`))[0];
   const his = now.html.match(new RegExp(`<li class="flag__comment" id="flag-comment-${first.id}">[\\s\\S]*?</li>`))[0];
   assert.match(hers, /<summary>Edit<\/summary>[\s\S]*>Delete<\/button>/);
   assert.doesNotMatch(his, /flag__menu|Edit|Delete/);
   // (an admin can delete what another said, and not reword it)
-  const asZan = rowIn(await read("/", "zan"), waiting).match(new RegExp(`<li class="flag__comment" id="flag-comment-${second.id}">[\\s\\S]*?</li>`))[0];
+  const asZan = rowIn(await read("/", "zak"), waiting).match(new RegExp(`<li class="flag__comment" id="flag-comment-${second.id}">[\\s\\S]*?</li>`))[0];
   assert.match(asZan, />Delete<\/button>/);
   assert.doesNotMatch(asZan, /<summary>Edit<\/summary>|\/edit"/);
 
   // reworded by whoever made it, a comment says what it now says; what it said before is kept, though it is shown nowhere
   assert.equal((await quietly(`/comments/${first.id}/edit`, { body: "Mine now?" })).status, 403);
-  assert.equal((await post(`/comments/${second.id}/edit`, "zan", { back: "editorial", body: "An admin's wording." })).status, 403);
+  assert.equal((await post(`/comments/${second.id}/edit`, "zak", { back: "editorial", body: "An admin's wording." })).status, 403);
   assert.equal((await post(`/comments/${second.id}/edit`, "mira", { back: "editorial", body: "A member's." })).status, 403);
   assert.equal((await quietly(`/comments/${second.id}/edit`, { body: "   " })).status, 422);
   assert.equal((await quietly("/comments/999999/edit", { body: "Of nothing." })).status, 404);
@@ -5473,15 +5473,15 @@ test("each piece has a chatbox in Editorial, third after its title, which counts
   const same = await quietly(`/comments/${second.id}/edit`, { body: "Move it to the end, I think." });
   assert.equal(same.status, 200);
   assert.deepEqual(all(waiting)[1], kept);
-  assert.equal(sentTo(await post(`/comments/${first.id}/edit`, "zan", { back: "editorial", body: "Cut the second half? Or move it." })), "/");
+  assert.equal(sentTo(await post(`/comments/${first.id}/edit`, "zak", { back: "editorial", body: "Cut the second half? Or move it." })), "/");
   assert.equal(all(waiting)[0].body, "Cut the second half? Or move it.");
 
   // the check resolves the thread whole: nothing is left open, and the chatbox has no number. It is kept, and is one row at
   // the top of the box: the first name of whoever began it, and the beginning of what they said. Pressed, the row opens on
   // the whole thread, which nothing is done to but opening it again
   assert.equal((await post(`/p/${waiting}/comments/resolve`, "mira", { back: "editorial" })).status, 403);
-  assert.equal((await post(`/p/${waiting}/comments/resolve`, "zan", { back: "editorial" }, { csrf: false })).status, 403);
-  assert.equal((await post("/p/999999/comments/resolve", "zan", { back: "editorial" })).status, 404);
+  assert.equal((await post(`/p/${waiting}/comments/resolve`, "zak", { back: "editorial" }, { csrf: false })).status, 403);
+  assert.equal((await post("/p/999999/comments/resolve", "zak", { back: "editorial" })).status, 404);
   assert.equal(open(waiting).length, 2);
   const settled = await quietly(`/p/${waiting}/comments/resolve`, {});
   assert.equal(settled.status, 200);
@@ -5494,28 +5494,28 @@ test("each piece has a chatbox in Editorial, third after its title, which counts
   assert.match(
     now.html,
     new RegExp(
-      `^<ul class="flag__resolved" aria-label="Resolved">\\s*<li>\\s*<details class="flag__done">\\s*<summary title="Resolved\\. Open the thread">\\s*<svg class="flag__glyph flag__glyph--check"[\\s\\S]*?</svg><strong>Zan</strong>\\s*<span class="flag__preview">Cut the second half\\? Or move it\\.</span>\\s*</summary>\\s*<ol class="flag__comments">[\\s\\S]*?Cut the second half\\?[\\s\\S]*?Move it to the end, I think\\.[\\s\\S]*?</ol>\\s*<form class="flag__reopen" method="post" action="/comments/${first.id}/resolve" data-flag-act="reopen">[\\s\\S]*?<input type="hidden" name="thread" value="1" />\\s*<button class="flag__text flag__text--quiet" type="submit" name="to" value="open">Reopen</button>\\s*</form>\\s*</details>\\s*</li>\\s*</ul>$`
+      `^<ul class="flag__resolved" aria-label="Resolved">\\s*<li>\\s*<details class="flag__done">\\s*<summary title="Resolved\\. Open the thread">\\s*<svg class="flag__glyph flag__glyph--check"[\\s\\S]*?</svg><strong>Zak</strong>\\s*<span class="flag__preview">Cut the second half\\? Or move it\\.</span>\\s*</summary>\\s*<ol class="flag__comments">[\\s\\S]*?Cut the second half\\?[\\s\\S]*?Move it to the end, I think\\.[\\s\\S]*?</ol>\\s*<form class="flag__reopen" method="post" action="/comments/${first.id}/resolve" data-flag-act="reopen">[\\s\\S]*?<input type="hidden" name="thread" value="1" />\\s*<button class="flag__text flag__text--quiet" type="submit" name="to" value="open">Reopen</button>\\s*</form>\\s*</details>\\s*</li>\\s*</ul>$`
     )
   );
   assert.doesNotMatch(now.html, /flag__thread|flag__menu|flag__resolve"|>Delete</);
   listed = await row(waiting);
   assert.match(listed, /<details class="flag" data-flag>\s*<summary class="flag__mark" title="Comment" aria-label="Comments on Flagged while it waits">[\s\S]*?data-flag-count aria-hidden="true"><\/span>/);
   assert.match(listed, /placeholder="Comment" required>/);
-  assert.match(await read(`/p/${waiting}/edit`, "zan"), new RegExp(`<li class="remark is-resolved" id="comment-${first.id}">`));
+  assert.match(await read(`/p/${waiting}/edit`, "zak"), new RegExp(`<li class="remark is-resolved" id="comment-${first.id}">`));
   // a long first comment is cut short in that row
   sentTo(await say(work, { body: `And ${"a very long remark ".repeat(12)}` }));
-  sentTo(await post(`/p/${work}/comments/resolve`, "zan", { back: "editorial" }));
+  sentTo(await post(`/p/${work}/comments/resolve`, "zak", { back: "editorial" }));
   const short = (await row(work)).match(/<span class="flag__preview">([^<]*)<\/span>/)[1];
   assert.match(short, /^Is this the right edition\?$/);
 
   // what is said after is a new thread, under the resolved one; resolved in its turn, there are two rows, the earlier first
-  sentTo(await say(waiting, { body: "One more thing, later." }, "zan"));
+  sentTo(await say(waiting, { body: "One more thing, later." }, "zak"));
   now = await (await quietly(`/p/${waiting}/comments`, { body: "And an answer to it." })).json();
   assert.equal(now.count, 2);
   assert.match(now.html, /^<ul class="flag__resolved"[\s\S]*?<\/ul>\s*<div class="flag__thread">[\s\S]*One more thing, later\.[\s\S]*And an answer to it\./);
   assert.equal(now.html.match(/<details class="flag__done">/g).length, 1);
   await pause(5);
-  assert.equal(sentTo(await post(`/p/${waiting}/comments/resolve`, "zan", { back: "editorial" })), "/");
+  assert.equal(sentTo(await post(`/p/${waiting}/comments/resolve`, "zak", { back: "editorial" })), "/");
   listed = await row(waiting);
   assert.deepEqual([...listed.matchAll(/<span class="flag__preview">([^<]*)<\/span>/g)].map((found) => found[1]), ["Cut the second half? Or move it.", "One more thing, later."]);
   // opened again, a thread is the open one once more, whole, and the other stays resolved
@@ -5542,7 +5542,7 @@ test("each piece has a chatbox in Editorial, third after its title, which counts
 
   // what is said is said: nothing empty, nothing without the page's token
   assert.equal((await say(waiting, { body: "  " })).status, 422);
-  assert.equal((await say(waiting, { body: "No token." }, "zan", { csrf: false })).status, 403);
+  assert.equal((await say(waiting, { body: "No token." }, "zak", { csrf: false })).status, 403);
   assert.equal((await say(999999, { body: "Of nothing." })).status, 404);
   // it is between those who edit: nobody else has a chatbox in the list, reads what was said from one, or says anything
   sentTo(await say(waiting, { body: "Between the editors only." }));
@@ -5554,16 +5554,16 @@ test("each piece has a chatbox in Editorial, third after its title, which counts
     assert.equal((await say(waiting, { body: "A writer's." }, "mira")).status, 403);
     assert.doesNotMatch(await read("/", "mira"), /data-flag|flag__|Between the editors only/);
   });
-  assert.doesNotMatch(await read(`/p/${work}`, "zan"), /Is this the right edition|data-flag/, "and nothing of it is on a work's own page");
+  assert.doesNotMatch(await read(`/p/${work}`, "zak"), /Is this the right edition|data-flag/, "and nothing of it is on a work's own page");
   // the script that opens the box, and what it is drawn with
-  const script = await read("/static/scribe.js", "zan");
+  const script = await read("/static/scribe.js", "zak");
   assert.match(script, /data-flag-act/);
-  const sheet = await read("/static/forum.css", "zan");
+  const sheet = await read("/static/forum.css", "zak");
   assert.match(sheet, /\.flag__box\s*\{[^}]*width:\s*min\(300px,[^}]*border:\s*1px solid var\(--rule\);[^}]*box-shadow:/);
   assert.match(sheet, /\.flag__box textarea::placeholder,\s*:root\[data-theme="night"\] \.flag__box textarea::placeholder\s*\{[^}]*color:\s*var\(--ink-soft\);\s*opacity:\s*1;/);
 
   users.setPermissions(editor.id, []);
-  for (const id of [waiting, work]) sentTo(await post(`/p/${id}/delete`, "zan"));
+  for (const id of [waiting, work]) sentTo(await post(`/p/${id}/delete`, "zak"));
 });
 
 test("a foundation can have several authors and be found in several places; Editorial names its first author alone", async () => {
@@ -5583,14 +5583,14 @@ test("a foundation can have several authors and be found in several places; Edit
     ["more_link", "https://example.org/first"],
     ["body", "A *critical* review, and a **long** one."],
   ];
-  const id = Number(sentTo(await post("/submit", "zan", sent)).match(/^\/p\/(\d+)$/)[1]);
+  const id = Number(sentTo(await post("/submit", "zak", sent)).match(/^\/p\/(\d+)$/)[1]);
   let work = posts.byId(id);
   assert.equal(work.creator, "Shane Frederick; George Loewenstein; Ted O'Donoghue");
   assert.equal(work.link, "https://example.org/first");
   assert.equal(work.more_links, "https://example.org/second\nhttps://example.org/third?x=1&y=2", "no link twice, and none that is the first");
 
   // for now Editorial names the first author alone, by their last name
-  const list = await read("/", "zan");
+  const list = await read("/", "zak");
   assert.match(list, new RegExp(`href="/p/${id}" title="Time Discounting and Time Preference"\\s*>Time Discounting and Time Preference</a\\s*></strong\\s*>\\s*<span class="ledger__more">Frederick · Paper</span>`));
   assert.doesNotMatch(list, /Loewenstein|O&#39;Donoghue|O'Donoghue/);
   // its own page names them all, and lists every place it is to be found, the first among them, under what is said of it
@@ -5607,36 +5607,36 @@ test("a foundation can have several authors and be found in several places; Edit
   assert.match(await read("/corpus", "mira"), new RegExp(`data-id="p${id}"\\s+data-name="Time Discounting and Time Preference"\\s+data-by="Shane Frederick, George Loewenstein and Ted O(?:&#39;|'|’)Donoghue · Paper"`));
 
   // where it is changed each author has a box, and each further link a line, with one line more for another
-  const edit = await read(`/p/${id}/edit`, "zan");
+  const edit = await read(`/p/${id}/edit`, "zak");
   assert.deepEqual([...edit.matchAll(/<input (?:id="creator"|aria-label="Another author") name="creator" value="([^"]*)"/g)].map((found) => found[1].replace(/&#39;/g, "'")), ["Shane Frederick", "George Loewenstein", "Ted O'Donoghue"]);
   assert.deepEqual([...edit.matchAll(/<input class="links__more" name="more_link" type="text" inputmode="url" value="([^"]*)"/g)].map((found) => found[1]), ["https://example.org/second", "https://example.org/third?x=1&amp;y=2", ""]);
   assert.equal(edit.match(/data-link-spare/g).length, 1);
   // each author is offered, by themselves, when another work is added
-  const offered = await read("/submit", "zan");
+  const offered = await read("/submit", "zak");
   for (const name of ["Shane Frederick", "George Loewenstein"]) assert.equal(offered.match(new RegExp(`<option value="${name}"></option>`, "g"))?.length, 1, name);
   assert.doesNotMatch(offered, /<option value="[^"]*; [^"]*"><\/option>/, "and never two as one");
 
   // a form that says nothing of the further links leaves them; one that says them anew replaces them; one that has their
   // lines and leaves them empty takes them away
   const fields = { title: "Time Discounting and Time Preference", creator: "Shane Frederick; George Loewenstein", medium: "Paper", link: "https://example.org/first" };
-  sentTo(await post(`/p/${id}/edit`, "zan", fields));
+  sentTo(await post(`/p/${id}/edit`, "zak", fields));
   work = posts.byId(id);
   assert.deepEqual([work.creator, work.more_links], ["Shane Frederick; George Loewenstein", "https://example.org/second\nhttps://example.org/third?x=1&y=2"]);
   assert.match(await read(`/p/${id}`, "tomas"), /<p class="work__by">Shane Frederick and George Loewenstein · Paper<\/p>/, "typed in one box with a semicolon between them, they are still two");
-  sentTo(await post(`/p/${id}/edit`, "zan", [...Object.entries(fields), ["more_link", "https://example.org/fourth"]]));
+  sentTo(await post(`/p/${id}/edit`, "zak", [...Object.entries(fields), ["more_link", "https://example.org/fourth"]]));
   assert.equal(posts.byId(id).more_links, "https://example.org/fourth");
   // with no link of its own, the first of the others is its link
-  sentTo(await post(`/p/${id}/edit`, "zan", [...Object.entries({ ...fields, link: "" }), ["more_link", "https://example.org/fifth"], ["more_link", "https://example.org/sixth"]]));
+  sentTo(await post(`/p/${id}/edit`, "zak", [...Object.entries({ ...fields, link: "" }), ["more_link", "https://example.org/fifth"], ["more_link", "https://example.org/sixth"]]));
   assert.deepEqual([posts.byId(id).link, posts.byId(id).more_links], ["https://example.org/fifth", "https://example.org/sixth"]);
   // a further link must be a web address, as the first must; refused, nothing is changed
-  const refused = await post(`/p/${id}/edit`, "zan", [...Object.entries(fields), ["more_link", "javascript:alert(1)"]]);
+  const refused = await post(`/p/${id}/edit`, "zak", [...Object.entries(fields), ["more_link", "javascript:alert(1)"]]);
   assert.equal(refused.status, 422);
   assert.match(await refused.text(), /web address/);
-  const many = await post(`/p/${id}/edit`, "zan", [...Object.entries({ ...fields, creator: "" }), ...Array.from({ length: 13 }, (_, i) => ["creator", `Author ${i + 1}`])]);
+  const many = await post(`/p/${id}/edit`, "zak", [...Object.entries({ ...fields, creator: "" }), ...Array.from({ length: 13 }, (_, i) => ["creator", `Author ${i + 1}`])]);
   assert.equal(many.status, 422);
   assert.match(await many.text(), /A work can have up to 12 authors\./);
   assert.deepEqual([posts.byId(id).link, posts.byId(id).more_links, posts.byId(id).creator], ["https://example.org/fifth", "https://example.org/sixth", "Shane Frederick; George Loewenstein"]);
-  sentTo(await post(`/p/${id}/edit`, "zan", [...Object.entries(fields), ["more_link", ""]]));
+  sentTo(await post(`/p/${id}/edit`, "zak", [...Object.entries(fields), ["more_link", ""]]));
   assert.deepEqual([posts.byId(id).link, posts.byId(id).more_links], ["https://example.org/first", null]);
   // with one place to be found, the title leads there and nothing is listed
   assert.doesNotMatch(await read(`/p/${id}`, "tomas"), /class="work__links"/);
@@ -5645,10 +5645,10 @@ test("a foundation can have several authors and be found in several places; Edit
   const poem = await addWork({ title: "Twenty-One Love Poems", creator: "Frederick et al", medium: "Poem" });
   const speech = await addWork({ title: "A speech somebody gave", creator: "Quill, Ada; Engel, Flora", medium: "Speech" });
   assert.deepEqual([posts.byId(poem).medium, posts.byId(speech).medium], ["Poem", "Speech"]);
-  const later = await read("/", "zan");
+  const later = await read("/", "zak");
   assert.match(later, new RegExp(`href="/p/${poem}" title="[^"]*"\\s*>Twenty-One Love Poems</a\\s*></strong\\s*>\\s*<span class="ledger__more">Frederick · Poem</span>`));
   assert.match(later, new RegExp(`href="/p/${speech}" title="[^"]*"\\s*>A speech somebody gave</a\\s*></strong\\s*>\\s*<span class="ledger__more">Quill · Speech</span>`));
   assert.match(await read(`/p/${speech}`, "tomas"), /<p class="work__by">Quill, Ada; Engel, Flora · Speech<\/p>/);
 
-  for (const each of [id, poem, speech]) sentTo(await post(`/p/${each}/delete`, "zan"));
+  for (const each of [id, poem, speech]) sentTo(await post(`/p/${each}/delete`, "zak"));
 });

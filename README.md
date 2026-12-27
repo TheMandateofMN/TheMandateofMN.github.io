@@ -24,7 +24,7 @@ The forum is then at <http://127.0.0.1:8787>. Stop it with Ctrl+C.
 The first time, make yourself an admin. The password is printed once:
 
 ```sh
-npm run add-user -- --admin zan "Zan Huang"
+npm run add-user -- --admin keeper "Your Name"
 ```
 
 Whoever is added after that without `--admin` is a **sister**, of the middle shell, who reads only what has been released to her; with `--core` they are a member of the hidden core, which is the forum as the rest of this page describes it. See [The layers](#the-layers-hidden-core-middle-shell-outer-site). Members are added with the same command, from the [admin portal](#the-admin-portal), which does that and more from one place, or by inviting them: the [Member Log](#member-log), a tab of the forum that admins have, lists who is a member and who has been invited. There an admin gives each a role, changes a name or a screen name, makes someone a sub-admin and chooses what they may do, gives a new password, and removes or restores someone.
@@ -126,7 +126,7 @@ There are three layers, and nothing passes from one to the next by itself.
 
 A release that is open is withdrawn by whoever proposed it, or refused by the Mentat. One that stands is taken back by the Mentat or by anyone of the inner circle, and a piece taken back from the middle shell is taken back from the outer site with it. A piece unpublished in the core, or moved out of the Apocrypha, is read nowhere beyond the core while that lasts. Every release is kept, with who proposed it, who answered what, and how it was decided, and each step is in the record admins read.
 
-**The Mentat.** There is one, or none. It is not a role from the list of roles, which gives nobody anything: it is said on the page a member is edited on (Member Log, **Edit**), or from the server (`npm run add-user -- --mentat <screen name>`). While there is a Mentat the place is theirs to hand on or lay down, and nobody takes it from them in the forum, the main admin included; when there is none, the main admin names one. The Mentat is one of the core. When the layers were made, `zan` was named the Mentat.
+**The Mentat.** There is one, or none. It is not a role from the list of roles, which gives nobody anything: it is said on the page a member is edited on (Member Log, **Edit**), or from the server (`npm run add-user -- --mentat <screen name>`). While there is a Mentat the place is theirs to hand on or lay down, and nobody takes it from them in the forum, the main admin included; when there is none, the main admin names one. The Mentat is one of the core. Nobody is the Mentat until someone is named: the code names no one.
 
 **Who is of which layer** is an admin's to say, on the same page: **Bring into core** for a sister, **Make sister** for one of the core (who then holds nothing a sub-admin held, and is not the Mentat). An admin is always of the core. Whoever is invited comes in as a sister unless the invitation says **Hidden core** under **Layer**.
 
@@ -363,12 +363,36 @@ git push
 
 GitHub Pages rebuilds www.gesserit.org within a minute or two. `_config.yml` keeps `server/`, `tools/` and the portal off that website, and `.gitignore` keeps the database, `.env` and `node_modules` out of git altogether.
 
-If git asks who you are the first time:
+### Keeping names out of what is public
 
-```sh
-git config --global user.name "Your Name"
-git config --global user.email "you@example.org"
-```
+The repository is public, and so is everything git keeps with it: every file, every earlier state of every file, what each commit says, and the name and address each commit is signed with. None of it may name anyone: not a member, not whoever keeps the forum, not a screen name, not a private chat.
+
+- **Sign commits as the repository, not as yourself.** Set this once in each working copy (without `--global`, so that it is for this repository only). The address is the one GitHub gives the repository's own account under Settings, Emails, "Keep my email addresses private":
+
+  ```sh
+  git config user.name "TheMandateofMN"
+  git config user.email "<number>+TheMandateofMN@users.noreply.github.com"
+  ```
+
+  A pull request, a merge made on GitHub and a push each also show the GitHub account they were made from, whatever the commit is signed with, and a merge made on GitHub is itself a commit signed with that account's name. Make them from the repository's own account. Until `gh` is signed in as that account, make no pull request and no merge on GitHub: push the commit straight to `main` (`git push origin HEAD:main`).
+
+- **Write the names down, where git cannot see them.** `server/private-names.txt` is a list, one to a line, of every name that must never be published: members' names and screen names, your own, the names of chats. Git ignores it, so it exists only on your machine. Add to it whenever someone joins.
+
+- **Switch on the check before a push**, once in each working copy:
+
+  ```sh
+  git config core.hooksPath .githooks
+  ```
+
+  From then on `git push` looks through everything it is about to send (who signed each commit, what each says, every line each adds, the name of the branch) for the names on the list, and refuses to push if one is there. It says which commit, never the name.
+
+- **`npm test`** in `server/` looks for the same names in every tracked file, in the history behind the working copy and in the name the next commit would be signed with (`server/test/private.test.mjs`).
+
+- **In the code, nobody has a name.** Tests and examples use invented people. Who anyone is (the main admin, the Mentat) is said from the forum or with `add-user` on the server, and is kept in the database, which is never in git.
+
+What has once been pushed cannot be called back by a later commit: the earlier state stays in the history, and on GitHub in every pull request that carried it. If a name does get out, the history has to be made again without it and the repository begun afresh from that.
+
+The history up to the commit written in `.githooks/since` was made before any of this and carries names. It is still public: beginning the repository afresh has been put off, so as not to disturb the site while it is linked to its domain. The check before a push and the test look at what comes after that commit. When the repository is begun afresh, take `.githooks/since` out, and both look at everything.
 
 ### Drafting the landing page in the forum
 
@@ -452,7 +476,7 @@ brew install flyctl
 fly auth login                    # opens your browser; Fly asks for a card
 fly apps create gesserit-forum    # name taken? pick another, and put it in fly.toml as `app` too
 fly deploy --ha=false
-fly ssh console -C 'add-user --admin zan "Zan Huang"'     # prints your password, once
+fly ssh console -C 'add-user --admin keeper "Your Name"'  # prints your password, once
 ```
 
 The forum is then at <https://gesserit-forum.fly.dev>, and members can sign in there. To give it its own name:
@@ -508,7 +532,7 @@ cd site/server
 npm ci --omit=dev
 cp .env.example .env
 nano .env                     # take the # off PUBLIC_URL and TRUST_PROXY
-npm run add-user -- --admin zan "Zan Huang"
+npm run add-user -- --admin keeper "Your Name"
 exit
 ```
 
