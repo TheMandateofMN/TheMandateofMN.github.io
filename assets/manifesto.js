@@ -47,7 +47,10 @@
  *   where a scroll has a fold in it (hr.step--fold), everything before the fold is there
  *     together and what follows it only when the reader presses for it.
  *
- * As a page: every part (what stands between two separations) is read where it lies. A paragraph
+ * As a page: an essay opens on its title, as every section does: its numeral over its name,
+ * alone, with a window's height to itself, put together letter by letter when it is scrolled
+ * to; its numbered heading is then over what it says. Every part (what stands between two
+ * separations) is read where it lies. A paragraph
  * fades in as it is scrolled to. A line alone has a window's height to itself. A part that says
  * several things says them one at a time, in one place, as on a scroll, from when it is scrolled
  * to; and such a part and the short paragraphs next to it are a run, one close under another in
@@ -164,10 +167,10 @@
       const n = parseFloat(said);
       return Number.isFinite(n) && n >= 0 ? (/ms$/.test(said) ? n : n * 1000) : otherwise;
     };
-    const IN = pace("--fade-in", 1750);
-    const OUT = pace("--fade-out", 1750);
+    const IN = pace("--fade-in", 1800);
+    const OUT = pace("--fade-out", 1800);
     const STAY = pace("--stay", 3500);
-    const GAP = pace("--gap", 1400);
+    const GAP = pace("--gap", 1200);
     /* how long after one line of what stands under a term the next pops up */
     const POP = pace("--pop", 700);
     /* and, in a unit, how long after one line of its first side the next pops up, and how long the side after it takes to fade in */
@@ -689,9 +692,11 @@
     }
 
     /**
-     * What is read as a page, as a layer: a part for each of its sections (.part), with the
-     * section's heading where it has one, and in it what stands between each two separations,
-     * set where it lies. One paragraph is writing (an essay's, where it is long: .essay__text;
+     * What is read as a page, as a layer: a part for each of its sections (.part), which opens,
+     * where the section has a numeral and a name, on its title (.screen--title: alone, with a
+     * window's height to itself, and put together letter by letter when it is scrolled to: see
+     * `letter`) and then has the section's heading; and in it what stands between each two
+     * separations, set where it lies. One paragraph is writing (an essay's, where it is long: .essay__text;
      * otherwise a beat), which fades in as it is scrolled to (.reveal). A line, or several
      * things together, has a window's height to itself (.screen); the several things are in one
      * place there (.seq) and are said one at a time from when it is scrolled to, each coming
@@ -716,7 +721,18 @@
         const part = make("div", `part ${interlude ? "part--interlude" : "part--essay"}`);
         layer.parts.push({ el: part, chapter, interlude });
         const head = chapter.querySelector(":scope > .chapter__head");
-        if (head.children.length) part.append(copyOf(head));
+        // what was last watched in this section: what follows it waits for it to have been said, where both are in the window
+        let before = null;
+        const next = (of, more = {}) => (before = watch(of, { after: before, ...more }));
+        if (head.children.length) {
+          // every section opens on its title: here it is a window's height of the page, and the heading is over what follows it
+          const opener = make("div", "screen screen--title");
+          const title = titleOf(chapter);
+          title.classList.add("reveal");
+          opener.append(title);
+          part.append(opener, copyOf(head));
+          next(opener, { screen: true, title, length: span(ARRIVE) + 340 });
+        }
         // what stands between two separations is one part of it (a fold is nothing here: everything is said)
         const beats = [[]];
         for (const child of chapter.children) {
@@ -725,9 +741,6 @@
           else if (beats.at(-1).length) beats.push([]);
         }
         let notes = 0;
-        // what was last watched in this section: what follows it waits for it to have been said, where both are in the window
-        let before = null;
-        const next = (of, more = {}) => (before = watch(of, { after: before, ...more }));
         const made = beats
           .map((beat) => {
             const said = beat.filter((each) => !each.classList.contains("step--note")).map(copyOf);
@@ -1239,7 +1252,10 @@
         el.remove();
       };
       layer.gone = gone;
-      for (const item of layer.items || []) clearTimeout(item.timer);
+      for (const item of layer.items || []) {
+        clearTimeout(item.timer);
+        unletter(item);
+      }
       el.classList.add("is-out");
       // (letters that were still coming are made whole first; what is not yet seen, or already gone, stays so)
       moving.delete(layer);
@@ -1522,12 +1538,41 @@
       return k;
     }
 
+    /**
+     * Puts the title a section of a page opens on together letter by letter, as what a section
+     * begins on is wherever it is come to from another: when it is scrolled to. (For a reader
+     * who has asked for stillness it fades in, as the rest of the page does.)
+     */
+    function letter(item) {
+      unletter(item);
+      const el = item.title;
+      el.classList.toggle("lettered", !still.matches);
+      if (still.matches) return;
+      const set = (item.letters = { el, words: wordify(el), pieces: null, chars: null, way: 0, since: 0, finish: null });
+      split(set, 0);
+      move(set, 1, ARRIVE, () => {
+        set.finish = null;
+        // the last letters are still taking their colour: the words are made whole once they have it
+        setTimeout(() => item.letters === set && unletter(item), 340);
+      });
+    }
+
+    /** and makes its words whole again, wherever their letters had got to */
+    function unletter(item) {
+      const set = item.letters;
+      if (!set) return;
+      item.letters = null;
+      moving.delete(set);
+      unsplit(set);
+    }
+
     /** begins what a part of a page does when it is scrolled to */
     function start(item) {
       item.on = true;
       item.done = false;
       item.waiting = false;
       item.el.classList.add("is-seen");
+      if (item.title) letter(item);
       clearTimeout(item.timer);
       const end = () => {
         item.done = true;
@@ -1543,6 +1588,7 @@
       item.waiting = false;
       clearTimeout(item.timer);
       item.el.classList.remove("is-seen");
+      if (item.title) unletter(item);
     }
 
     /**

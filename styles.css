@@ -27,7 +27,7 @@
   --night-bright: var(--night-gold);
   --night-soft: #9a7f3c;
   --night-float: #c08a58;
-  --night-light: rgba(212, 162, 60, 0.085);
+  --night-light: rgba(212, 162, 60, 0.06);
   --held-glow: 0 0 6px rgba(212, 162, 60, 0.35), 0 0 14px rgba(212, 162, 60, 0.28);
   /* everything else is coloured from the palette (assets/palette.css), as the vines are:
      hairlines from its base, what can be pressed from its core, and a streak of jewel
@@ -96,11 +96,11 @@
      stays once it is whole, how long it takes to fade out, and how long the window is then left empty before the
      next comes; how long a word takes to blink; and how long after one line of what stands under a term the next
      pops up. (assets/manifesto.js reads these, and keeps to them.) */
-  --fade-in: 1.75s;
+  --fade-in: 1.8s;
   --stay: 3.5s;
-  --fade-out: 1.75s;
-  --gap: 1.4s;
-  --blink: 1.25s;
+  --fade-out: 1.8s;
+  --gap: 1.2s;
+  --blink: 1.3s;
   --pop: 0.7s;
   /* (in a unit, side by side, things go a little slower: how far apart the lines of its first side pop up, and how
      long the side after it takes to fade in) */
@@ -1246,18 +1246,13 @@ html.is-interlude .stage::before {
   opacity: 1;
 }
 
-/* behind what is read, a faint warm light: about where the text is centred, and gone to the night well before the edges */
+/* behind what is read, a faint warm light: about where the text is centred, and gone to the night by seven tenths of the way out */
 .stage::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(
-    48% 40% at calc(50% - var(--rail) / 2) 46%,
-    var(--night-light),
-    color-mix(in srgb, var(--night-light) 40%, transparent) 52%,
-    transparent
-  );
+  background: radial-gradient(ellipse at calc(50% - var(--rail) / 2) 46%, var(--night-light), transparent 70%);
   opacity: 0;
   transition: opacity 1100ms ease;
 }
@@ -2214,9 +2209,11 @@ html.is-interlude .layer .step--quote footer {
 
 /*
  * What is read as a page (.layer--paged): the essays, and an interlude that stands next to one,
- * one under another, scrolled as any page is. Each section is a part of it (.part), an essay's
- * under its numbered heading (.essay__head). In a part, what stands between two separations is
- * read where it lies:
+ * one under another, scrolled as any page is. Each section is a part of it (.part). An essay's
+ * opens on its title, as every section does (.screen--title: the numeral over the name, alone,
+ * with a window's height to itself, put together letter by letter when it is scrolled to), and
+ * is then under its numbered heading (.essay__head). In a part, what stands between two
+ * separations is read where it lies:
  *   one paragraph is writing: an essay's (.essay__text), where it is long, set at the left in a
  *     column wider than a scroll's, the first of its section on a large capital; otherwise a
  *     beat. It fades in as it is scrolled to (.reveal, and .is-seen, which the script says);
@@ -2252,6 +2249,11 @@ html.is-interlude .layer .step--quote footer {
   margin-bottom: 0;
 }
 
+/* a title is alone in the window while it is where a scroll's would be: the heading under it is below the arrow by then */
+.layer--paged .screen--title {
+  margin-bottom: var(--pad-foot);
+}
+
 .layer--paged .seq {
   display: grid;
   align-content: center;
@@ -2282,6 +2284,12 @@ html.is-interlude .layer .step--quote footer {
 .layer--paged .reveal.is-seen,
 .layer--paged .is-seen > .reveal {
   animation: arrive var(--fade-in) ease both;
+}
+
+/* (a title is put together letter by letter instead: it is there, and its letters are the script's) */
+.layer--paged .is-seen > .reveal.lettered {
+  opacity: 1;
+  animation: none;
 }
 
 /* a beat in a page has room above and below it, as a paragraph of writing has, and a little more */

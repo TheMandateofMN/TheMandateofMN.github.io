@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=64" />
+    <link rel="stylesheet" href="styles.css?v=65" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=24"></script>
+    <script src="assets/manifesto.js?v=25"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -103,7 +103,10 @@
           with its name, that line is the title, and stands over the rest of them.)
         An interlude (.chapter--interlude) is read the same way, but has no numeral and no name:
           its head is a rule (hr.chapter__head), and it stands between sections.
-        An essay (.chapter--essay) keeps its numbered heading but is not read a scroll at a time.
+        An essay (.chapter--essay) is not read a scroll at a time. It opens on its title as
+          every section does (the numeral over the name, alone, with a window's height to
+          itself, put together letter by letter when it is scrolled to), and keeps its numbered
+          heading over what it says.
           Essays, and an interlude that stands next to one, are together one page, scrolled as
           any page is, with no stops in it: writing at the left of a column, each paragraph
           fading in as it is scrolled to. What stands between two separations there is one
