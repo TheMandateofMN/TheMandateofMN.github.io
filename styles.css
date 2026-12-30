@@ -94,14 +94,19 @@
   --ticks: 14;
   /* the pace at which the manifesto is said, where the script runs: how long a thing takes to fade in, how long it
      stays once it is whole, how long it takes to fade out, and how long the window is then left empty before the
-     next comes; how long a word takes to blink; and how long after one line of what stands under a term the next
-     pops up. (assets/manifesto.js reads these, and keeps to them.) */
+     next comes (a moment, and no more: a reader left looking at nothing takes the page to be waiting for them);
+     how long a word takes to blink; and how long after one line of what stands under a term the next pops up.
+     (assets/manifesto.js reads these, and keeps to them. A thing that takes longer to read than --stay stays as
+     long as that takes; and what a reader leaves by scrolling on goes at once, whatever is said here.) */
   --fade-in: 1.8s;
   --stay: 3.5s;
   --fade-out: 1.8s;
-  --gap: 1.2s;
+  --gap: 0.5s;
   --blink: 1.3s;
   --pop: 0.7s;
+  /* (the points about a line come quickly: how long one takes to come, and how long after it has begun to the next begins) */
+  --point: 0.9s;
+  --point-apart: 0.65s;
   /* (in a unit, side by side, things go a little slower: how far apart the lines of its first side pop up, and how
      long the side after it takes to fade in) */
   --pop-unit: 1s;
@@ -832,6 +837,15 @@ hr.chapter__head {
   line-height: 2;
   letter-spacing: 0.26em;
   text-align: center;
+}
+
+/* (its sayings are as wide as the widest of them, in the middle, and end at one edge: so the word they share stands one under another, however long the word before it) */
+.manifesto .step--refrain {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  text-align: right;
 }
 
 .step--refrain > span {
@@ -1848,15 +1862,15 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
 
 /*
  * A column (.column): more than two lines of one word each, one under another at the left.
- * Alone on its page it is set very large, from the left edge of what is read; the word picked
- * out of it is in italic and heavy.
+ * Alone on its page it is set very large, a little in from the left edge of what is read and
+ * a little above where a line would stand; the word picked out of it is in italic and heavy.
  */
 .layer .column > span:not(.w) + span:not(.w) {
   margin-top: 0.1em;
 }
 
 .layer .step--lines.has-column:not(.labelled) {
-  margin-left: 0;
+  margin-left: clamp(1.2rem, 17%, 7rem);
   margin-right: 0;
   font-size: min(2.7em, 12vw, 11vh);
   font-weight: 500;
@@ -1869,6 +1883,12 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
   font-style: italic;
   font-weight: 700;
   color: inherit;
+}
+
+/* (above where a line would stand, where it is alone in the window: it keeps room under it, and so is centred higher,
+   as far as the window has the room) */
+.layer--alone .step--lines.has-column:not(.labelled) {
+  padding-bottom: 1.1em;
 }
 
 /*
@@ -2046,8 +2066,8 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
  * The points of a line (.constellation, which the script makes of a line and the note after it
  * whose lines each begin with a point): set about the line, the first two over it at the left
  * and at the right, the next two under it the same way, and any more under those in the middle;
- * in gold, at the size of a float. Each comes when the one before it is whole and a moment has
- * passed (--at), they stay together, and they go together (--out). The line itself stays.
+ * in gold, at the size of a float. They come quickly, each a moment after the one before it has
+ * begun to (--at, --point), they stay together, and they go together (--out). The line itself stays.
  */
 .layer .constellation {
   display: grid;
@@ -2090,7 +2110,7 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
 }
 
 .layer.is-in .point {
-  animation: arrive var(--fade-in) ease calc(var(--at) * 1s) both, depart var(--fade-out) ease calc(var(--out) * 1s) forwards;
+  animation: arrive var(--point) ease calc(var(--at) * 1s) both, depart var(--fade-out) ease calc(var(--out) * 1s) forwards;
 }
 
 /*
@@ -2387,18 +2407,23 @@ html.is-interlude .layer .step--quote footer {
 }
 
 /*
- * The closing screen: a line said over and over (.step--refrain), alone on a scroll of its own.
- * Its sayings are one under another in the middle of the window, at the size of a title, each
- * fainter than the one before it, as a thing said again and again trails off. (It is put
- * together letter by letter, as whatever a section begins on is.)
+ * The closing screen (.layer--closing, which the script says of it): a line said over and over
+ * (.step--refrain), on a scroll of its own. Its sayings are one under another in the middle of
+ * the window, at the size of a title, each fainter than the one before it, as a thing said
+ * again and again trails off; they end at one edge, so that the word they share stands one
+ * under another. (It is put together letter by letter, as whatever a section begins on is.)
+ * What is written after it is said when it has gone, and stays: the page's last word.
  */
 .layer .layer__flow > .step--refrain {
-  margin: 0 calc(var(--gutter) * -1);
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
   /* the tracking leaves a gap after the last letter of a line; this puts the line back in the middle */
   padding-left: 0.2em;
   font-size: clamp(1.4rem, min(5.6vw, 5.2vh), 2.9rem);
   line-height: 1.62;
   letter-spacing: 0.2em;
+  text-align: right;
   color: var(--night-bright);
 }
 
@@ -2424,6 +2449,45 @@ html.is-interlude .layer .step--quote footer {
 
 .layer .layer__flow > .step--refrain > span:nth-child(n + 6) {
   opacity: 0.32;
+}
+
+/*
+ * The page's last word: lines after the closing line. The first of them is the word itself, in
+ * capitals let out as the line was, at the left; what is under it is what it leaves the reader
+ * with, smaller, at the right, as what is said and who says it are in the opening.
+ */
+.layer--closing .layer__flow > .step--lines {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 1em;
+  text-align: left;
+}
+
+/* (in the gold's glow, as the line before it is, though it stands on the interlude's darker ground) */
+html.is-interlude .stage__body .layer--closing.layer--page .held {
+  text-shadow: var(--held-glow);
+}
+
+.layer--closing .step--lines > p:first-child {
+  font-size: clamp(2rem, min(9vw, 9vh), 4.4rem);
+  line-height: 1.1;
+  letter-spacing: 0.2em;
+}
+
+/* (where the line is still over it, for a reader who has asked for stillness, it stands clear of the line) */
+.layer--closing.layer--whole .layer__flow > .step--lines {
+  margin-top: 2.4em;
+}
+
+.layer--closing .step--lines > p + p {
+  margin-top: 1.1em;
+  /* (as far in from the right as the tracking leaves the word's last letter) */
+  padding-right: 0.55em;
+  font-size: clamp(1.3rem, min(5.6vw, 5vh), 2.1rem);
+  text-align: right;
+  color: var(--night-gold);
 }
 
 /*

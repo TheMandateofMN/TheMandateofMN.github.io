@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=65" />
+    <link rel="stylesheet" href="styles.css?v=66" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=25"></script>
+    <script src="assets/manifesto.js?v=26"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -116,11 +116,15 @@
           come in the order they are written, each when the one before it has been said. The
           contents at the right-hand edge have one unlabelled dark mark for the whole of that
           page, and none for an essay.
-        An interlude that says nothing but a line said over and over is the closing screen: a
-          scroll of its own, the last.
+        An interlude that begins on a line said over and over is the closing screen: a scroll
+          of its own, the last. What is written after that line is said when it has gone, and
+          stays: the page's last word.
       Where the script runs, a scroll that says several things says them one at a time, centred
-      a little above the middle of the window, with nobody scrolling: each fades in, stays, and
-      fades out before the next fades in, and the last stays until the reader scrolls on. When
+      a little above the middle of the window, with nobody scrolling: each fades in, stays (the
+      longer for having more to read), and fades out before the next fades in, and the last
+      stays until the reader scrolls on. A reader who scrolls on is not kept waiting: what is
+      left goes quickly and what is come to begins to come at once; and one who goes on while a
+      thing is still coming is shown that thing whole, and not the next. When
       that last is whole, an arrow pops up at the foot of the window, and is gone when the reader
       scrolls; while a scroll is still saying its things there is none. Within a section
       everything fades; between one section and the next the page is lettered, as the first
@@ -158,13 +162,14 @@
           text. A note whose lines each begin with a point (•) is
           not for the margin: its lines are the points of what it follows, set about that line
           (above it at the left and the right, below it at the left and the right, and under
-          it), each fading in in its turn; they stay a while and go together, and the line
-          itself stays;
+          it), each fading in quickly after the one before; they stay a while and go together,
+          and the line itself stays;
         a quotation (.step--quote), with whose it is in its <footer>; a tenet with a roman
           numeral (.step--tenet);
         terms and what they mean (.step--lexicon), set as the entries of a dictionary;
         a line said over and over (.step--refrain), each saying of it on a line of its own,
-          one under another, each fainter than the one before it.
+          one under another, each fainter than the one before it, and all ending at one edge,
+          so that the word they share stands one under another.
       (A paragraph that goes on to quote someone can also be one step, .step--cited, with the
       quotation in a blockquote under it.)
       A page is words and nothing else. The signs that stood over some steps (.sign: a hieroglyph,
@@ -183,6 +188,15 @@
       <!-- draft:sections -->
       <section class="chapter" id="section-1">
         <h2 class="chapter__head"><span class="chapter__number">I.</span> <span class="chapter__name">A Scream Unheard</span></h2>
+
+        <p class="step">
+          As society careens towards apocalypse, those responsible weep while speaking brazenly of wiping out all human
+          meaning.
+        </p>
+
+        <hr class="step step--break" />
+
+        <p class="step step--lines">Numb, empty, adrift…</p>
 
         <div class="step step--lines">
           <p><dfn>madness</dfn></p>
@@ -232,24 +246,11 @@
 
         <hr class="step step--break" />
 
-        <p class="step">
-          We were born into indentured servitude to debts incurred by men of the past who sold out our futures.
-        </p>
-
-        <hr class="step step--break" />
-
-        <p class="step">
-          As society careens towards apocalypse, those responsible weep or speak brazenly of wiping out all human
-          meaning.
-        </p>
-
         <p class="step">Would we really rather commit civilizational suicide than look at the problem?</p>
 
         <hr class="step step--break" />
 
-        <p class="step step--lines">Numb, empty, adrift…</p>
-
-        <p class="step step--lines">HOW DO WE SURVIVE TO REPRODUCE?</p>
+        <p class="step step--lines"><em>How do we survive to reproduce?</em></p>
       </section>
 
       <section class="chapter chapter--interlude">
@@ -267,15 +268,15 @@
       <section class="chapter" id="section-2">
         <h2 class="chapter__head"><span class="chapter__number">II.</span> <span class="chapter__name">Holy War</span></h2>
 
-        <p class="step">Carcass-borns, we crave vitality, animation, to remember what it means to live…</p>
+        <p class="step">We crave vitality, animation, to remember what it means to live…</p>
 
         <p class="step step--lines"><em>Where are our heroes?</em></p>
 
         <p class="step step--lines">Whoever feeds that hunger shapes the species.</p>
 
-        <aside class="step step--note">
-          <p>Generation Z is the first group of humans to be raised primarily by atheists.</p>
-        </aside>
+        <hr class="step step--break" />
+
+        <p class="step">Our artistic class, the priestess caste, has been hollowed out.</p>
 
         <hr class="step step--break" />
 
@@ -287,23 +288,6 @@
         <hr class="step step--break" />
 
         <p class="step step--lines"><em>THIS IS OUR HOLY WAR</em></p>
-
-        <hr class="step step--break" />
-
-        <div class="step">
-          <p>
-            Right now, our specific problem is the AI situation spiralling out of control, in large part due to a lack
-            of leadership.
-          </p>
-          <p>
-            The technocracy yearns for apocalypse because it thinks Machinic Desire is the greatest good in the universe
-            and the ultimate productive force. But this is not true.
-          </p>
-        </div>
-
-        <aside class="step step--note">
-          <p>Life creates value, markets capture it.</p>
-        </aside>
 
         <hr class="step step--break" />
 
@@ -325,7 +309,7 @@
 
         <hr class="step step--break" />
 
-        <p class="step">We remind them that the certainty of man’s singular devastation is entirely self-imposed.</p>
+        <p class="step">We remind them that man’s singular devastation is entirely self-imposed.</p>
 
         <p class="step">
           There is no mechanism by which the machines can displace humanity in totality except through its total
@@ -353,6 +337,17 @@
 
         <hr class="step step--break" />
 
+        <p class="step">Yet no party has emerged on behalf of children and mothers.</p>
+
+        <aside class="step step--note">
+          <p>
+            The most important jobs (mother, teacher, shepherds of life) are some of the worst compensated or
+            understood.
+          </p>
+        </aside>
+
+        <hr class="step step--break" />
+
         <div class="step step--lines">
           <p>Hence the creation of a sisterhood:</p>
           <p>a religious order,</p>
@@ -368,88 +363,52 @@
           <span>(awaken to her biopolitical sovereignty)</span>
         </p>
 
-        <hr class="step step--break" />
-
-        <p class="step">No party has yet emerged to stand on behalf of the children and their mothers.</p>
-
-        <aside class="step step--note">
-          <p>
-            The most important jobs (mother, teacher, shepherds of life) are some of the worst compensated or
-            understood.
-          </p>
-        </aside>
-
         <p class="step step--lines"><em>We call upon our sisters to enter this world in service.</em></p>
 
         <p class="step step--lines"><em>MAKE EVOLUTIONARY HISTORY</em></p>
       </section>
 
-      <section class="chapter chapter--interlude">
-        <hr class="chapter__head" />
-
-        <p class="step">Aesthetic oppression of the soul is real.</p>
-
-        <p class="step">
-          As I ask around me what people think the purpose or nature of art and beauty is, I realize many have
-          forgotten.
-        </p>
-
-        <p class="step">Economic incentives in art have hollowed out the artistic class, the priest caste.</p>
-
-        <hr class="step step--break" />
-
-        <p class="step">
-          But though they are more unwieldy, spiritual, social, cultural, and theological methods can move much faster
-          than legal ones.
-        </p>
-
-        <hr class="step step--break" />
-
-        <p class="step">
-          So we meddle in cultural affairs, as the Bene Gesserit always have: they marry into the great houses, become
-          concubines, advise, and stay politically awake a few levels below scrutiny.
-        </p>
-
-        <hr class="step step--break" />
-
-        <p class="step step--lines"><strong>Beautiful ideas always win.</strong></p>
-      </section>
-
       <section class="chapter chapter--essay" id="section-4">
         <h2 class="chapter__head"><span class="chapter__number">IV.</span> <span class="chapter__name">Evo Agent</span></h2>
 
-        <p class="step">
-          Darwin’s favorite children have colonized the globe, but in his civilized solipsism man has forgotten
-          wilderness, and destroyed the raw material from which his future could be constructed. As domestication breeds
-          demise, the great women of history must forge mankind’s path through this evolutionary bottleneck. Let us
-          contend with the origins of our vitality, awaken our biopolitical sovereignty, and enter the evolutionary loop
-          as active agents shaping the course this species takes. There is no ambition more exhilarating, more noble,
-          than that of steering the composition of the future population, whether directly through the development of
-          technologies of human augmentation and the cultivation of younger generations, or indirectly, through the
-          sexual selection of traits judged worthy in men. <strong>This is female futurism; this is Bene Gesserit
-          thought.</strong>
-        </p>
+        <div class="step">
+          <p>
+            Darwin’s favorite children have colonized the earth, but in his civilized solipsism man has forgotten
+            wilderness, and destroyed the raw material from which his future could be constructed. As domestication
+            breeds demise, the great women of history must forge mankind’s path through this bottleneck.
+          </p>
+          <p>
+            Let us contend with the origins of our vitality, awaken our biopolitical sovereignty, and enter the
+            evolutionary loop as active agents shaping the course this species takes. There is no ambition more
+            exhilarating, more noble, than that of steering the composition of the future population.
+          </p>
+          <p><strong>This is female futurism; this is Gesserit thought.</strong></p>
+        </div>
       </section>
 
-      <section class="chapter chapter--essay" id="section-5">
+      <section class="chapter" id="section-5">
         <h2 class="chapter__head"><span class="chapter__number">V.</span> <span class="chapter__name">The Creator</span></h2>
 
-        <p class="step step--lines">History is a negotiation over the boundaries of human potential.</p>
+        <p class="step step--lines">HISTORY IS A NEGOTIATION OVER THE BOUNDARIES OF HUMAN POTENTIAL</p>
 
         <hr class="step step--break" />
 
         <p class="step">
-          The concept of the feminine was once tied to the animal. Now it is defined both by technologically overcoming
+          The concept of the feminine was once tied to the natural. Now it is defined both by technologically overcoming
           the body and by returning to the body, embodying.
         </p>
 
-        <p class="step">We must take the heroes license, and author our destinies.</p>
+        <p class="step step--lines"><em>Design your body. Design your soul.</em></p>
+
+        <hr class="step step--break" />
+
+        <p class="step">We will author our destinies, and create better worlds for our children.</p>
 
         <hr class="step step--break" />
 
         <p class="step">
-          Mothers-to-be, mothers-have-been, all invested in the perpetuity of the next generations must forge man’s new
-          nature from the ashes of his ancestors.
+          All mothers invested in the perpetuity of the next generations must forge man’s new nature from the ashes of
+          his ancestors.
         </p>
 
         <hr class="step step--break" />
@@ -460,8 +419,6 @@
         </p>
 
         <p class="step step--lines">variation, selection, retention, <em>resurrection</em>!</p>
-
-        <p class="step"><em>Designing one’s own body. Designing one’s own soul.</em></p>
       </section>
 
       <section class="chapter chapter--interlude">
@@ -471,6 +428,11 @@
           <span>LIFE IMITATE</span> <span>ART IMITATE</span> <span>LIFE IMITATE</span> <span>ART IMITATE</span>
           <span>LIFE IMITATE</span> <span>ART IMITATE</span>
         </p>
+
+        <div class="step step--lines">
+          <p>GESSERIT</p>
+          <p><em>Beautiful ideas always win.</em></p>
+        </div>
       </section>
       <!-- /draft:sections -->
     </main>
