@@ -1,7 +1,8 @@
 /*
- * The landing page: the halo, with who presents what follows in it; under that, on the same
- * paper, what is presented (Losing the Plot), with the figure standing behind it drawn in faint
- * line; and under that, by night, a dialogue and the manifesto. (The word that stood on the
+ * The landing page: the halo, with who presents what follows in it, then what is presented
+ * (Losing the Plot), and then the figure whose halo it is, drawn about it in faint line, with
+ * what is presented written over her and on down the same paper; and under that, by night, a
+ * dialogue and the manifesto. (The word that stood on the
  * first page large, and the vines either side of it, are put away for now.)
  * All of it is set in Cormorant Garamond (Christian Thalmann, SIL OFL 1.1 — see
  * assets/fonts/OFL-Cormorant.txt), which the page loads from
@@ -69,6 +70,8 @@
   /* how much of the page's width the two vines take from what stands between them: nothing while
      they are put away (see .border below), and calc(2 * var(--border-width)) when they are shown */
   --vine-room: 0px;
+  /* how wide the halo on the first page is: as the page and the window's height allow */
+  --halo: min(35rem, 76vw, 68vh);
   /* the measure a paragraph is read to, and the wider one the three tenets may take. The vines have
      gone by the time anything is read, so on a narrow window both are what the window leaves once
      the contents have their room at its right-hand edge, and as much again at the left */
@@ -168,12 +171,14 @@ body {
 /* the figure --------------------------------------------------------------- */
 
 /*
- * The woman the corpus is drawn about, in the forum, stands behind what is presented here
- * (.prelude__figure), as a study in line: the outlines of her and of what she wears, faint, in
+ * The woman the corpus is drawn about, in the forum, comes about the halo of the first page,
+ * which is her own (.wordmark__figure, in the wordmark, where the script runs and the page has
+ * been pressed for her): a study in line, the outlines of her and of what she wears, faint, in
  * brown ink, as a figure is drawn in a notebook (assets/figure-lines.webp holds only where the
- * lines are; the ink is --figure). She has a window's height, is as tall as that allows and no
- * wider than the window, and stays in the window while the writing is scrolled over her. The
- * picture of her ends before her cloak and her hem do, so the lines fade there instead of being cut.
+ * lines are; the ink is --figure). She is as large as sets the halo drawn on her upon the
+ * page's: two and a half times its width, from a little under its top. Only her head and
+ * shoulders are kept: from her chin down she fades, and is gone at her bust, so that what is
+ * written over her there is read on the paper.
  *
  * Here and there she is touched with colour (.figure-colour, assets/figure-hues.webp, laid under
  * the ink), and no more than touched: a thin wash on her halo and her mouth,
@@ -181,31 +186,33 @@ body {
  * the sage and the pink, faded. Her crosses are left in ink. All of it is in the palette's autumn
  * colours (amber, cinnabar, olive, rose copper), which are the ones that can be seen on white.
  */
-.prelude__figure {
-  /* (she and the writing are in the one place, .prelude's: she at its head, held in the window for as long as it is there) */
-  grid-area: 1 / 1;
-  align-self: start;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
+.wordmark__figure {
+  /* (without the script she is not there: nothing would bring her) */
+  display: none;
+  position: absolute;
+  /* where her picture lies when the halo in it is on the halo of the page, in parts of the halo's width */
+  top: calc(var(--halo) * 0.0218);
+  left: calc(var(--halo) * -0.6986);
+  width: calc(var(--halo) * 2.4945);
+  /* (as much of her as is kept) */
+  height: calc(var(--halo) * 1.42);
   overflow: hidden;
   pointer-events: none;
+  -webkit-mask: linear-gradient(to bottom, #000 0, #000 54%, transparent 93%);
+  mask: linear-gradient(to bottom, #000 0, #000 54%, transparent 93%);
 }
 
-.prelude__figure::after,
+.wordmark__figure::after,
 .figure-colour {
   position: absolute;
-  /* a little above the middle, so that her hem ends clear of the arrow at the foot of the window */
-  top: 48%;
-  left: 50%;
-  height: min(88%, calc((100vw - var(--vine-room) - 1rem) * 1015 / 560));
+  top: 0;
+  left: 0;
+  width: 100%;
   aspect-ratio: 560 / 1015;
-  translate: -50% -50%;
   pointer-events: none;
 }
 
-.prelude__figure::after {
+.wordmark__figure::after {
   content: "";
   background: var(--figure);
   -webkit-mask: url("assets/figure-lines.webp?v=1") center / contain no-repeat;
@@ -355,11 +362,12 @@ body {
 /*
  * What the first page shows now (.folio--presents): the halo, a picture drawn in wash on
  * nothing, so that the page is its paper, as wide as the page and the window's height allow
- * (--halo); and in it, about the middle of the room it rings, who presents what follows. (The
- * rules above are the large word's, which is put away: they set it again where the page says it.)
+ * (--halo); and in it, about the middle of the room it rings, who presents what follows, as
+ * large as the room lets it be said in one line. (.wordmark__says--next is what is presented,
+ * said there in its place once the page has been pressed: the script's, below.) (The rules
+ * above are the large word's, which is put away: they set it again where the page says it.)
  */
 .folio--presents .wordmark {
-  --halo: min(40rem, 80vw, 78vh);
   bottom: clamp(0.3rem, 2.5vh, 1.6rem);
   display: block;
   width: var(--halo);
@@ -382,13 +390,18 @@ body {
   right: 0;
   translate: 0 -50%;
   font-family: var(--serif);
-  font-size: calc(var(--halo) * 0.062);
+  font-size: calc(var(--halo) * 0.1);
   font-weight: 500;
   line-height: 1.2;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   text-align: center;
   white-space: nowrap;
   color: var(--ink);
+}
+
+.wordmark__says--next {
+  display: none;
+  font-style: italic;
 }
 
 /* the way in --------------------------------------------------------------- */
@@ -497,7 +510,8 @@ body {
  * one page of writing in the page's ink, read by scrolling as any page is, with the script or
  * without it, over the figure (above): the title, in italic, in the middle; and what it says,
  * written from the left to one measure, each paragraph begun a little in (p.flush: from the
- * edge itself; p.across: said from across the page, at the right; p.apart: a line's room over it).
+ * edge itself; p.across: said from across the page, at the right; p.apart: a line's room over it;
+ * p.last: the last line, a line's room over it).
  */
 .prelude {
   display: grid;
@@ -539,6 +553,11 @@ body {
 .prelude p.across {
   text-indent: 0;
   text-align: right;
+}
+
+/* (the last line is said after a pause, and left to stand: room over it, and the page's foot under it) */
+.prelude p.last {
+  margin-top: 1.5em;
 }
 
 .prelude__name {
@@ -1064,12 +1083,20 @@ html.js body {
 
 /*
  * The day: the first stop, and the one that is read where it lies. It is as tall as what is in
- * it, and scrolled freely from its head to its foot; the scrolling is held only where it ends.
- * It goes out as the night falls, and comes back when the paper has.
+ * it, and scrolled freely from its head to its foot (the scrolling is not held anywhere in it:
+ * html.is-free, which the script says while a page is read where it lies, and the script
+ * itself brings the scrolling to rest at its foot). It goes out as the night falls, and comes
+ * back when the paper has.
  */
+html.js.is-free {
+  scroll-snap-type: none;
+}
+
 html.js .day {
   position: relative;
   z-index: 1;
+  /* (the figure is wider than a narrow window) */
+  overflow: hidden;
   scroll-snap-align: start;
   transition: opacity 600ms ease 200ms;
 }
@@ -1079,18 +1106,118 @@ html.is-reading .day {
   transition: opacity 420ms ease;
 }
 
-/* (the first page is a window's height of it, as it was when it stood alone: what is behind it is the sky's) */
+/*
+ * The first page is a window's height of it, as it was when it stood alone (what is behind it
+ * is the sky's), and is come to three times before it is scrolled. First the halo, a little
+ * above the middle of the window (--halo-top), says who presents. Pressed (html.is-act-1),
+ * it says what is presented instead. Pressed again (html.is-act-2), what it says goes, the
+ * figure comes about the halo, and what is presented is there under her face, over what is
+ * left of her: it begins on the first page (.prelude is drawn up onto it), and is read on
+ * from there by scrolling. Until then the page is not scrolled (html.is-held).
+ */
+html.js {
+  --halo-top: calc((100vh - var(--halo) * 0.7273) / 2 - 7vh);
+  /* (how far under the halo's top the writing begins: at her collar) */
+  --halo-drop: calc(var(--halo) * 0.93);
+}
+
+@supports (height: 100svh) {
+  html.js {
+    --halo-top: calc((100svh - var(--halo) * 0.7273) / 2 - 7svh);
+  }
+}
+
+html.js.is-held,
+html.js.is-held body {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
 html.js .page {
   height: 100vh;
   height: 100svh;
   min-height: 0;
+  padding: 0;
+  overflow: visible;
   background: none;
+  /* (it is pressed) */
+  cursor: pointer;
+}
+
+html.js.is-act-2 .page {
+  cursor: auto;
+}
+
+html.js .folio--presents {
+  align-items: flex-start;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+html.js .folio--presents .wordmark {
+  bottom: auto;
+  margin-top: var(--halo-top);
+}
+
+html.js .wordmark__says,
+html.js .wordmark__figure {
+  display: block;
+  transition: opacity 700ms ease;
+}
+
+html.js .wordmark__says--next,
+html.js.is-act-1 .wordmark__says,
+html.js.is-act-2 .wordmark__says {
+  opacity: 0;
+}
+
+html.js.is-act-1 .wordmark__says--next {
+  opacity: 1;
+  transition-delay: 350ms;
+}
+
+html.js .wordmark__figure {
+  opacity: 0;
+}
+
+html.js.is-act-2 .wordmark__figure {
+  opacity: 1;
+  transition: opacity 1500ms ease 200ms;
+}
+
+/* (she goes with the halo, when the night falls) */
+.peel.is-above .wordmark__figure,
+.peel.is-below .wordmark__figure {
+  opacity: 0;
+}
+
+html.js .prelude {
+  position: relative;
+  z-index: 2;
+  margin-top: calc(var(--halo-top) + var(--halo-drop) - 100vh);
+  min-height: 0;
+}
+
+@supports (height: 100svh) {
+  html.js .prelude {
+    margin-top: calc(var(--halo-top) + var(--halo-drop) - 100svh);
+  }
 }
 
 /* (its foot is clear of the arrow, which is there again when the page has been read to its end; and its writing is clear of the contents at the right-hand edge) */
 html.js .prelude__text {
   width: min(34.75em, calc(100% - 7rem));
+  padding-top: 0;
   padding-bottom: clamp(7.5rem, 20vh, 10rem);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 500ms ease, visibility 0s 500ms;
+}
+
+html.js.is-act-2 .prelude__text {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1200ms ease 900ms, visibility 0s;
 }
 
 /*
@@ -3575,6 +3702,12 @@ html.is-reading .toc {
   .descend,
   html.js body,
   html.js .day,
+  html.js .wordmark__says,
+  html.js .wordmark__figure,
+  html.js.is-act-1 .wordmark__says--next,
+  html.js.is-act-2 .wordmark__figure,
+  html.js .prelude__text,
+  html.js.is-act-2 .prelude__text,
   .sky,
   .sky::before,
   .sky::after,

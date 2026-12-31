@@ -16,14 +16,14 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=69" />
+    <link rel="stylesheet" href="styles.css?v=70" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time by night, under the first page and what is presented there, which are read
       by scrolling as they lie; without it all of the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=29"></script>
+    <script src="assets/manifesto.js?v=30"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -48,29 +48,35 @@
 
         <!--
           The first page, before anything is scrolled: the halo (a picture, assets/ring.webp: drawn in wash on
-          nothing, so that the page is its paper) and, in it, who presents what follows. (The word that stood here
-          large is put away: styles.css still sets .initial, .wordmark__rest and .wordmark__under, and the script
-          still letters them where the page has them. What it was the title of is said by night, before section I.)
+          nothing, so that the page is its paper) and, in it, who presents what follows. Pressed once (a click, a
+          key, a turn of the wheel, a finger drawn up the glass), what is said in the halo is what is presented
+          (.wordmark__says--next); pressed again, the figure whose halo it is comes about it (.wordmark__figure:
+          drawn by styles.css, faded out at her bust) and what is presented is written over her, from there down.
+          Without the script there is the halo and who presents, and the writing under them. (The word that stood
+          here large is put away: styles.css still sets .initial, .wordmark__rest and .wordmark__under, and the
+          script still letters them where the page has them. What it was the title of is said by night, before
+          section I.)
         -->
         <header class="folio folio--presents">
           <h1 class="wordmark">
             <img class="wordmark__ring" src="assets/ring.webp?v=1" alt="" width="1100" height="800" decoding="async" />
-            <span class="wordmark__says">Gesserit presents</span>
+            <span class="wordmark__figure" aria-hidden="true"><span class="figure-colour"></span></span>
+            <span class="wordmark__says">Gesserit Presents</span>
+            <span class="wordmark__says wordmark__says--next" aria-hidden="true">Losing the Plot</span>
           </h1>
         </header>
       </div>
 
       <!--
-        Under the first page, and the first thing the arrow leads to: what is presented, Losing the Plot. It is
-        one page of writing, in the page's ink on its paper, read by scrolling as any page is, with the script
-        or without it, and the figure stands behind it (.prelude__figure: drawn by styles.css, with the touches
-        of colour on her; she stays in the window while the writing is scrolled over her). The title is in
-        italic, and each paragraph is begun a little in from the left (p.flush: from the edge itself; p.across:
-        said from across the page, at the right; p.apart: a line's room over it). It is not between the draft:
-        marks, and so is not in the forum's draft of this page: it is changed here, by hand.
+        What is presented, Losing the Plot: one page of writing, in the page's ink on its paper. Where the script
+        runs it begins on the first page itself, under the figure's face and over what is left of her, once the
+        first page has been pressed twice, and is read on from there by scrolling as any page is; without the
+        script it is under the first page. The title is in italic, and each paragraph is begun a little in from
+        the left (p.flush: from the edge itself; p.across: said from across the page, at the right; p.apart: a
+        line's room over it; p.last: the last line, with room about it). It is not between the draft: marks, and
+        so is not in the forum's draft of this page: it is changed here, by hand.
       -->
       <section class="prelude" id="losing-the-plot" aria-labelledby="losing-the-plot-name">
-        <div class="prelude__figure" aria-hidden="true"><div class="figure-colour"></div></div>
         <div class="prelude__text">
           <h2 class="prelude__name" id="losing-the-plot-name">Losing the Plot</h2>
 
@@ -91,7 +97,7 @@
           <p>(Nevermind that she was reaching to call him to adventure.)</p>
           <p class="flush">Unoptimized, what’s the point?</p>
           <p class="flush">(He has forgotten that it is life that creates value…</p>
-          <p class="across">…and markets that capture it</p>
+          <p class="across last">…and markets that capture it.</p>
         </div>
       </section>
     </div>
