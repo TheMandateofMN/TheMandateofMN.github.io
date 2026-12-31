@@ -1,7 +1,7 @@
 /*
- * The landing page: the ring, with who presents what follows under it, and under that page what
- * is presented, a dialogue and the manifesto. (The word that stood on the first page large, the figure that
- * stood behind it drawn in faint line, and the vines either side of it are put away for now.)
+ * The landing page: the wordmark, with the figure standing behind it drawn in faint line; under
+ * that, on the same paper, what is presented (Losing the Plot); and under that, by night, a
+ * dialogue and the manifesto. (The vines that stand either side of the wordmark are put away for now.)
  * All of it is set in Cormorant Garamond (Christian Thalmann, SIL OFL 1.1 — see
  * assets/fonts/OFL-Cormorant.txt), which the page loads from
  * assets/fonts/cormorant-garamond.css. The forum keeps EB Garamond.
@@ -202,15 +202,6 @@ body {
   background: url("assets/figure-hues.webp?v=2") center / contain no-repeat;
 }
 
-/*
- * The figure is put away for now: the first page is the ring's. She is still drawn by the rules
- * above, and only not shown. To bring her back, take this rule out.
- */
-.page::after,
-.figure-colour {
-  display: none;
-}
-
 /* marginal vines ---------------------------------------------------------- */
 
 /*
@@ -347,38 +338,6 @@ body {
   display: block;
 }
 
-/*
- * What the first page shows now (.folio--presents): the ring, a picture drawn in wash on
- * nothing, so that the page is its paper, as wide as the page and the window's height allow;
- * and under it, small, who presents what follows. (The rules above are the large word's, which
- * is put away: they set it again where the page says it.)
- */
-.folio--presents .wordmark {
-  bottom: clamp(0.3rem, 2.5vh, 1.6rem);
-  flex-direction: column;
-  align-items: center;
-  text-shadow: none;
-}
-
-.wordmark__ring {
-  display: block;
-  width: min(40rem, 80vw, 72vh);
-  height: auto;
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.wordmark__says {
-  margin-top: clamp(1rem, 3.2vh, 2.1rem);
-  font-family: var(--serif);
-  font-size: clamp(1.3rem, 0.95rem + 1.15vw, 1.9rem);
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
-  color: var(--ink);
-}
-
 /* the way in --------------------------------------------------------------- */
 
 /* for members: a copper-ruled button half the size it was at the foot of the page, in the
@@ -476,6 +435,72 @@ body {
   50% {
     transform: translateY(0.24rem);
   }
+}
+
+/* what is presented ---------------------------------------------------------- */
+
+/*
+ * Under the first page, on the same paper: what is presented (.prelude), Losing the Plot. It is
+ * one page of writing in the page's ink, read by scrolling as any page is, with the script or
+ * without it: the ring (a picture drawn in wash on nothing, so that the page is its paper) and
+ * who presents, in the middle; the title, in italic, in the middle; and what it says, written
+ * from the left to one measure, each paragraph begun a little in (p.flush: from the edge
+ * itself; p.across: said from across the page, at the right; p.apart: a line's room over it).
+ */
+.prelude {
+  /* (the measure of the copy it is set from: about as many letters to the line) */
+  width: min(34.75em, calc(100% - 2.8rem));
+  margin: 0 auto;
+  padding: clamp(3.5rem, 12vh, 7rem) 0 clamp(4rem, 12vh, 7rem);
+  font-size: var(--text);
+  font-weight: var(--text-weight);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.prelude p {
+  margin: 0;
+  text-indent: 2.6em;
+}
+
+.prelude p.apart {
+  margin-top: 1.5em;
+}
+
+.prelude p.flush {
+  text-indent: 0;
+}
+
+.prelude p.across {
+  text-indent: 0;
+  text-align: right;
+}
+
+.prelude__ring {
+  display: block;
+  width: min(85%, 96vh);
+  height: auto;
+  margin: 0 auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.prelude p.prelude__presents {
+  margin-top: 1.1em;
+  text-indent: 0;
+  text-align: center;
+}
+
+.prelude__name {
+  margin: 2.4em 0 1.9em;
+  font-family: var(--serif);
+  font-size: 1.7em;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* the dialogue ---------------------------------------------------------------- */
@@ -597,20 +622,6 @@ body {
 }
 
 /*
- * A paragraph said from across the page (p.across: what he says next, how a sentence ends) is
- * at the right; two such, one close under the other.
- */
-.manifesto p.across,
-.layer p.across {
-  text-align: right;
-}
-
-.manifesto p.across + p.across,
-.layer p.across + p.across {
-  margin-top: 0.15em;
-}
-
-/*
  * A sign over a step: a hieroglyph, a character, a rune, a Greek letter or a symbol, alone on a
  * line over what is said, a good deal larger than it (so that what it is drawn of can be seen)
  * and in the colour of a section's numeral. It is set in the few signs kept for it
@@ -650,11 +661,6 @@ body {
 .manifesto .step,
 .layer .step {
   margin: 0 0 1.25em;
-}
-
-/* the first page's own stop is only for the script: without it the first page is the page above this text */
-.step--cover {
-  display: none;
 }
 
 /*
@@ -731,41 +737,6 @@ hr.chapter__head {
 
 .chapter:not(.chapter--essay) > div.step:not([class*="step--"]) > p.turn {
   padding-left: 0;
-}
-
-/*
- * What is presented under the cover (.chapter--prelude, in a .manifesto of its own before the
- * dialogue): its name is its title, in italic, in the middle, with no numeral and no rule under
- * it; and what it says is writing, every paragraph from the left.
- */
-.manifesto--prelude {
-  padding-bottom: 0;
-}
-
-.chapter.chapter--prelude {
-  margin-bottom: 0;
-}
-
-.chapter--prelude > .chapter__head {
-  justify-content: center;
-  margin-bottom: 1.5em;
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.chapter--prelude .chapter__name {
-  font-size: 1.7em;
-  font-style: italic;
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.chapter.chapter--prelude > div.step:not([class*="step--"]) {
-  text-align: left;
-}
-
-.chapter.chapter--prelude > div.step:not([class*="step--"]) > p {
-  text-wrap: pretty;
 }
 
 /*
@@ -1017,7 +988,8 @@ hr.chapter__head {
 /*
  * Where the script runs --------------------------------------------------------
  *
- * The cover stays where it is, behind everything. The manifesto is still on the
+ * The first page and what is presented under it (.day) are one page, on the paper,
+ * and are scrolled as any page is. Under them the night begins. The manifesto is still on the
  * page and still scrolled through, but unseen: what is seen is the stage in front
  * of it, where the script letters the heading of the section the scrolling has
  * reached and under it the whole of that section, as one page. A section takes a
@@ -1041,21 +1013,73 @@ html.js body {
   transition: background-color 1100ms ease;
 }
 
+/*
+ * The day: the first stop, and the one that is read where it lies. It is as tall as what is in
+ * it, and scrolled freely from its head to its foot; the scrolling is held only where it ends.
+ * It goes out as the night falls, and comes back when the paper has.
+ */
+html.js .day {
+  position: relative;
+  z-index: 1;
+  scroll-snap-align: start;
+  transition: opacity 600ms ease 200ms;
+}
+
+html.is-reading .day {
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+
+/* (the first page is a window's height of it, as it was when it stood alone: what is behind it is the sky's) */
 html.js .page {
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  background: none;
+}
+
+/* (its foot is clear of the arrow, which is there again when the page has been read to its end; and its writing is clear of the contents at the right-hand edge) */
+html.js .prelude {
+  width: min(34.75em, calc(100% - 7rem));
+  padding-bottom: clamp(7.5rem, 20vh, 10rem);
+}
+
+/*
+ * What is behind everything (.sky, which the script puts there): the paper by day and the
+ * night after it, in the window, while the page is scrolled over it.
+ */
+/* (while the day's writing is being read the paper is plain: its warmth toward the foot of the window is the first page's, and comes again where the page ends) */
+.sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  opacity: 0;
+  transition: opacity 800ms ease;
+}
+
+html.js.is-under .sky::after {
+  opacity: 1;
+}
+
+.sky {
   position: fixed;
   inset: 0;
-  min-height: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--paper);
+  pointer-events: none;
   transition: background-color 1100ms ease;
 }
 
 /*
- * The cover is the head of a longer sheet, three times the window's height. Its first third is
+ * It is the head of a longer sheet, three times the window's height. Its first third is
  * what is seen: paper, warming a little toward the foot of the window, where the arrow is, and no
  * more than that. The dusk in the palette's browns and the night after it lie below the window, in
  * the second third, and the last third is night alone. Going down, the sheet is drawn up by two
  * windows' height: the dusk passes, and the night is all there is.
  */
-html.js .page::before {
+.sky::before {
   content: "";
   position: absolute;
   top: 0;
@@ -1079,7 +1103,7 @@ html.js .page::before {
   transition: translate 1500ms cubic-bezier(0.5, 0, 0.2, 1);
 }
 
-html.is-reading .page::before {
+html.is-reading .sky::before {
   translate: 0 -66.667%;
 }
 
@@ -1106,6 +1130,13 @@ html.js .descend {
   top: auto;
   bottom: clamp(0.5rem, 3vh, 1.6rem);
   transition: color 600ms ease, opacity 600ms ease, visibility 0s;
+}
+
+/* (while the day's page is being read it is not there, over the writing: it is at the first page, and again at the page's foot) */
+html.js.is-under .descend {
+  opacity: 0;
+  visibility: hidden;
+  transition: color 600ms ease, opacity 300ms ease, visibility 0s 300ms;
 }
 
 html.js .manifesto {
@@ -1135,13 +1166,11 @@ html.js .chapter {
 }
 
 /*
- * The stops: each a window's height of scrolling, which the page is held at. The first page's is
- * its own; the opening is one; and of a section, its heading is the stop its title is shown at,
+ * The stops under the day: each a window's height of scrolling, which the page is held at. The opening is one; and of a section, its heading is the stop its title is shown at,
  * the stop the script puts in after that (.step--first) the one its first part is shown at, and
  * each separation the stop of the part it begins. (At the tallest the window gets, on a
  * phone whose bars come and go: so that the end of a long page can always be reached.)
  */
-html.js .step--cover,
 html.js .opening,
 html.js .chapter__head,
 html.js .chapter > .step--first,
@@ -1199,7 +1228,7 @@ html.is-reading {
 }
 
 html.is-reading body,
-html.is-reading .page {
+html.is-reading .sky {
   background-color: var(--night);
 }
 
@@ -1434,20 +1463,6 @@ html.is-interlude .stage::after {
 
 .peel.is-faint {
   opacity: 0;
-}
-
-/* (the ring is no word, and has no letters to be taken apart: it fades as they go, and comes as they come) */
-.peel .wordmark__ring {
-  transition: opacity 700ms ease;
-}
-
-.peel.is-above .wordmark__ring {
-  opacity: 0;
-}
-
-.peel.is-below .wordmark__ring {
-  opacity: 0;
-  transition: none;
 }
 
 .peel.is-gone {
@@ -1831,11 +1846,6 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
 
 .layer .step--lines.entitled > .title + p {
   margin-top: 1.3em;
-}
-
-/* (what is presented under the cover has a name and no numeral, and its name is in italic, as a work's is) */
-.layer--prelude .title > .chapter__name {
-  font-style: italic;
 }
 
 /*
@@ -3404,6 +3414,24 @@ html.is-reading .toc {
     padding-top: clamp(2.6rem, 7vh, 4rem);
   }
 
+  /* (the way in would lie over the day's writing here, where there is no margin for it: it is at the first page, and again by night) */
+  html.js.is-down .door {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 300ms ease, visibility 0s 300ms;
+  }
+
+  /* (what is presented is read to the same measure as what is read by night, and from the same edge) */
+  html.js .prelude {
+    width: var(--column);
+    margin-left: 1.2rem;
+    margin-right: 0;
+  }
+
+  .prelude p {
+    text-indent: 1.6em;
+  }
+
   .toc {
     font-size: 0.78rem;
   }
@@ -3470,8 +3498,10 @@ html.is-reading .toc {
   .door,
   .descend,
   html.js body,
-  html.js .page,
-  html.js .page::before,
+  html.js .day,
+  .sky,
+  .sky::before,
+  .sky::after,
   html.js .page::after,
   html.js .figure-colour,
   html.js .border {

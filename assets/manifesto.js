@@ -1,15 +1,16 @@
 /*
  * The landing page's one script: it stages the manifesto.
  *
- * index.html holds the manifesto as plain text: under the cover what is presented (a section
- * with a name and no numeral, in a .manifesto of its own), then a dialogue (.opening: a
+ * index.html holds the manifesto as plain text: under the cover and what is presented there
+ * (.day: the first page and, under it, a page of writing, which are read where they lie and
+ * scrolled as any page is, by day), a dialogue (.opening: a
  * quotation said as one, and a line that answers it where there is one), and then its sections
  * (.chapter), each made of what it says (.step): a paragraph, a few lines, a quotation, a note
  * for the margin, and so on; styles.css sets each kind as what it is. A section is written in parts,
  * with a separation (hr.step--break) between one part and the next. Left alone, the page is the
  * cover with that text under it, read by scrolling. This script keeps the page scrolling, but
- * hides the text where it lies and shows what the scrolling has reached on a stage in front of
- * the cover instead.
+ * from the dialogue on (where the night begins) it hides the text where it lies and shows what
+ * the scrolling has reached on a stage in the window instead.
  *
  * Two ways of reading. The opening and the sections with a numeral and a name (and an interlude
  * between two of them) are read a scroll at a time: a scroll takes a window's height of
@@ -174,7 +175,6 @@
   const words = (el) => el.textContent.replace(/\s+/g, " ").trim();
 
   function begin() {
-    // (what is presented under the cover is in a .manifesto of its own, before the dialogue; the sections are in the one after it)
     const tracks = [...document.querySelectorAll(".manifesto")];
     const opening = document.querySelector(".opening");
     const mark = document.querySelector(".wordmark");
@@ -210,9 +210,11 @@
     /* ---- the stops: the cover, what is said under it, then every section of the manifesto, a part at a time ---- */
 
     // A stop is an element of the page that is a window's height of scrolling (styles.css makes it
-    // so), with what is shown while the scrolling is there.
-    const top = document.querySelector(".step--cover");
-    if (!top) throw new Error("the page has no stop for its cover");
+    // so), with what is shown while the scrolling is there. The first is the day: the first page and
+    // what is presented under it, which are read where they lie, and scrolled as any page is.
+    const top = document.querySelector(".day");
+    if (!top) throw new Error("the page has no first page to stop at");
+    const prelude = top.querySelector(".prelude");
     const stops = [{ el: top, chapter: null, said: [] }];
     // the dialogue is its own stop, where it says anything: it is put among the sections where it lies in the page
     let placed = !(opening && opening.children.length);
@@ -376,6 +378,11 @@
 
     /* ---- the stage, in front of the cover ---- */
 
+    // behind everything, in the window: the paper by day and the night after it (styles.css draws it)
+    const sky = make("div", "sky");
+    sky.setAttribute("aria-hidden", "true");
+    document.body.prepend(sky);
+
     const stage = make("div", "stage");
     // the text itself is in the page, where it is read aloud from; this is its picture
     stage.setAttribute("aria-hidden", "true");
@@ -408,6 +415,18 @@
       marks[i] = item;
     };
     entry(0, "home", "G", "", "Gesserit");
+    // what is presented under the first page is no stop of its own (it is on the first page's page), and has a mark
+    // as what is read as a page has: the browser itself goes where it leads
+    let presentedMark = null;
+    if (prelude && prelude.id) {
+      presentedMark = make("li", "toc__item toc__item--page");
+      const link = make("a", "toc__link");
+      link.href = `#${prelude.id}`;
+      link.setAttribute("aria-label", words(prelude.querySelector(".prelude__name") || prelude));
+      ticks += 1.4;
+      presentedMark.append(link);
+      list.append(presentedMark);
+    }
     for (let i = 1, part = 1; i <= last; i++) {
       const { chapter, first, named } = stops[i];
       if (!chapter) {
@@ -427,7 +446,7 @@
       }
       const number = (chapter.querySelector(".chapter__number")?.textContent || "").trim().replace(/\.$/, "");
       const name = (chapter.querySelector(".chapter__name")?.textContent || "").trim();
-      // (what is presented has a name and no numeral)
+      // (a section may have a name and no numeral)
       const spoken = number && name ? `${number}. ${name}` : name || `Section ${number}`;
       // a section's beginning carries its numeral; each scroll after it is a tick on the line
       if (first) entry(i, "chapter", number, name, spoken);
@@ -616,8 +635,7 @@
       // (a phase at a time, where the scroll is said so: `nth` is which)
       const alone = staged(stop);
       const nth = alone ? Math.min(at, stop.phases.length - 1) : 0;
-      const prelude = Boolean(stop.chapter) && stop.chapter.classList.contains("chapter--prelude");
-      const el = make("div", `layer layer--page${stop.opening ? " layer--opening" : ""}${stop.title ? " layer--title" : ""}${prelude ? " layer--prelude" : ""}${stop.closing ? " layer--closing" : ""}${alone || stop.title ? " layer--alone" : " layer--whole"}`);
+      const el = make("div", `layer layer--page${stop.opening ? " layer--opening" : ""}${stop.title ? " layer--title" : ""}${stop.closing ? " layer--closing" : ""}${alone || stop.title ? " layer--alone" : " layer--whole"}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
       const flow = make("div", "layer__flow");
       const press = () => unfold(i);
@@ -1018,7 +1036,7 @@
     mark.classList.add("peel");
     const cover = { el: mark, index: 0, words: [...mark.querySelectorAll(".initial, .wordmark__rest")], pieces: null, chars: null, way: 0, since: 0, finish: null, noise: [] };
     for (const w of cover.words) w.classList.add("w");
-    for (const under of mark.querySelectorAll(".wordmark__under, .wordmark__says")) cover.words.push(...wordify(under));
+    for (const under of mark.querySelectorAll(".wordmark__under")) cover.words.push(...wordify(under));
 
     /**
      * Takes a layer's words (`layer.words`) apart into letters that can each be moved, every one exactly where it
@@ -1171,14 +1189,17 @@
       }
     }
 
-    /** takes the cover apart and away. It may not have finished arriving. */
+    /** whether the first page is in the window: it is the head of a page that is scrolled, and may be far above it */
+    const seen = () => scrollY < innerHeight * 0.85;
+
+    /** takes the cover apart and away. It may not have finished arriving. (Where nobody can see it, it only goes.) */
     function uncover() {
       const end = () => {
         cover.finish = null;
         unsplit(cover);
         mark.classList.add("is-gone");
       };
-      if (still.matches) {
+      if (still.matches || !seen()) {
         mark.classList.add("is-faint");
         cover.finish = end;
         setTimeout(() => cover.finish === end && end(), FADE);
@@ -1194,7 +1215,7 @@
       cover.finish = null;
       moving.delete(cover);
       unsplit(cover);
-      if (still.matches) {
+      if (still.matches || !seen()) {
         mark.classList.add("is-faint");
         mark.classList.remove("is-gone", "is-above", "is-below", "is-set");
         void mark.offsetWidth;
@@ -1226,7 +1247,12 @@
     // the window at its smallest, on a phone whose bars come and go: a page's foot must be in reach then too
     const least = make("div");
     least.style.cssText = "position:fixed;top:0;left:0;width:0;height:100svh;visibility:hidden;pointer-events:none";
-    document.body.append(least);
+    // and at its tallest, which is what a stop is a window's height of
+    const most = make("div");
+    most.style.cssText = "position:fixed;top:0;left:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none";
+    document.body.append(least, most);
+    let presentedAt = Infinity; // where what is presented under the first page begins, down the page
+    let presented = false; // whether the reader has come to it
 
     /** how far into a stop the scrolling is, of what it is given beyond a window's height: how far its page has been moved up by the scrolling */
     const into = (i) => between(0, scrollY - tops[i], over[i]);
@@ -1495,11 +1521,10 @@
             recover();
             live = cover;
           } else {
-            // (come to from another section, it is put together letter by letter, and so is the title come to from
-            // the cover, whose own words have just been taken apart; asked for by name, it is simply there)
+            // (come to from another section, it is put together letter by letter; asked for by name, it is simply there)
             const soon = asap || prompt;
             prompt = false;
-            live = lay(bodyLayer(to), { lettered: (crossing(from, to) || (from === 0 && Boolean(stops[to].title))) && whole && !soon, prompt: soon, way: Math.sign(to - from) });
+            live = lay(bodyLayer(to), { lettered: crossing(from, to) && whole && !soon, prompt: soon, way: Math.sign(to - from) });
           }
           shown = to;
         } while (shown !== want);
@@ -1774,16 +1799,25 @@
       }
       if (theme) theme.content = want > 0 ? NIGHT : PAPER;
       const chapter = stop.paged ? reading || stop.chapter : stop.chapter;
+      // (by day the reader is at the first page, or at what is presented under it)
+      const under = want === 0 && presented;
       marks.forEach((item, i) => {
         if (!item) return;
+        const here = i === want && !(under && i === 0);
         item.classList.toggle("is-past", i <= want);
-        item.classList.toggle("is-here", i === want);
+        item.classList.toggle("is-here", here);
         item.classList.toggle("is-current", Boolean(stop.chapter) && stops[i].chapter === stop.chapter);
-        if (i === want) item.firstChild.setAttribute("aria-current", "step");
+        if (here) item.firstChild.setAttribute("aria-current", "step");
         else item.firstChild.removeAttribute("aria-current");
       });
-      // the address names the section (or the opening), so that it can be sent to someone and opens there
-      const named = chapter || (stop.opening && stop.el);
+      if (presentedMark) {
+        presentedMark.classList.toggle("is-past", want > 0 || under);
+        presentedMark.classList.toggle("is-here", under);
+        if (under) presentedMark.firstChild.setAttribute("aria-current", "step");
+        else presentedMark.firstChild.removeAttribute("aria-current");
+      }
+      // the address names the section (or the opening, or what is presented), so that it can be sent to someone and opens there
+      const named = chapter || (stop.opening && stop.el) || (under && prelude.id && prelude);
       const next = named && named.id ? `#${named.id}` : location.pathname + location.search;
       if (next !== address) {
         const first = address === null;
@@ -1855,6 +1889,8 @@
         over[i] = revealed[i] ? overOpen[i] : overShut[i];
         stops[i].el.style.setProperty("--over", `${over[i]}px`);
       }
+      // (the day is read where it lies: it is as much taller than the window as it is)
+      over[0] = overShut[0] = overOpen[0] = Math.max(0, Math.ceil(top.offsetHeight - (most.offsetHeight || innerHeight)));
       survey();
       pull = innerHeight * PULL;
     }
@@ -1863,6 +1899,7 @@
     function survey() {
       tops = stops.map(({ el }) => el.getBoundingClientRect().top + scrollY);
       ends = tops.map((from, i) => from + over[i]);
+      presentedAt = prelude ? prelude.getBoundingClientRect().top + scrollY : Infinity;
     }
 
     /** measures again, as when the window has changed, and keeps the reader where they were in what they were reading */
@@ -1898,6 +1935,16 @@
       carry();
       seek(Math.round(at));
       reach = into(want);
+      // (by day: whether the reader has come to what is presented, which the contents and the address say; and whether
+      // they are in the middle of the page, where the arrow would lie over the writing)
+      const under = want === 0 && scrollY > presentedAt - innerHeight / 2;
+      if (under !== presented) {
+        presented = under;
+        reflect();
+      }
+      const down = want === 0 && scrollY > innerHeight * 0.3;
+      root.classList.toggle("is-down", down);
+      root.classList.toggle("is-under", down && runsOn(1));
       stage.classList.toggle("is-open", revealed[want]);
       if (live) place(live);
       // nothing is below the foot of the last page
@@ -1911,9 +1958,9 @@
     };
 
     /** goes to a stop: the page is scrolled to where it begins (or, coming back up to it, to its foot), and the rest follows from the scrolling */
-    function go(i, foot = false) {
+    function go(i, foot = false, smooth = false) {
       i = between(0, i, last);
-      scrollTo({ top: foot ? ends[i] : tops[i], left: 0, behavior: "instant" });
+      scrollTo({ top: foot ? ends[i] : tops[i], left: 0, behavior: smooth && !still.matches ? "smooth" : "instant" });
       scrolled();
     }
 
@@ -1947,8 +1994,9 @@
     const step = (way) => {
       // (going on while a scroll still has something to say goes on to that)
       if (way > 0 && conclude()) return;
-      // (there is nothing above the first page, and nothing under the foot of the last)
-      if (want + way >= 0 && want + way <= last) go(want + way, way < 0);
+      // (there is nothing above the first page, and nothing under the foot of the last; between the day's page and
+      // the night the page is seen to scroll, as that page does)
+      if (want + way >= 0 && want + way <= last) go(want + way, way < 0, want === 0 || want + way === 0);
     };
 
     // (the bars of a phone's browser come and go as it is scrolled, and the window with them: that is not measured again,
@@ -1970,14 +2018,18 @@
     addEventListener("hashchange", named);
 
     /** moves a long page on (or back) by most of a window: what the arrow at the foot of the window does, and the arrow keys */
-    const leaf = (way) => scrollTo({ top: between(tops[want], scrollY + way * bodyBox.clientHeight * LEAF, ends[want]), left: 0, behavior: still.matches ? "instant" : "smooth" });
+    const leaf = (way) => {
+      // (from the first page, down to where what is presented under it begins)
+      const to = want === 0 && way > 0 && scrollY < presentedAt - 2 ? presentedAt : scrollY + way * bodyBox.clientHeight * LEAF;
+      scrollTo({ top: between(tops[want], to, ends[want]), left: 0, behavior: still.matches ? "instant" : "smooth" });
+    };
 
     // the arrow at the foot of the window leads on: down a long page while there is more of it, and then to the next scroll
     if (arrow)
       arrow.addEventListener("click", (event) => {
         event.preventDefault();
         if (runsOn(1)) leaf(1);
-        else if (!conclude()) go(want + 1);
+        else step(1);
       });
 
     toc.addEventListener("click", (event) => {
@@ -2058,7 +2110,7 @@
       const way = key === "ArrowDown" || key === "PageDown" || (key === " " && !event.shiftKey) ? 1 : key === "ArrowUp" || key === "PageUp" || (key === " " && event.shiftKey) ? -1 : 0;
       if (way) {
         if (runsOn(way)) {
-          if (!stops[want].paged || !/^Arrow/.test(key)) return;
+          if (!(stops[want].paged || want === 0) || !/^Arrow/.test(key)) return;
           event.preventDefault();
           leaf(way);
           return;
@@ -2115,8 +2167,8 @@
       begin();
     } catch (error) {
       // the plain page, then: all of it is there without this
-      root.classList.remove("js", "is-reading", "is-opening", "is-bare", "is-interlude", "is-paged", "is-last", "is-ready", "is-arriving");
-      for (const added of document.querySelectorAll(".step--first, .stage, .toc")) added.remove();
+      root.classList.remove("js", "is-reading", "is-opening", "is-bare", "is-interlude", "is-paged", "is-last", "is-ready", "is-arriving", "is-under", "is-down");
+      for (const added of document.querySelectorAll(".step--first, .stage, .toc, .sky")) added.remove();
       for (const chapter of document.querySelectorAll(".chapter--paged")) chapter.classList.remove("chapter--paged", "chapter--paged-first");
       console.error(error);
     }
