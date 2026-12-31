@@ -1,7 +1,8 @@
 /*
- * The landing page: the wordmark, with the figure standing behind it drawn in faint line; under
- * that, on the same paper, what is presented (Losing the Plot); and under that, by night, a
- * dialogue and the manifesto. (The vines that stand either side of the wordmark are put away for now.)
+ * The landing page: the halo, with who presents what follows in it; under that, on the same
+ * paper, what is presented (Losing the Plot), with the figure standing behind it drawn in faint
+ * line; and under that, by night, a dialogue and the manifesto. (The word that stood on the
+ * first page large, and the vines either side of it, are put away for now.)
  * All of it is set in Cormorant Garamond (Christian Thalmann, SIL OFL 1.1 — see
  * assets/fonts/OFL-Cormorant.txt), which the page loads from
  * assets/fonts/cormorant-garamond.css. The forum keeps EB Garamond.
@@ -167,22 +168,35 @@ body {
 /* the figure --------------------------------------------------------------- */
 
 /*
- * The woman the corpus is drawn about, in the forum, stands behind the wordmark here, as a study
- * in line: the outlines of her and of what she wears, faint, in brown ink, as a figure is drawn in
- * a notebook (assets/figure-lines.webp holds only where the lines are; the ink is --figure). She
- * is as tall as the page allows and no wider than the room between the vines. The picture of her
- * ends before her cloak and her hem do, so the lines fade there instead of being cut.
+ * The woman the corpus is drawn about, in the forum, stands behind what is presented here
+ * (.prelude__figure), as a study in line: the outlines of her and of what she wears, faint, in
+ * brown ink, as a figure is drawn in a notebook (assets/figure-lines.webp holds only where the
+ * lines are; the ink is --figure). She has a window's height, is as tall as that allows and no
+ * wider than the window, and stays in the window while the writing is scrolled over her. The
+ * picture of her ends before her cloak and her hem do, so the lines fade there instead of being cut.
  *
  * Here and there she is touched with colour (.figure-colour, assets/figure-hues.webp, laid under
- * the ink and under the word), and no more than touched: a thin wash on her halo and her mouth,
+ * the ink), and no more than touched: a thin wash on her halo and her mouth,
  * and the lines of her cloak and of her trimmings left in the colours they have in her picture,
  * the sage and the pink, faded. Her crosses are left in ink. All of it is in the palette's autumn
  * colours (amber, cinnabar, olive, rose copper), which are the ones that can be seen on white.
  */
-.page::after,
+.prelude__figure {
+  /* (she and the writing are in the one place, .prelude's: she at its head, held in the window for as long as it is there) */
+  grid-area: 1 / 1;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.prelude__figure::after,
 .figure-colour {
   position: absolute;
-  /* a little above the middle, so that her hem ends clear of the arrow at the foot of the page */
+  /* a little above the middle, so that her hem ends clear of the arrow at the foot of the window */
   top: 48%;
   left: 50%;
   height: min(88%, calc((100vw - var(--vine-room) - 1rem) * 1015 / 560));
@@ -191,7 +205,7 @@ body {
   pointer-events: none;
 }
 
-.page::after {
+.prelude__figure::after {
   content: "";
   background: var(--figure);
   -webkit-mask: url("assets/figure-lines.webp?v=1") center / contain no-repeat;
@@ -338,6 +352,45 @@ body {
   display: block;
 }
 
+/*
+ * What the first page shows now (.folio--presents): the halo, a picture drawn in wash on
+ * nothing, so that the page is its paper, as wide as the page and the window's height allow
+ * (--halo); and in it, about the middle of the room it rings, who presents what follows. (The
+ * rules above are the large word's, which is put away: they set it again where the page says it.)
+ */
+.folio--presents .wordmark {
+  --halo: min(40rem, 80vw, 78vh);
+  bottom: clamp(0.3rem, 2.5vh, 1.6rem);
+  display: block;
+  width: var(--halo);
+  text-shadow: none;
+}
+
+.wordmark__ring {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wordmark__says {
+  position: absolute;
+  top: 54%;
+  left: 0;
+  right: 0;
+  translate: 0 -50%;
+  font-family: var(--serif);
+  font-size: calc(var(--halo) * 0.062);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
 /* the way in --------------------------------------------------------------- */
 
 /* for members: a copper-ruled button half the size it was at the foot of the page, in the
@@ -442,20 +495,32 @@ body {
 /*
  * Under the first page, on the same paper: what is presented (.prelude), Losing the Plot. It is
  * one page of writing in the page's ink, read by scrolling as any page is, with the script or
- * without it: the ring (a picture drawn in wash on nothing, so that the page is its paper) and
- * who presents, in the middle; the title, in italic, in the middle; and what it says, written
- * from the left to one measure, each paragraph begun a little in (p.flush: from the edge
- * itself; p.across: said from across the page, at the right; p.apart: a line's room over it).
+ * without it, over the figure (above): the title, in italic, in the middle; and what it says,
+ * written from the left to one measure, each paragraph begun a little in (p.flush: from the
+ * edge itself; p.across: said from across the page, at the right; p.apart: a line's room over it).
  */
 .prelude {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.prelude__text {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 1;
   /* (the measure of the copy it is set from: about as many letters to the line) */
   width: min(34.75em, calc(100% - 2.8rem));
   margin: 0 auto;
-  padding: clamp(3.5rem, 12vh, 7rem) 0 clamp(4rem, 12vh, 7rem);
+  /* (its title is under her face, which is clear of the writing when the page is come to) */
+  padding: clamp(5rem, 24vh, 15rem) 0 clamp(4rem, 12vh, 7rem);
   font-size: var(--text);
   font-weight: var(--text-weight);
   line-height: 1.5;
   color: var(--ink);
+  /* the figure's lines run behind the writing: a little of the paper is kept about each letter */
+  text-shadow: 0 0 0.3em var(--paper), 0 0 0.6em var(--paper), 0 0 0.9em var(--paper);
 }
 
 .prelude p {
@@ -476,24 +541,8 @@ body {
   text-align: right;
 }
 
-.prelude__ring {
-  display: block;
-  width: min(85%, 96vh);
-  height: auto;
-  margin: 0 auto;
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.prelude p.prelude__presents {
-  margin-top: 1.1em;
-  text-indent: 0;
-  text-align: center;
-}
-
 .prelude__name {
-  margin: 2.4em 0 1.9em;
+  margin: 0 0 1.9em;
   font-family: var(--serif);
   font-size: 1.7em;
   font-style: italic;
@@ -1039,7 +1088,7 @@ html.js .page {
 }
 
 /* (its foot is clear of the arrow, which is there again when the page has been read to its end; and its writing is clear of the contents at the right-hand edge) */
-html.js .prelude {
+html.js .prelude__text {
   width: min(34.75em, calc(100% - 7rem));
   padding-bottom: clamp(7.5rem, 20vh, 10rem);
 }
@@ -1109,15 +1158,6 @@ html.is-reading .sky::before {
 
 html.js .border {
   transition: opacity 700ms ease;
-}
-
-/* the figure stays where she stands while the sheet is drawn up behind her, and dims to what the night will bear */
-html.js .page::after {
-  transition: background-color 1100ms ease;
-}
-
-html.js .figure-colour {
-  transition: opacity 1100ms ease;
 }
 
 html.js .door,
@@ -1234,15 +1274,6 @@ html.is-reading .sky {
 
 /* the vines are the cover's: they go out as the manifesto comes, and nothing is left beside what is read */
 html.is-reading .border {
-  opacity: 0;
-}
-
-/* the figure is the first page's, as the word is: a page of the manifesto is words and nothing else */
-html.is-reading .page::after {
-  background-color: transparent;
-}
-
-html.is-reading .figure-colour {
   opacity: 0;
 }
 
@@ -1463,6 +1494,20 @@ html.is-interlude .stage::after {
 
 .peel.is-faint {
   opacity: 0;
+}
+
+/* (the halo is no word, and has no letters to be taken apart: it fades as they go, and comes as they come) */
+.peel .wordmark__ring {
+  transition: opacity 700ms ease;
+}
+
+.peel.is-above .wordmark__ring {
+  opacity: 0;
+}
+
+.peel.is-below .wordmark__ring {
+  opacity: 0;
+  transition: none;
 }
 
 .peel.is-gone {
@@ -2632,6 +2677,24 @@ html.is-interlude .layer .step--quote footer {
 }
 
 /*
+ * What the manifesto is the text of: an interlude before its first section (.layer--leading,
+ * which the script says of it), a line or two alone in the window, in italic, at the size of a
+ * section's name on its title.
+ */
+.layer--leading .layer__flow > .step--lines {
+  font-size: clamp(1.7rem, min(5.2vw, 6.4vh), 3rem);
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  color: var(--night-bright);
+}
+
+/* (and on the plain page) */
+.manifesto > .chapter--interlude:first-child > .step--lines {
+  font-size: 1.5em;
+  line-height: 1.3;
+}
+
+/*
  * What the line comes to: said when the line has gone, in capitals let out as the line's are,
  * in the middle, and it stays.
  */
@@ -2690,6 +2753,19 @@ html.is-interlude .stage__body .layer--closing.layer--page .held {
   margin-top: 2.6em;
   font-size: clamp(1.05rem, min(4.2vw, 3.8vh), 1.45rem);
   text-align: right;
+}
+
+/* (it is by day, as the first page is: on the paper, in the page's ink, with no light about it) */
+.stage .layer.layer--foot,
+.stage .layer.layer--foot * {
+  color: var(--ink);
+  text-shadow: none;
+}
+
+/* (and nothing is below it: the arrow is not there by day either) */
+html.js.is-last .descend {
+  opacity: 0;
+  visibility: hidden;
 }
 
 /*
@@ -3422,7 +3498,7 @@ html.is-reading .toc {
   }
 
   /* (what is presented is read to the same measure as what is read by night, and from the same edge) */
-  html.js .prelude {
+  html.js .prelude__text {
     width: var(--column);
     margin-left: 1.2rem;
     margin-right: 0;
@@ -3502,8 +3578,6 @@ html.is-reading .toc {
   .sky,
   .sky::before,
   .sky::after,
-  html.js .page::after,
-  html.js .figure-colour,
   html.js .border {
     transition: none;
   }

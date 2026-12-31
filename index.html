@@ -16,14 +16,14 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=68" />
+    <link rel="stylesheet" href="styles.css?v=69" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time by night, under the first page and what is presented there, which are read
       by scrolling as they lie; without it all of the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=28"></script>
+    <script src="assets/manifesto.js?v=29"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
@@ -35,8 +35,6 @@
     -->
     <div class="day">
       <div class="page">
-        <!-- the touches of colour on the figure that stands behind the word (the figure herself is drawn by styles.css) -->
-        <div class="figure-colour" aria-hidden="true"></div>
         <div class="border border--left" aria-hidden="true">
           <span class="vine-tip"></span>
           <span class="vine"></span>
@@ -48,15 +46,16 @@
           <span class="vine-tip vine-tip--foot"></span>
         </div>
 
-        <!-- The first page, before anything is scrolled: the word, with the figure standing behind it, and under the word what it is the title of. -->
-        <header class="folio">
+        <!--
+          The first page, before anything is scrolled: the halo (a picture, assets/ring.webp: drawn in wash on
+          nothing, so that the page is its paper) and, in it, who presents what follows. (The word that stood here
+          large is put away: styles.css still sets .initial, .wordmark__rest and .wordmark__under, and the script
+          still letters them where the page has them. What it was the title of is said by night, before section I.)
+        -->
+        <header class="folio folio--presents">
           <h1 class="wordmark">
-            <!-- A plain capital of the page's own face, set larger than the rest of the word -->
-            <span class="initial" aria-hidden="true">G</span>
-            <span class="wordmark__rest" aria-hidden="true">esserit</span>
-            <span class="visually-hidden">Gesserit:</span>
-            <!-- and what it is the title of, under it, in two lines -->
-            <span class="wordmark__under"><span>Prelude to a</span> <span>Philosophy of the Future</span></span>
+            <img class="wordmark__ring" src="assets/ring.webp?v=1" alt="" width="1100" height="800" decoding="async" />
+            <span class="wordmark__says">Gesserit presents</span>
           </h1>
         </header>
       </div>
@@ -64,35 +63,36 @@
       <!--
         Under the first page, and the first thing the arrow leads to: what is presented, Losing the Plot. It is
         one page of writing, in the page's ink on its paper, read by scrolling as any page is, with the script
-        or without it: the ring (a picture, assets/ring.webp, drawn in wash on nothing, so that the page is its
-        paper) and who presents; the title, in italic; and what it says, each paragraph begun a little in from
-        the left (p.flush: from the edge itself; p.across: said from across the page, at the right; p.apart: a
-        line's room over it). It is not between the draft: marks, and so is not in the forum's draft of this
-        page: it is changed here, by hand.
+        or without it, and the figure stands behind it (.prelude__figure: drawn by styles.css, with the touches
+        of colour on her; she stays in the window while the writing is scrolled over her). The title is in
+        italic, and each paragraph is begun a little in from the left (p.flush: from the edge itself; p.across:
+        said from across the page, at the right; p.apart: a line's room over it). It is not between the draft:
+        marks, and so is not in the forum's draft of this page: it is changed here, by hand.
       -->
       <section class="prelude" id="losing-the-plot" aria-labelledby="losing-the-plot-name">
-        <img class="prelude__ring" src="assets/ring.webp?v=1" alt="" width="1100" height="800" decoding="async" />
-        <p class="prelude__presents">Gesserit presents</p>
-        <h2 class="prelude__name" id="losing-the-plot-name">Losing the Plot</h2>
+        <div class="prelude__figure" aria-hidden="true"><div class="figure-colour"></div></div>
+        <div class="prelude__text">
+          <h2 class="prelude__name" id="losing-the-plot-name">Losing the Plot</h2>
 
-        <p>
-          She gestures to remind them of what it means to live, and her bids for their devotion are only meant to
-          help her serve. But the modernist looks at the creator and, projecting from his own ego, calls her a greedy
-          narcissist.
-        </p>
-        <p class="apart">“She is demanding resources without producing them!”, he alleges.</p>
-        <p class="apart across">“Give her some scraps and make her dance.”</p>
-        <p class="across">“Perhaps that will make some use of her.”</p>
-        <p class="apart">
-          From his rootlessness, the baron of technocapital tasks her to know her place, to take the jeers of the
-          circus ring in stride, and if she looks to restore them to their senses, he will remark on her ingratitude.
-          When he glances briefly at her arm outstretched in graceful poise, he cannot see the control behind it, and
-          calls it randomness, or noise.
-        </p>
-        <p>(Nevermind that she was reaching to call him to adventure.)</p>
-        <p class="flush">Unoptimized, what’s the point?</p>
-        <p class="flush">(He has forgotten that it is life that creates value…</p>
-        <p class="across">…and markets that capture it</p>
+          <p>
+            She gestures to remind them of what it means to live, and her bids for their devotion are only meant to
+            help her serve. But the modernist looks at the creator and, projecting from his own ego, calls her a greedy
+            narcissist.
+          </p>
+          <p class="apart">“She is demanding resources without producing them!”, he alleges.</p>
+          <p class="apart across">“Give her some scraps and make her dance.”</p>
+          <p class="across">“Perhaps that will make some use of her.”</p>
+          <p class="apart">
+            From his rootlessness, the baron of technocapital tasks her to know her place, to take the jeers of the
+            circus ring in stride, and if she looks to restore them to their senses, he will remark on her ingratitude.
+            When he glances briefly at her arm outstretched in graceful poise, he cannot see the control behind it, and
+            calls it randomness, or noise.
+          </p>
+          <p>(Nevermind that she was reaching to call him to adventure.)</p>
+          <p class="flush">Unoptimized, what’s the point?</p>
+          <p class="flush">(He has forgotten that it is life that creates value…</p>
+          <p class="across">…and markets that capture it</p>
+        </div>
       </section>
     </div>
 
@@ -156,7 +156,8 @@
           the next up into the window while the one before rolls away over the top, and it
           stops on the last. What is written after that line is said when it has gone, and
           stays; and what is written after a separation there is the page's foot, on the last
-          scroll: the name, what it is, and at the right what it leaves the reader with.
+          scroll, by day again (the first page's paper, the page's ink): the name, what it is,
+          and at the right what it leaves the reader with.
       Where the script runs, a scroll that says several things says them one at a time, centred
       a little above the middle of the window, with nobody scrolling: each fades in, stays (the
       longer for having more to read), and fades out before the next fades in, and the last
@@ -226,6 +227,15 @@
     -->
     <main class="manifesto" id="manifesto">
       <!-- draft:sections -->
+      <section class="chapter chapter--interlude">
+        <hr class="chapter__head" />
+
+        <p class="step step--lines">
+          <span><em>Prelude to a</em></span>
+          <span><em>Philosophy of the Future</em></span>
+        </p>
+      </section>
+
       <section class="chapter" id="section-1">
         <h2 class="chapter__head"><span class="chapter__number">I.</span> <span class="chapter__name">A Scream Unheard</span></h2>
 

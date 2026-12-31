@@ -2,8 +2,8 @@
  * The landing page's one script: it stages the manifesto.
  *
  * index.html holds the manifesto as plain text: under the cover and what is presented there
- * (.day: the first page and, under it, a page of writing, which are read where they lie and
- * scrolled as any page is, by day), a dialogue (.opening: a
+ * (.day: the first page and, under it, a page of writing with the figure behind it, which are
+ * read where they lie and scrolled as any page is, by day), a dialogue (.opening: a
  * quotation said as one, and a line that answers it where there is one), and then its sections
  * (.chapter), each made of what it says (.step): a paragraph, a few lines, a quotation, a note
  * for the margin, and so on; styles.css sets each kind as what it is. A section is written in parts,
@@ -361,6 +361,8 @@
       stop.headed = Boolean(stop.chapter) && Boolean(stop.named) && !stop.title && !stop.entitled;
       // (the closing screen: styles.css sets what it says after its line as the page's last word)
       stop.closing = Boolean(stop.chapter) && !stop.paged && closing(stop.chapter);
+      // (and what it says after a separation is the page's foot: by day again, on the first page's paper)
+      stop.foot = stop.closing && !stop.first;
       // A scroll that holds nothing back says its things one at a time: each is a phase of it, which gives way
       // to the next, and the last stays (one thing is one phase). (`phase`, below, is which is shown.)
       stop.phases = null;
@@ -635,7 +637,9 @@
       // (a phase at a time, where the scroll is said so: `nth` is which)
       const alone = staged(stop);
       const nth = alone ? Math.min(at, stop.phases.length - 1) : 0;
-      const el = make("div", `layer layer--page${stop.opening ? " layer--opening" : ""}${stop.title ? " layer--title" : ""}${stop.closing ? " layer--closing" : ""}${alone || stop.title ? " layer--alone" : " layer--whole"}`);
+      // (an interlude before the first section is what all of them are the text of: styles.css sets it as a title)
+      const leading = Boolean(stop.chapter) && stop.chapter === chapters[0] && isInterlude(stop.chapter);
+      const el = make("div", `layer layer--page${stop.opening ? " layer--opening" : ""}${leading ? " layer--leading" : ""}${stop.foot ? " layer--foot" : ""}${stop.title ? " layer--title" : ""}${stop.closing ? " layer--closing" : ""}${alone || stop.title ? " layer--alone" : " layer--whole"}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
       const flow = make("div", "layer__flow");
       const press = () => unfold(i);
@@ -1036,7 +1040,7 @@
     mark.classList.add("peel");
     const cover = { el: mark, index: 0, words: [...mark.querySelectorAll(".initial, .wordmark__rest")], pieces: null, chars: null, way: 0, since: 0, finish: null, noise: [] };
     for (const w of cover.words) w.classList.add("w");
-    for (const under of mark.querySelectorAll(".wordmark__under")) cover.words.push(...wordify(under));
+    for (const under of mark.querySelectorAll(".wordmark__under, .wordmark__says")) cover.words.push(...wordify(under));
 
     /**
      * Takes a layer's words (`layer.words`) apart into letters that can each be moved, every one exactly where it
@@ -1786,18 +1790,19 @@
     let address = null;
     function reflect() {
       const stop = stops[want];
-      // the first page is by day; everything under it is read by night
-      root.classList.toggle("is-reading", want > 0);
+      // the first page is by day, and so is the page's foot; everything between them is read by night
+      const night = want > 0 && !stop.foot;
+      root.classList.toggle("is-reading", night);
       root.classList.toggle("is-opening", Boolean(stop.opening));
       // no heading is read over the opening, a title, an interlude or a page
       root.classList.toggle("is-bare", want > 0 && !stop.headed);
       root.classList.toggle("is-paged", Boolean(stop.paged));
       // an interlude is on a darker ground (in a page, the part of it that is one: `look` says)
       if (!stop.paged) {
-        root.classList.toggle("is-interlude", isInterlude(stop.chapter));
+        root.classList.toggle("is-interlude", night && isInterlude(stop.chapter));
         reading = null;
       }
-      if (theme) theme.content = want > 0 ? NIGHT : PAPER;
+      if (theme) theme.content = night ? NIGHT : PAPER;
       const chapter = stop.paged ? reading || stop.chapter : stop.chapter;
       // (by day the reader is at the first page, or at what is presented under it)
       const under = want === 0 && presented;

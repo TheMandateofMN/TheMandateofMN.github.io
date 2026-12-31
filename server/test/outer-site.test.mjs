@@ -744,7 +744,8 @@ test("one who edits rewords, moves, adds and takes out through the page, each as
   // a separation is put after a block, so that what follows is a scroll of its own; no words are suggested for one
   const parted = /^\/outer#block-(b\d+)$/.exec(sentTo(await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })))[1];
   assert.deepEqual(latest().doc.sections[0].blocks.slice(0, 2).map((block) => block.kind), ["refrain", "break"]);
-  assert.match(latest().summary, /^Added a separation in section 1(?: \([^)]*\))?, after “We keep the fire\./);
+  // (the landing page's first section may be a numbered one, or an interlude before the first of them)
+  assert.match(latest().summary, /^Added a separation in (?:section 1(?: \([^)]*\))?|the interlude before the first section), after “We keep the fire\./);
   assert.equal((await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })).status, 422, "there is one there already");
   assert.equal((await post("/outer/notes", "mira", { on: parted, kind: "suggestion", action: "reword", proposed: "Words." })).status, 422);
   assert.equal((await post(`/outer/blocks/${parted}/edit`, "edith", { kind: "lines", text: "Words." })).status, 422);
@@ -754,7 +755,7 @@ test("one who edits rewords, moves, adds and takes out through the page, each as
   // and a fold the same way, so that what follows on the scroll waits to be asked for
   const under = /^\/outer#block-(b\d+)$/.exec(sentTo(await post("/outer/blocks", "edith", { section: first.key, kind: "fold", after: key })))[1];
   assert.deepEqual(latest().doc.sections[0].blocks.slice(0, 2).map((block) => block.kind), ["refrain", "fold"]);
-  assert.match(latest().summary, /^Added a fold in section 1(?: \([^)]*\))?, after “We keep the fire\./);
+  assert.match(latest().summary, /^Added a fold in (?:section 1(?: \([^)]*\))?|the interlude before the first section), after “We keep the fire\./);
   assert.ok((await (await get("/outer", "mira")).text()).includes("What follows on this scroll waits to be asked for"));
   assert.equal((await post("/outer/blocks", "edith", { section: first.key, kind: "break", after: key })).status, 422, "a separation does not stand beside it");
   const none = await post("/outer/notes", "mira", { on: under, kind: "suggestion", action: "reword", proposed: "Words." });
