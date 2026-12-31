@@ -16,20 +16,20 @@
     <link rel="stylesheet" href="assets/fonts/cormorant-garamond.css?v=1" />
     <!-- the palette names the colours; the stylesheet after it says what each is used for -->
     <link rel="stylesheet" href="assets/palette.css?v=1" />
-    <link rel="stylesheet" href="styles.css?v=66" />
+    <link rel="stylesheet" href="styles.css?v=67" />
     <!--
       The manifesto below is plain text on a plain page. This script, where it runs, shows it a
       scroll at a time over the cover instead; without it the page is read by scrolling.
       It is not deferred, so that the page is never drawn the one way and then the other.
     -->
-    <script src="assets/manifesto.js?v=26"></script>
+    <script src="assets/manifesto.js?v=27"></script>
   </head>
   <body>
     <!-- the members' forum is a separate server, on Fly.io; see server/ and fly.toml -->
     <a class="door" href="https://gesserit-forum.fly.dev/">Sign in</a>
 
     <div class="page">
-      <!-- the touches of colour on the figure that stands behind the word (the figure herself is drawn by styles.css) -->
+      <!-- the figure that stood behind the word, and the touches of colour on her, are put away for now (styles.css still draws them, and says how to bring them back) -->
       <div class="figure-colour" aria-hidden="true"></div>
       <div class="border border--left" aria-hidden="true">
         <span class="vine-tip"></span>
@@ -42,21 +42,22 @@
         <span class="vine-tip vine-tip--foot"></span>
       </div>
 
-      <!-- The first page, before anything is scrolled: the word, with the figure standing behind it, and under the word what it is the title of. -->
-      <header class="folio">
+      <!--
+        The first page, before anything is scrolled: the ring (a picture, assets/ring.webp: drawn in wash on nothing,
+        so that the page is its paper), and under it who presents what follows. (The word that stood here large,
+        "Gesserit" with its first letter a size up and "Prelude to a Philosophy of the Future" under it, is put away:
+        styles.css still sets .initial, .wordmark__rest and .wordmark__under, and the script still letters them.)
+      -->
+      <header class="folio folio--presents">
         <h1 class="wordmark">
-          <!-- A plain capital of the page's own face, set larger than the rest of the word -->
-          <span class="initial" aria-hidden="true">G</span>
-          <span class="wordmark__rest" aria-hidden="true">esserit</span>
-          <span class="visually-hidden">Gesserit:</span>
-          <!-- and what it is the title of, under it, in two lines -->
-          <span class="wordmark__under"><span>Prelude to a</span> <span>Philosophy of the Future</span></span>
+          <img class="wordmark__ring" src="assets/ring.webp?v=1" alt="" width="1100" height="800" decoding="async" />
+          <span class="wordmark__says">Gesserit presents</span>
         </h1>
       </header>
     </div>
 
     <!-- at the foot of the page, a bare arrow and nothing written beside it: it leads down, a scroll at a time -->
-    <a class="descend" href="#opening" aria-label="Read on">
+    <a class="descend" href="#losing-the-plot" aria-label="Read on">
       <svg viewBox="0 0 24 12" width="24" height="12" aria-hidden="true" focusable="false">
         <path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
@@ -66,30 +67,72 @@
     <div class="step--cover" aria-hidden="true"></div>
 
     <!--
-      Under the first page, on a scroll of its own: the opening of what is read, and the first
-      thing the arrow leads to. It is a quotation (blockquote.epigraph) and the line that answers
-      it (p.retort). Where the script runs it is said on its one scroll, with nobody scrolling:
-      the quotation's first paragraph alone, in the middle; then each thing that is said with
-      who says it, as a stack (a paragraph that opens with ‘ begins one, and what is said runs
-      to the paragraph that closes with ’): what is said at the left, who says it at the right,
-      each line coming under the one before it, all of it staying a while and going together;
-      and last the answer, in the middle, which stays. Nothing in it is lettered. The words
+      Under the first page, and the first thing the arrow leads to: what is presented, Losing the Plot. It is
+      written as a section is (below), with a name and no numeral: its title is a scroll of its own, in italic,
+      and what it says is read a scroll at a time, as writing, every paragraph from the left; a paragraph that
+      is said from across the page (p.across: what he says next, and how a sentence ends) is at the right.
+      It is not between the draft: marks, and so is not in the forum's draft of this page: it is changed here,
+      by hand.
+    -->
+    <div class="manifesto manifesto--prelude">
+      <section class="chapter chapter--prelude" id="losing-the-plot">
+        <h2 class="chapter__head"><span class="chapter__name">Losing the Plot</span></h2>
+
+        <div class="step">
+          <p>
+            She gestures to remind them of what it means to live, and her bids for their devotion are only meant to
+            help her serve. But the modernist looks at the creator and, projecting from his own ego, calls her a greedy
+            narcissist.
+          </p>
+          <p>“She is demanding resources without producing them!”, he alleges.</p>
+          <p class="across">“Give her some scraps and make her dance.”</p>
+          <p class="across">“Perhaps that will make some use of her.”</p>
+        </div>
+
+        <hr class="step step--break" />
+
+        <div class="step">
+          <p>
+            From his rootlessness, the baron of technocapital tasks her to know her place, to take the jeers of the
+            circus ring in stride, and if she looks to restore them to their senses, he will remark on her ingratitude.
+            When he glances briefly at her arm outstretched in graceful poise, he cannot see the control behind it, and
+            calls it randomness, or noise.
+          </p>
+          <p>(Nevermind that she was reaching to call him to adventure.)</p>
+        </div>
+
+        <hr class="step step--break" />
+
+        <div class="step">
+          <p>Unoptimized, what’s the point?</p>
+          <p>(He has forgotten that it is life that creates value…</p>
+          <p class="across">…and markets that capture it</p>
+        </div>
+      </section>
+    </div>
+
+    <!--
+      Under that, on a scroll of its own: a dialogue (blockquote.epigraph; a line that answers it,
+      p.retort, may follow it, and none does now). Where the script runs it is said on its one
+      scroll, with nobody scrolling: the quotation's first paragraph alone, in the middle; then
+      each thing that is said with who says it, as a stack (a paragraph that opens with ‘ begins
+      one, and what is said runs to the paragraph that closes with ’): what is said at the left,
+      who says it at the right, each line coming under the one before it, all of it staying a
+      while and going together, but the last, which stays. The words
       "blink" and "blinks" blink, once, when their line is whole, and no other word does. Left
       and come back to, it is said again from the first, as every scroll is.
       How long things take is in styles.css (--fade-in, --stay, --fade-out, --gap, --blink).
     -->
-    <section class="opening" id="opening" aria-label="Opening">
+    <section class="opening" id="opening" aria-label="Dialogue">
       <!-- draft:opening -->
       <blockquote class="epigraph">
-        <p>“Alas, the time is coming when man will no longer give birth to a star…”</p>
+        <p>Alas, the time is coming when man will no longer give birth to a star…</p>
         <p>‘What is love? What is creation? What is longing?</p>
         <p>What is a star?’</p>
-        <p>thus asks the last man, and he blinks…</p>
+        <p>Thus asks the last man, and he blinks…</p>
         <p>‘We have invented happiness’</p>
-        <p>say the last men, and they blink.</p>
+        <p>say the last men, and they blink</p>
       </blockquote>
-
-      <p class="retort">But we are not men.</p>
       <!-- /draft:opening -->
     </section>
 
@@ -116,9 +159,12 @@
           come in the order they are written, each when the one before it has been said. The
           contents at the right-hand edge have one unlabelled dark mark for the whole of that
           page, and none for an essay.
-        An interlude that begins on a line said over and over is the closing screen: a scroll
-          of its own, the last. What is written after that line is said when it has gone, and
-          stays: the page's last word.
+        An interlude that begins on a line said over and over is the closing screen. The line is
+          a wheel: one saying of it in a window in the middle, each notch of the wheel bringing
+          the next up into the window while the one before rolls away over the top, and it
+          stops on the last. What is written after that line is said when it has gone, and
+          stays; and what is written after a separation there is the page's foot, on the last
+          scroll: the name, what it is, and at the right what it leaves the reader with.
       Where the script runs, a scroll that says several things says them one at a time, centred
       a little above the middle of the window, with nobody scrolling: each fades in, stays (the
       longer for having more to read), and fades out before the next fades in, and the last
@@ -167,9 +213,11 @@
         a quotation (.step--quote), with whose it is in its <footer>; a tenet with a roman
           numeral (.step--tenet);
         terms and what they mean (.step--lexicon), set as the entries of a dictionary;
-        a line said over and over (.step--refrain), each saying of it on a line of its own,
-          one under another, each fainter than the one before it, and all ending at one edge,
-          so that the word they share stands one under another.
+        a line said over and over (.step--refrain), each saying of it on a line of its own.
+          Where the script runs it is a wheel (above); on the plain page, and for a reader who
+          has asked for stillness, its sayings are one under another, each fainter than the one
+          before it, and all ending at one edge, so that the word they share stands one under
+          another.
       (A paragraph that goes on to quote someone can also be one step, .step--cited, with the
       quotation in a blockquote under it.)
       A page is words and nothing else. The signs that stood over some steps (.sign: a hieroglyph,
@@ -177,7 +225,7 @@
       assets/fonts (signs.css, which this page would have to load again).
       A term is in <dfn> where it is first said what it means. The script reads the text from
       this page.
-      What stands between the draft: marks (the quotation and the line under the first page, and the sections
+      What stands between the draft: marks (the dialogue, and the sections
       here, with their separations) is also kept as a draft in the forum, on its
       Outer Site page, where it is put in order, reworded and commented on.
       server/bin/outer-site.mjs writes a version of that draft between the marks, and takes into
@@ -196,41 +244,6 @@
 
         <hr class="step step--break" />
 
-        <p class="step step--lines">Numb, empty, adrift…</p>
-
-        <div class="step step--lines">
-          <p><dfn>madness</dfn></p>
-          <p>the noise, it’s blinding!</p>
-          <p>#*$^}(#\?6(*@39</p>
-          <p>
-            <span>nonsense!</span>
-            <span>nonsense!</span>
-            <span>nonsense!</span>
-          </p>
-          <p><dfn>degradation</dfn></p>
-          <p>the Life, it’s dying…</p>
-        </div>
-
-        <div class="step step--lines">
-          <p><dfn>uprootedness, atomization</dfn></p>
-          <p>
-            <span>where</span>
-            <span>did</span>
-            <span>everyone</span>
-            <span>go</span>
-            <span>…</span>
-            <span>?</span>
-          </p>
-        </div>
-
-        <div class="step step--lines">
-          <p><dfn>acceleration</dfn></p>
-          <p>moving moving moving faster and faster—</p>
-          <p><em>toward what end?</em></p>
-        </div>
-
-        <hr class="step step--break" />
-
         <div class="step step--lines">
           <p>We are still children</p>
           <p>but rather than nurture and nourish…</p>
@@ -246,7 +259,9 @@
 
         <hr class="step step--break" />
 
-        <p class="step">Would we really rather commit civilizational suicide than look at the problem?</p>
+        <p class="step">
+          An abandoned generation of humans is to abandon the entire project of civilization, of human life.
+        </p>
 
         <hr class="step step--break" />
 
@@ -316,7 +331,7 @@
           surrender.
         </p>
 
-        <p class="step step--lines"><strong>THIS IS MERELY THE NEXT GENERATION IN THE GAME OF LIFE</strong></p>
+        <p class="step step--lines"><strong>THIS IS JUST THE NEXT GENERATION IN THE GAME OF LIFE</strong></p>
       </section>
 
       <section class="chapter" id="section-3">
@@ -337,17 +352,6 @@
 
         <hr class="step step--break" />
 
-        <p class="step">Yet no party has emerged on behalf of children and mothers.</p>
-
-        <aside class="step step--note">
-          <p>
-            The most important jobs (mother, teacher, shepherds of life) are some of the worst compensated or
-            understood.
-          </p>
-        </aside>
-
-        <hr class="step step--break" />
-
         <div class="step step--lines">
           <p>Hence the creation of a sisterhood:</p>
           <p>a religious order,</p>
@@ -363,9 +367,23 @@
           <span>(awaken to her biopolitical sovereignty)</span>
         </p>
 
+        <hr class="step step--break" />
+
+        <p class="step">No party has emerged on behalf of children and mothers.</p>
+
+        <aside class="step step--note">
+          <p>
+            The most important jobs (mother, teacher, shepherds of life) are some of the worst compensated or
+            understood.
+          </p>
+        </aside>
+
         <p class="step step--lines"><em>We call upon our sisters to enter this world in service.</em></p>
 
-        <p class="step step--lines"><em>MAKE EVOLUTIONARY HISTORY</em></p>
+        <div class="step step--lines">
+          <p><em>MAKE EVOLUTIONARY HISTORY</em></p>
+          <p><em>Not as pawns but as players</em></p>
+        </div>
       </section>
 
       <section class="chapter chapter--essay" id="section-4">
@@ -429,8 +447,13 @@
           <span>LIFE IMITATE</span> <span>ART IMITATE</span>
         </p>
 
+        <p class="step step--lines">BEAUTIFUL IDEAS ALWAYS WIN</p>
+
+        <hr class="step step--break" />
+
         <div class="step step--lines">
-          <p>GESSERIT</p>
+          <p>Gesserit</p>
+          <p><em>School for Performing Arts</em></p>
           <p><em>Beautiful ideas always win.</em></p>
         </div>
       </section>

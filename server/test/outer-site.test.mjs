@@ -38,6 +38,16 @@ const { db, outerDraft, users } = await import("../src/db.mjs");
 const keep = await import("../src/outer-keep.mjs");
 
 const landing = readFileSync(LANDING, "utf8");
+// What the forum brings in here is the landing page with a line that answers its quotation, which these tests reword,
+// move and comment on: where the page itself has no such line, the copy they work on is given one, written as the
+// forum would write it. (`given` is that page as it was handed to them; `page`, above, is the one they change.)
+const given = join(scratch, "given.html");
+{
+  const { doc } = onPage.read(landing);
+  if (!doc.opening.blocks.some((block) => block.kind === "lines")) doc.opening.blocks.push({ kind: "lines", text: "But we are not men." });
+  writeFileSync(given, onPage.applied(landing, draft.sound(doc)));
+  copyFileSync(given, page);
+}
 const count = (table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
 
 /* a small draft with one of everything, as it would be handed in */
@@ -444,7 +454,9 @@ test("a draft of every kind is written as the page's own elements and read back 
   doc.next = 23;
   const out = onPage.applied(landing, doc, { version: 3 });
 
-  assert.equal(out.split('<hr class="step step--break" />').length, 2, "a separation is the page's own rule between two steps");
+  // (in what the draft writes: the page may have rules of its own outside the draft's two parts)
+  const drafted = out.slice(out.indexOf("<!-- draft:sections"), out.indexOf("<!-- /draft:sections -->"));
+  assert.equal(drafted.split('<hr class="step step--break" />').length, 2, "a separation is the page's own rule between two steps");
   assert.ok(out.includes('<p class="retort">But we are not men.</p>'));
   assert.ok(out.includes("<footer>— Someone Old</footer>"));
   assert.ok(out.includes('<span class="chapter__number">II.</span>') && out.includes('<span class="chapter__name">Hestia</span>'));
@@ -989,7 +1001,7 @@ test("the command reads the draft out as a brief and as data, naming no one", ()
 
 test("the command writes a version into a page, says first what that would change, and will not write over what was changed by hand", () => {
   const copy = join(scratch, "copy.html");
-  copyFileSync(LANDING, copy);
+  copyFileSync(given, copy);
   const original = readFileSync(copy, "utf8");
   const n = latest().n;
 
@@ -1071,7 +1083,7 @@ test("the command takes a revision back and notes what the landing page shows; w
   // from a file alone: on a machine with the repository and no forum, where no database is made
   const nowhere = join(scratch, "no-forum-here");
   const copy = join(scratch, "copy2.html");
-  copyFileSync(LANDING, copy);
+  copyFileSync(given, copy);
   const whole = join(scratch, "whole.json");
   writeFileSync(whole, command(["--json"]).stdout);
   const wrote = command(["apply", whole, "--page", copy], { env: { DATA_DIR: nowhere } });
@@ -1079,7 +1091,7 @@ test("the command takes a revision back and notes what the landing page shows; w
   assert.ok(readFileSync(copy, "utf8").includes(`<!-- draft:sections version ${n + 1} -->`) && readFileSync(copy, "utf8").includes("Keep the fire."));
   // a document that was revised after it was handed out is no version, and the page does not say it is one
   writeFileSync(file, JSON.stringify({ ...out, version: { ...out.version } }));
-  copyFileSync(LANDING, copy);
+  copyFileSync(given, copy);
   const revised = command(["apply", file, "--page", copy], { env: { DATA_DIR: nowhere } });
   assert.equal(revised.status, 0, revised.stderr);
   assert.ok(revised.stdout.includes("so the page will not say a version"));

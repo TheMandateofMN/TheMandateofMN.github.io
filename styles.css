@@ -1,6 +1,7 @@
 /*
- * The landing page: the wordmark, with the figure standing behind it drawn in faint line, and
- * under it what the manifesto opens on and the manifesto. (The vines that stand either side of it are put away for now.)
+ * The landing page: the ring, with who presents what follows under it, and under that page what
+ * is presented, a dialogue and the manifesto. (The word that stood on the first page large, the figure that
+ * stood behind it drawn in faint line, and the vines either side of it are put away for now.)
  * All of it is set in Cormorant Garamond (Christian Thalmann, SIL OFL 1.1 — see
  * assets/fonts/OFL-Cormorant.txt), which the page loads from
  * assets/fonts/cormorant-garamond.css. The forum keeps EB Garamond.
@@ -201,6 +202,15 @@ body {
   background: url("assets/figure-hues.webp?v=2") center / contain no-repeat;
 }
 
+/*
+ * The figure is put away for now: the first page is the ring's. She is still drawn by the rules
+ * above, and only not shown. To bring her back, take this rule out.
+ */
+.page::after,
+.figure-colour {
+  display: none;
+}
+
 /* marginal vines ---------------------------------------------------------- */
 
 /*
@@ -337,6 +347,38 @@ body {
   display: block;
 }
 
+/*
+ * What the first page shows now (.folio--presents): the ring, a picture drawn in wash on
+ * nothing, so that the page is its paper, as wide as the page and the window's height allow;
+ * and under it, small, who presents what follows. (The rules above are the large word's, which
+ * is put away: they set it again where the page says it.)
+ */
+.folio--presents .wordmark {
+  bottom: clamp(0.3rem, 2.5vh, 1.6rem);
+  flex-direction: column;
+  align-items: center;
+  text-shadow: none;
+}
+
+.wordmark__ring {
+  display: block;
+  width: min(40rem, 80vw, 72vh);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wordmark__says {
+  margin-top: clamp(1rem, 3.2vh, 2.1rem);
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 0.95rem + 1.15vw, 1.9rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
 /* the way in --------------------------------------------------------------- */
 
 /* for members: a copper-ruled button half the size it was at the foot of the page, in the
@@ -436,13 +478,13 @@ body {
   }
 }
 
-/* what the manifesto opens on ------------------------------------------------ */
+/* the dialogue ---------------------------------------------------------------- */
 
 /*
- * Under the first page, on a scroll of its own: what the manifesto answers (a quotation, in
- * italic, with whose it is) and its answer, set larger. They stand in the middle, with room about
- * them. On the plain page they are the head of what is read under the cover; where the script
- * runs they are said on the stage (.layer--opening, below), alone in the window.
+ * Under what is presented, on a scroll of its own: a dialogue (a quotation, in italic) and,
+ * where there is one, the line that answers it, set larger. They stand in the middle, with room
+ * about them. On the plain page they are read before the sections; where the script runs they
+ * are said on the stage (.layer--opening, below), alone in the window.
  */
 .opening {
   max-width: calc(36rem + 2.8rem);
@@ -552,6 +594,20 @@ body {
 .layer p.turn + p.turn {
   margin-top: 0.2em;
   padding-left: 4.8em;
+}
+
+/*
+ * A paragraph said from across the page (p.across: what he says next, how a sentence ends) is
+ * at the right; two such, one close under the other.
+ */
+.manifesto p.across,
+.layer p.across {
+  text-align: right;
+}
+
+.manifesto p.across + p.across,
+.layer p.across + p.across {
+  margin-top: 0.15em;
 }
 
 /*
@@ -675,6 +731,41 @@ hr.chapter__head {
 
 .chapter:not(.chapter--essay) > div.step:not([class*="step--"]) > p.turn {
   padding-left: 0;
+}
+
+/*
+ * What is presented under the cover (.chapter--prelude, in a .manifesto of its own before the
+ * dialogue): its name is its title, in italic, in the middle, with no numeral and no rule under
+ * it; and what it says is writing, every paragraph from the left.
+ */
+.manifesto--prelude {
+  padding-bottom: 0;
+}
+
+.chapter.chapter--prelude {
+  margin-bottom: 0;
+}
+
+.chapter--prelude > .chapter__head {
+  justify-content: center;
+  margin-bottom: 1.5em;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.chapter--prelude .chapter__name {
+  font-size: 1.7em;
+  font-style: italic;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.chapter.chapter--prelude > div.step:not([class*="step--"]) {
+  text-align: left;
+}
+
+.chapter.chapter--prelude > div.step:not([class*="step--"]) > p {
+  text-wrap: pretty;
 }
 
 /*
@@ -871,6 +962,18 @@ hr.chapter__head {
 
 .step--refrain > span:last-child {
   opacity: 1;
+}
+
+/* (the page's foot, on the plain page: lines after a separation in the interlude the line is said in: the name larger, and what it leaves the reader with at the right) */
+.manifesto .step--refrain ~ div.step--lines > p:first-child {
+  font-size: 1.7em;
+  font-weight: 400;
+}
+
+.manifesto .step--refrain ~ div.step--lines > p:nth-child(n + 3) {
+  margin-top: 1.4em;
+  font-size: 0.86em;
+  text-align: right;
 }
 
 /* the three tenets, with roman numerals: the largest thing on the page after the wordmark, each centred */
@@ -1333,6 +1436,20 @@ html.is-interlude .stage::after {
   opacity: 0;
 }
 
+/* (the ring is no word, and has no letters to be taken apart: it fades as they go, and comes as they come) */
+.peel .wordmark__ring {
+  transition: opacity 700ms ease;
+}
+
+.peel.is-above .wordmark__ring {
+  opacity: 0;
+}
+
+.peel.is-below .wordmark__ring {
+  opacity: 0;
+  transition: none;
+}
+
 .peel.is-gone {
   visibility: hidden;
 }
@@ -1714,6 +1831,11 @@ html.is-interlude .layer--page:not(.layer--paged) .held,
 
 .layer .step--lines.entitled > .title + p {
   margin-top: 1.3em;
+}
+
+/* (what is presented under the cover has a name and no numeral, and its name is in italic, as a work's is) */
+.layer--prelude .title > .chapter__name {
+  font-style: italic;
 }
 
 /*
@@ -2407,12 +2529,60 @@ html.is-interlude .layer .step--quote footer {
 }
 
 /*
- * The closing screen (.layer--closing, which the script says of it): a line said over and over
- * (.step--refrain), on a scroll of its own. Its sayings are one under another in the middle of
- * the window, at the size of a title, each fainter than the one before it, as a thing said
+ * The closing screen (.layer--closing, which the script says of it) begins on a line said over
+ * and over (.step--refrain). It is a wheel (.wheel, which the script makes of it): a window in
+ * the middle, at the size of a title, and its sayings set about a drum behind it (--k: which
+ * saying; --step: how far apart they are about the drum; --r: how far from its middle). The
+ * script turns it a notch at a time (--turn: how many notches so far), each bringing the next
+ * saying up into the window while the one before rolls away over the top, and it stops on the
+ * last (.is-stopped), which is then alone there. What is written after the line is said when
+ * it has gone, and stays.
+ */
+.layer .wheel {
+  --step: 32deg;
+  --r: 2.6em;
+  position: relative;
+  height: 4.4em;
+  margin: 0 calc(var(--gutter) * -1);
+  overflow: hidden;
+  perspective: 22em;
+  font-size: clamp(1.8rem, min(7vw, 10vh), 4rem);
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  color: var(--night-bright);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 3%, #000 37%, #000 63%, transparent 97%);
+  mask-image: linear-gradient(to bottom, transparent 3%, #000 37%, #000 63%, transparent 97%);
+  opacity: 0;
+}
+
+.layer.is-in .wheel {
+  animation: arrive var(--fade-in) ease both;
+}
+
+.layer .wheel__line {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  margin-top: -0.6em;
+  /* the tracking leaves a gap after the last letter; this puts the line back in the middle */
+  padding-left: 0.16em;
+  text-align: center;
+  white-space: nowrap;
+  backface-visibility: hidden;
+  transform: translateZ(calc(var(--r) * -1)) rotateX(calc((var(--turn) - var(--k)) * var(--step))) translateZ(var(--r));
+  transition: transform 1500ms cubic-bezier(0.45, 0, 0.2, 1), opacity var(--fade-out) ease;
+}
+
+.layer .wheel.is-stopped > .wheel__line:not(:last-child) {
+  opacity: 0;
+}
+
+/*
+ * For a reader who has asked for stillness there is no wheel: the line's sayings are one under
+ * another in the middle of the window, each fainter than the one before it, as a thing said
  * again and again trails off; they end at one edge, so that the word they share stands one
- * under another. (It is put together letter by letter, as whatever a section begins on is.)
- * What is written after it is said when it has gone, and stays: the page's last word.
+ * under another.
  */
 .layer .layer__flow > .step--refrain {
   width: fit-content;
@@ -2452,42 +2622,64 @@ html.is-interlude .layer .step--quote footer {
 }
 
 /*
- * The page's last word: lines after the closing line. The first of them is the word itself, in
- * capitals let out as the line was, at the left; what is under it is what it leaves the reader
- * with, smaller, at the right, as what is said and who says it are in the opening.
+ * What the line comes to: said when the line has gone, in capitals let out as the line's are,
+ * in the middle, and it stays.
  */
-.layer--closing .layer__flow > .step--lines {
-  width: fit-content;
-  max-width: 100%;
-  margin-left: auto;
-  margin-right: auto;
-  font-size: 1em;
-  text-align: left;
+.layer--closing .layer__flow > p.step--lines {
+  /* (on one line where the window has the width for it, which is more than a page's: it is set about the middle of the page, as wide as it is) */
+  position: relative;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 6rem);
+  margin-left: 0;
+  margin-right: 0;
+  translate: -50% 0;
+  /* the tracking leaves a gap after the last letter of a line; this puts the line back in the middle */
+  padding-left: 0.16em;
+  font-size: clamp(1.3rem, min(3.3vw, 6vh), 2.9rem);
+  line-height: 1.34;
+  letter-spacing: 0.16em;
 }
 
-/* (in the gold's glow, as the line before it is, though it stands on the interlude's darker ground) */
+/* (in the gold's glow, though it stands on the interlude's darker ground) */
 html.is-interlude .stage__body .layer--closing.layer--page .held {
   text-shadow: var(--held-glow);
 }
 
-.layer--closing .step--lines > p:first-child {
-  font-size: clamp(2rem, min(9vw, 9vh), 4.4rem);
-  line-height: 1.1;
-  letter-spacing: 0.2em;
+/* (where the line is still over it, for a reader who has asked for stillness, it stands clear of the line, whose sayings are a little closer then, so that both are in the window) */
+.layer--closing.layer--whole .layer__flow > .step--refrain {
+  line-height: 1.4;
 }
 
-/* (where the line is still over it, for a reader who has asked for stillness, it stands clear of the line) */
-.layer--closing.layer--whole .layer__flow > .step--lines {
-  margin-top: 2.4em;
-}
-
-.layer--closing .step--lines > p + p {
+.layer--closing.layer--whole .layer__flow > .step--refrain + .step--lines {
   margin-top: 1.1em;
-  /* (as far in from the right as the tracking leaves the word's last letter) */
-  padding-right: 0.55em;
-  font-size: clamp(1.3rem, min(5.6vw, 5vh), 2.1rem);
+}
+
+/*
+ * The page's foot: what is written after a separation there, on the last scroll. The name, as
+ * the word is written, in the middle; under it what it is; and at the right, apart, what it
+ * leaves the reader with.
+ */
+.layer--closing .layer__flow > div.step--lines {
+  font-size: 1em;
+}
+
+.layer--closing div.step--lines > p:first-child {
+  font-size: clamp(2.4rem, min(10vw, 10vh), 4.6rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.008em;
+}
+
+.layer--closing div.step--lines > p:nth-child(2) {
+  margin-top: 0.4em;
+  font-size: clamp(1.15rem, min(4.6vw, 4.2vh), 1.7rem);
+}
+
+.layer--closing div.step--lines > p:nth-child(n + 3) {
+  margin-top: 2.6em;
+  font-size: clamp(1.05rem, min(4.2vw, 3.8vh), 1.45rem);
   text-align: right;
-  color: var(--night-gold);
 }
 
 /*

@@ -1,10 +1,11 @@
 /*
  * The landing page's one script: it stages the manifesto.
  *
- * index.html holds the manifesto as plain text: under the cover what it opens on (.opening: a
- * quotation said as a dialogue, and the line that answers it), and then its sections (.chapter),
- * each made of what it says (.step): a paragraph, a few lines, a quotation, a note for the
- * margin, and so on; styles.css sets each kind as what it is. A section is written in parts,
+ * index.html holds the manifesto as plain text: under the cover what is presented (a section
+ * with a name and no numeral, in a .manifesto of its own), then a dialogue (.opening: a
+ * quotation said as one, and a line that answers it where there is one), and then its sections
+ * (.chapter), each made of what it says (.step): a paragraph, a few lines, a quotation, a note
+ * for the margin, and so on; styles.css sets each kind as what it is. A section is written in parts,
  * with a separation (hr.step--break) between one part and the next. Left alone, the page is the
  * cover with that text under it, read by scrolling. This script keeps the page scrolling, but
  * hides the text where it lies and shows what the scrolling has reached on a stage in front of
@@ -43,8 +44,8 @@
  *   when what a scroll comes to rest on is whole, the arrow at the foot of the window pops up:
  *     it is time to scroll. (It does not wait for a float, or for the points about a line.)
  *     While a scroll still has a thing to say it is not there.
- *   going on before a scroll has said everything goes on to what it says next (in the opening,
- *     to its last line); but going on while a thing is still coming shows that thing, whole, so
+ *   going on before a scroll has said everything goes on to what it says next (in the dialogue,
+ *     to the line that answers it, where there is one); but going on while a thing is still coming shows that thing, whole, so
  *     that it is not passed over by a reader who asked too soon. A scroll left and come back to
  *     is said again from its beginning.
  *   where a scroll has a fold in it (hr.step--fold), everything before the fold is there
@@ -62,9 +63,12 @@
  * with the one before it waits for that to have been said.
  *
  * The closing screen is an interlude that begins on a line said over and over
- * (.step--refrain): it is a scroll of its own, the last, its sayings one under another, each
- * fainter than the one before. What is written after the line (the word, and what it leaves
- * the reader with) is said when the line has gone, and stays.
+ * (.step--refrain). The line is a wheel: one saying of it in a window in the middle, each
+ * notch of the wheel bringing the next up into the window while the one before rolls away over
+ * the top, and it stops on the last. (For a reader who has asked for stillness its sayings are
+ * one under another, each fainter than the one before.) What is written after the line is said
+ * when the line has gone, and stays; and what is written after a separation there is the
+ * page's foot, on the last scroll.
  *
  * Within a section everything fades: what the reader leaves by scrolling on goes quickly, and
  * what they have come to begins to come as soon as it has gone; nobody is left looking at an
@@ -117,6 +121,9 @@
   const STEP = 520;
   /* how long a thing stays for each letter of it, where that is longer than a thing stays anyway: long enough to be read */
   const READ = 42;
+  /* a wheel: how long after it is laid its first saying comes up, and how long from one notch of it to the next (styles.css turns it in less, so that each saying rests a moment) */
+  const NOTCH_LEAD = 500;
+  const NOTCH_TIME = 2300;
   /* what a thing comes by, in styles.css: what is made whole at once for a reader who asks to go on while it is still coming */
   const COMING = new Set(["arrive", "pop"]);
   /* how lately a scroll must have been come to for the reader who leaves it to be passing through */
@@ -167,12 +174,13 @@
   const words = (el) => el.textContent.replace(/\s+/g, " ").trim();
 
   function begin() {
-    const track = document.querySelector(".manifesto");
+    // (what is presented under the cover is in a .manifesto of its own, before the dialogue; the sections are in the one after it)
+    const tracks = [...document.querySelectorAll(".manifesto")];
     const opening = document.querySelector(".opening");
     const mark = document.querySelector(".wordmark");
     const arrow = document.querySelector(".descend");
     const theme = document.querySelector('meta[name="theme-color"]');
-    if (!track || !mark) throw new Error("the page is not the one this script stages");
+    if (!tracks.length || !mark) throw new Error("the page is not the one this script stages");
 
     /* the pace, which styles.css says (in seconds) and fades by: read from there, so that the two cannot differ */
     const paced = getComputedStyle(root);
@@ -206,8 +214,12 @@
     const top = document.querySelector(".step--cover");
     if (!top) throw new Error("the page has no stop for its cover");
     const stops = [{ el: top, chapter: null, said: [] }];
-    // what the manifesto opens on is its own stop, where it says anything
-    if (opening && opening.children.length) stops.push({ el: opening, chapter: null, said: [...opening.children], opening: true });
+    // the dialogue is its own stop, where it says anything: it is put among the sections where it lies in the page
+    let placed = !(opening && opening.children.length);
+    const dialogue = () => {
+      placed = true;
+      stops.push({ el: opening, chapter: null, said: [...opening.children], opening: true });
+    };
     const silent = (el) => el.classList.contains("step--break") || el.classList.contains("step--fold");
     const isLines = (el) => el.classList.contains("step--lines");
     /** the groups of what is said a line at a time: each p of it, or itself where it is one */
@@ -217,13 +229,14 @@
 
     // Which sections are read as a page: the essays, and an interlude that stands next to one. Those that follow
     // one another are one stop, at the head of the first, and everything they say is its page.
-    const chapters = [...track.querySelectorAll(":scope > .chapter")];
+    const chapters = tracks.flatMap((track) => [...track.querySelectorAll(":scope > .chapter")]);
     const isEssay = (chapter) => Boolean(chapter) && chapter.classList.contains("chapter--essay");
     const isInterlude = (chapter) => Boolean(chapter) && chapter.classList.contains("chapter--interlude");
     // (But an interlude that begins on a line said over and over is the closing screen: a scroll of its own.)
     const says = (chapter) => [...chapter.children].filter((child) => !child.classList.contains("chapter__head") && !silent(child));
     const closing = (chapter) => isInterlude(chapter) && says(chapter).length > 0 && says(chapter)[0].classList.contains("step--refrain");
-    const paged = chapters.map((chapter, n) => isEssay(chapter) || (isInterlude(chapter) && !closing(chapter) && (isEssay(chapters[n - 1]) || isEssay(chapters[n + 1]))));
+    const beside = (chapter, other) => Boolean(other) && other.parentNode === chapter.parentNode && isEssay(other);
+    const paged = chapters.map((chapter, n) => isEssay(chapter) || (isInterlude(chapter) && !closing(chapter) && (beside(chapter, chapters[n - 1]) || beside(chapter, chapters[n + 1]))));
 
     // Of a section read a scroll at a time, the first part is shown at its head's stop (an interlude's is a rule),
     // and each part after it at the separation it begins with. A separation with nothing before it in its
@@ -234,6 +247,10 @@
     chapters.forEach((chapter, n) => {
       const head = chapter.querySelector(":scope > .chapter__head");
       if (!head) throw new Error("a section has no head to stop at");
+      if (!placed && opening.compareDocumentPosition(chapter) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        dialogue();
+        zone = null;
+      }
       if (paged[n]) {
         // (styles.css is told which they are, so that only the first of them is a stop)
         chapter.classList.add("chapter--paged");
@@ -269,6 +286,7 @@
       if (part.said.length || part.first) stops.push(part);
       if (entitled) stops.find((stop) => stop.chapter === chapter).entitled = lead;
     });
+    if (!placed) dialogue();
     const last = stops.length - 1;
     if (!stops.some((stop) => stop.chapter)) throw new Error("the page has no sections");
 
@@ -393,12 +411,12 @@
     for (let i = 1, part = 1; i <= last; i++) {
       const { chapter, first, named } = stops[i];
       if (!chapter) {
-        entry(i, "part", "", "", "Opening");
+        entry(i, "part", "", "", stops[i].el.getAttribute("aria-label") || "Opening");
         continue;
       }
       // what is read as a page has one mark for all of it, with no numeral and no name: darker than a tick
       if (stops[i].paged) {
-        entry(i, "page", "", "", chapter.getAttribute("aria-label") || "Interlude");
+        entry(i, "page", "", "", chapter.getAttribute("aria-label") || (chapter.querySelector(".chapter__name")?.textContent || "").trim() || "Interlude");
         continue;
       }
       part = first ? 1 : part + 1;
@@ -409,7 +427,8 @@
       }
       const number = (chapter.querySelector(".chapter__number")?.textContent || "").trim().replace(/\.$/, "");
       const name = (chapter.querySelector(".chapter__name")?.textContent || "").trim();
-      const spoken = name ? `${number}. ${name}` : `Section ${number}`;
+      // (what is presented has a name and no numeral)
+      const spoken = number && name ? `${number}. ${name}` : name || `Section ${number}`;
       // a section's beginning carries its numeral; each scroll after it is a tick on the line
       if (first) entry(i, "chapter", number, name, spoken);
       else entry(i, "part", "", "", `${spoken}, part ${part}`);
@@ -597,7 +616,8 @@
       // (a phase at a time, where the scroll is said so: `nth` is which)
       const alone = staged(stop);
       const nth = alone ? Math.min(at, stop.phases.length - 1) : 0;
-      const el = make("div", `layer layer--page${stop.opening ? " layer--opening" : ""}${stop.title ? " layer--title" : ""}${stop.closing ? " layer--closing" : ""}${alone || stop.title ? " layer--alone" : " layer--whole"}`);
+      const prelude = Boolean(stop.chapter) && stop.chapter.classList.contains("chapter--prelude");
+      const el = make("div", `layer layer--page${stop.opening ? " layer--opening" : ""}${stop.title ? " layer--title" : ""}${prelude ? " layer--prelude" : ""}${stop.closing ? " layer--closing" : ""}${alone || stop.title ? " layer--alone" : " layer--whole"}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
       const flow = make("div", "layer__flow");
       const press = () => unfold(i);
@@ -619,6 +639,13 @@
       let whole = 0;
       for (const each of said) {
         const copy = copyOf(each);
+        // a line said over and over is a wheel, where it is said alone (and for a reader who has not asked for stillness)
+        if (alone && said.length === 1 && copy.classList.contains("step--refrain") && copy.children.length > 2) {
+          layer.wheel = wheelOf(copy);
+          copies.set(each, layer.wheel.el);
+          flow.append(layer.wheel.el);
+          continue;
+        }
         copies.set(each, copy);
         // the lines that begin with the section's name have its title for that line
         if (each === stop.entitled) {
@@ -639,7 +666,8 @@
       for (const each of said) {
         // (a title with the lines under it is there from the start, all of it; and so is everything a scroll shows
         // where it is not said a thing at a time)
-        const done = inTurn(copies.get(each), 0, !alone || each === stop.entitled);
+        // (a wheel is whole when it has stopped)
+        const done = layer.wheel ? NOTCH_LEAD + layer.wheel.count * NOTCH_TIME : inTurn(copies.get(each), 0, !alone || each === stop.entitled);
         wholeAt.set(each, done);
         whole = Math.max(whole, done);
       }
@@ -710,6 +738,47 @@
       // (the noise: the lines of it, which are kept changing while it is read)
       layer.noise = [...flow.querySelectorAll(".glyphs")];
       return layer;
+    }
+
+    /**
+     * A line said over and over, as a wheel: its sayings set about a drum, of which the window
+     * shows one (styles.css, .wheel: --k is which saying a line is, and --turn how many notches
+     * the wheel has been turned). `roll` turns it.
+     */
+    function wheelOf(refrain) {
+      const el = make("div", "wheel");
+      const lines = [...refrain.children];
+      lines.forEach((line, n) => {
+        const one = make("span", "wheel__line");
+        one.append(...line.cloneNode(true).childNodes);
+        one.style.setProperty("--k", n + 1);
+        el.append(one);
+      });
+      el.style.setProperty("--turn", 0);
+      return { el, count: lines.length, timer: 0 };
+    }
+
+    /** turns a layer's wheel, from when it is laid: a notch at a time, each bringing the next saying up into the window, and it stops on the last, which is then alone there */
+    function roll(layer) {
+      const wheel = layer.wheel;
+      let turned = 0;
+      const stopped = () => wheel.el.classList.add("is-stopped");
+      const notch = () => {
+        turned += 1;
+        wheel.el.style.setProperty("--turn", turned);
+        wheel.timer = setTimeout(turned < wheel.count ? notch : stopped, NOTCH_TIME);
+      };
+      wheel.timer = setTimeout(notch, NOTCH_LEAD);
+    }
+
+    /** and stops it where it is (`on` its last saying, for a reader who asks to go on while it is turning) */
+    function unroll(layer, on = false) {
+      const wheel = layer.wheel;
+      if (!wheel) return;
+      clearTimeout(wheel.timer);
+      if (!on) return;
+      wheel.el.style.setProperty("--turn", wheel.count);
+      wheel.el.classList.add("is-stopped");
     }
 
     /**
@@ -945,11 +1014,11 @@
       return found;
     }
 
-    // the word, whose two parts are each taken as a word, and what is written under it, a word at a time
+    // what the cover says, a word at a time (and the word that stood there large, where it is brought back: its two parts are each taken as a word)
     mark.classList.add("peel");
     const cover = { el: mark, index: 0, words: [...mark.querySelectorAll(".initial, .wordmark__rest")], pieces: null, chars: null, way: 0, since: 0, finish: null, noise: [] };
     for (const w of cover.words) w.classList.add("w");
-    for (const under of mark.querySelectorAll(".wordmark__under")) cover.words.push(...wordify(under));
+    for (const under of mark.querySelectorAll(".wordmark__under, .wordmark__says")) cover.words.push(...wordify(under));
 
     /**
      * Takes a layer's words (`layer.words`) apart into letters that can each be moved, every one exactly where it
@@ -1259,6 +1328,7 @@
           setTimeout(() => !leaving.has(layer) && !moving.has(layer) && unsplit(layer), 340);
         });
       if (layer.noise.length) restless();
+      if (layer.wheel) roll(layer);
       return layer;
     }
 
@@ -1281,6 +1351,7 @@
         clearTimeout(item.timer);
         unletter(item);
       }
+      unroll(layer);
       el.classList.add("is-out");
       // (letters that were still coming are made whole first; what is not yet seen, or already gone, stays so)
       moving.delete(layer);
@@ -1304,6 +1375,7 @@
       if (leaving.has(layer)) return;
       leaving.add(layer);
       for (const item of layer.items || []) clearTimeout(item.timer);
+      unroll(layer);
       const gone = () => {
         leaving.delete(layer);
         layers.delete(layer);
@@ -1423,10 +1495,11 @@
             recover();
             live = cover;
           } else {
-            // (come to from another section, it is put together letter by letter; asked for by name, it is simply there)
+            // (come to from another section, it is put together letter by letter, and so is the title come to from
+            // the cover, whose own words have just been taken apart; asked for by name, it is simply there)
             const soon = asap || prompt;
             prompt = false;
-            live = lay(bodyLayer(to), { lettered: crossing(from, to) && whole && !soon, prompt: soon, way: Math.sign(to - from) });
+            live = lay(bodyLayer(to), { lettered: (crossing(from, to) || (from === 0 && Boolean(stops[to].title))) && whole && !soon, prompt: soon, way: Math.sign(to - from) });
           }
           shown = to;
         } while (shown !== want);
@@ -1464,7 +1537,7 @@
       );
     }
 
-    /** takes the phase that is shown away, and shows the next in its place (in the opening the last, for a reader going on) */
+    /** takes the phase that is shown away, and shows the next in its place (in the dialogue its answer, where it has one, for a reader going on) */
     async function utter() {
       const stop = stops[shown];
       if (!staged(stop) || want !== shown || phase >= stop.phases.length - 1) return;
@@ -1479,7 +1552,8 @@
       try {
         // (asked to go on, what is there goes at once and the next comes; left to itself, it goes as it came and the window is empty a moment)
         const quick = hurried;
-        const next = quick && stop.opening ? stop.phases.length - 1 : phase + 1;
+        const answered = stop.opening && stop.phases.at(-1)[0].matches(".retort");
+        const next = quick && answered ? stop.phases.length - 1 : phase + 1;
         if (live) leave(live, quick ? QUICK : OUT);
         live = null;
         let whole = await rest(quick ? QUICK : OUT);
@@ -1509,6 +1583,7 @@
     /** has everything that is still coming in a layer there at once */
     function arrived(layer) {
       layer.there = true;
+      unroll(layer, true);
       if (!layer.el.getAnimations) return;
       for (const one of layer.el.getAnimations({ subtree: true })) {
         if (!COMING.has(one.animationName) || one.playState === "finished") continue;
@@ -1522,8 +1597,8 @@
 
     /**
      * Whether going on from here is going on within the scroll: while it still has something to
-     * say, the reader who goes on is shown what it says next (in the opening its last line, the
-     * answer), and not the next scroll, so that nothing is missed. It is shown at once. But a
+     * say, the reader who goes on is shown what it says next (in the dialogue its answer, where
+     * it has one), and not the next scroll, so that nothing is missed. It is shown at once. But a
      * reader who goes on while a thing is still coming is shown that thing first, whole: it
      * is not passed over because they asked too soon, and going on again goes on from it.
      * Going on from the last thing a scroll says leaves it.
@@ -1550,6 +1625,7 @@
       for (const layer of [...layers]) {
         clearTimeout(layer.going);
         for (const item of layer.items || []) clearTimeout(item.timer);
+        unroll(layer);
         layer.el.remove();
       }
       layers.clear();
