@@ -2,9 +2,8 @@
  * The landing page's one script: it stages the manifesto.
  *
  * index.html holds the manifesto as plain text: under the cover and what is presented there
- * (.day: the first page, which is pressed twice, for what is presented to be named in its halo
- * and then for the figure to come about the halo with that writing begun over her, and the
- * page of writing, which is read where it lies and scrolled as any page is, by day), a dialogue (.opening: a
+ * (.day: the first page, a halo with the name of what is presented in it, and under it that
+ * page of writing, which are read where they lie and scrolled as any page is, by day), a dialogue (.opening: a
  * quotation said as one, and a line that answers it where there is one), and then its sections
  * (.chapter), each made of what it says (.step): a paragraph, a few lines, a quotation, a note
  * for the margin, and so on; styles.css sets each kind as what it is. A section is written in parts,
@@ -364,6 +363,10 @@
       stop.closing = Boolean(stop.chapter) && !stop.paged && closing(stop.chapter);
       // (and what it says after a separation is the page's foot: by day again, on the first page's paper)
       stop.foot = stop.closing && !stop.first;
+      // (an interlude before the first section is what all of them are the text of: it is said by day, with the figure
+      // behind it, and so is the dialogue before it; the night falls at the first section)
+      stop.leading = Boolean(stop.chapter) && stop.chapter === chapters[0] && isInterlude(stop.chapter);
+      stop.day = stop === stops[0] || Boolean(stop.opening) || stop.leading || stop.foot;
       // A scroll that holds nothing back says its things one at a time: each is a phase of it, which gives way
       // to the next, and the last stays (one thing is one phase). (`phase`, below, is which is shown.)
       stop.phases = null;
@@ -384,6 +387,10 @@
     // behind everything, in the window: the paper by day and the night after it (styles.css draws it)
     const sky = make("div", "sky");
     sky.setAttribute("aria-hidden", "true");
+    // (and the figure, who stands in it behind what the manifesto is the text of)
+    const figure = make("div", "sky__figure");
+    figure.append(make("div", "figure-colour"));
+    sky.append(figure);
     document.body.prepend(sky);
 
     const stage = make("div", "stage");
@@ -639,7 +646,7 @@
       const alone = staged(stop);
       const nth = alone ? Math.min(at, stop.phases.length - 1) : 0;
       // (an interlude before the first section is what all of them are the text of: styles.css sets it as a title)
-      const leading = Boolean(stop.chapter) && stop.chapter === chapters[0] && isInterlude(stop.chapter);
+      const leading = stop.leading;
       const el = make("div", `layer layer--page${stop.opening ? " layer--opening" : ""}${leading ? " layer--leading" : ""}${stop.foot ? " layer--foot" : ""}${stop.title ? " layer--title" : ""}${stop.closing ? " layer--closing" : ""}${alone || stop.title ? " layer--alone" : " layer--whole"}`);
       // (in a block of its own: the page is held in the middle of its room, and what it says is spaced as on the plain page)
       const flow = make("div", "layer__flow");
@@ -1256,25 +1263,8 @@
     const most = make("div");
     most.style.cssText = "position:fixed;top:0;left:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none";
     document.body.append(least, most);
-
-    /*
-     * The first page is come to three times before it is scrolled (`act`): the halo says who presents (0); pressed,
-     * it says what is presented (1); pressed again, the figure comes about it and what is presented is written over
-     * her (2), and from then on the page is scrolled as any page is. styles.css shows each (html.is-act-1,
-     * html.is-act-2); until the last the page is held where it is (html.is-held).
-     */
-    let act = 0;
-    /** whether a press that way (1 is on, -1 back) is the first page's to answer: it is at its head, and has another face that way */
-    const held = (way) => want === 0 && scrollY < 2 && (way > 0 ? act < 2 : act > 0);
-    function perform(to) {
-      to = between(0, to, 2);
-      if (to === act) return;
-      act = to;
-      root.classList.toggle("is-act-1", act === 1);
-      root.classList.toggle("is-act-2", act === 2);
-      reflect();
-      scrolled();
-    }
+    let presentedAt = Infinity; // where what is presented under the first page begins, down the page
+    let presented = false; // whether the reader has come to it
 
     /** how far into a stop the scrolling is, of what it is given beyond a window's height: how far its page has been moved up by the scrolling */
     const into = (i) => between(0, scrollY - tops[i], over[i]);
@@ -1808,8 +1798,9 @@
     let address = null;
     function reflect() {
       const stop = stops[want];
-      // the first page is by day, and so is the page's foot; everything between them is read by night
-      const night = want > 0 && !stop.foot;
+      // the first page is by day, with the dialogue and what the manifesto is the text of, and so is the page's foot; the sections between are read by night
+      const night = !stop.day;
+      root.classList.toggle("is-leading", Boolean(stop.leading));
       root.classList.toggle("is-reading", night);
       root.classList.toggle("is-opening", Boolean(stop.opening));
       // no heading is read over the opening, a title, an interlude or a page
@@ -1823,7 +1814,7 @@
       if (theme) theme.content = night ? NIGHT : PAPER;
       const chapter = stop.paged ? reading || stop.chapter : stop.chapter;
       // (by day the reader is at the first page, or at what is presented under it)
-      const under = want === 0 && act === 2;
+      const under = want === 0 && presented;
       marks.forEach((item, i) => {
         if (!item) return;
         const here = i === want && !(under && i === 0);
@@ -1922,6 +1913,7 @@
     function survey() {
       tops = stops.map(({ el }) => el.getBoundingClientRect().top + scrollY);
       ends = tops.map((from, i) => from + over[i]);
+      presentedAt = prelude ? prelude.getBoundingClientRect().top + scrollY : Infinity;
     }
 
     /** measures again, as when the window has changed, and keeps the reader where they were in what they were reading */
@@ -1957,13 +1949,16 @@
       carry();
       seek(Math.round(at));
       reach = into(want);
-      // (by day: a page that has been scrolled has been pressed for, however it came to be scrolled)
-      if (want === 0 && scrollY > 2 && act < 2) perform(2);
-      // (and whether the reader is in the day's writing, where the arrow would lie over it: it is there at the first page
-      // until the writing is, and again at the page's foot)
-      root.classList.toggle("is-held", want === 0 && act < 2);
-      root.classList.toggle("is-down", want === 0 && scrollY > innerHeight * 0.3);
-      root.classList.toggle("is-under", want === 0 && act === 2 && runsOn(1));
+      // (by day: whether the reader has come to what is presented, which the contents and the address say; and whether
+      // they are in the middle of the page, where the arrow would lie over the writing)
+      const under = want === 0 && scrollY > presentedAt - innerHeight / 2;
+      if (under !== presented) {
+        presented = under;
+        reflect();
+      }
+      const down = want === 0 && scrollY > innerHeight * 0.3;
+      root.classList.toggle("is-down", down);
+      root.classList.toggle("is-under", down && runsOn(1));
       // (a page read where it lies is scrolled freely: the scrolling is not held at its head while it is read)
       root.classList.toggle("is-free", want === 0 || Boolean(stops[want].paged));
       repose();
@@ -2022,10 +2017,9 @@
     function named() {
       const chapter = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
       if (!chapter) return;
-      // (what is presented is on the first page: its address leads to the face of it that shows it)
+      // (what is presented is under the first page, in the same stop: its address leads to where it begins)
       if (chapter === prelude) {
-        // (the browser goes to where it begins down the page, which is in the middle of the first page)
-        if (!(want === 0 && act === 2) || Math.abs(prelude.getBoundingClientRect().top) < 4) present();
+        if (Math.abs(scrollY - presentedAt) > 4) present();
         return;
       }
       const i = stops.findIndex((stop) => (stop.paged ? stop.parts.includes(chapter) : stop.chapter === chapter || stop.el === chapter));
@@ -2046,17 +2040,15 @@
       scrolled();
     }
 
-    /** goes to what is presented: the first page with the figure on it, and the writing begun over her */
+    /** goes to what is presented: where it begins, under the first page */
     function present() {
       prompt = want !== 0;
-      perform(2);
-      go(0);
+      scrollTo({ top: between(tops[0], presentedAt, ends[0]), left: 0, behavior: "instant" });
+      scrolled();
     }
 
     /** goes a scroll on, or a scroll back: back to the foot of it, which is where it was left */
     const step = (way) => {
-      // (the first page has three faces, and is pressed from one to the next)
-      if (held(way)) return perform(act + way);
       // (going on while a scroll still has something to say goes on to that)
       if (way > 0 && conclude()) return;
       // (there is nothing above the first page, and nothing under the foot of the last; between the day's page and
@@ -2084,7 +2076,8 @@
 
     /** moves a long page on (or back) by most of a window: what the arrow at the foot of the window does, and the arrow keys */
     const leaf = (way) => {
-      const to = scrollY + way * bodyBox.clientHeight * LEAF;
+      // (from the first page, down to where what is presented under it begins)
+      const to = want === 0 && way > 0 && scrollY < presentedAt - 2 ? presentedAt : scrollY + way * bodyBox.clientHeight * LEAF;
       scrollTo({ top: between(tops[want], to, ends[want]), left: 0, behavior: still.matches ? "instant" : "smooth" });
     };
 
@@ -2092,44 +2085,18 @@
     if (arrow)
       arrow.addEventListener("click", (event) => {
         event.preventDefault();
-        if (!held(1) && runsOn(1)) leaf(1);
+        if (runsOn(1)) leaf(1);
         else step(1);
       });
 
-    // the first page is pressed anywhere: a click on it, or a finger drawn up the glass, goes to its next face
-    top.addEventListener("click", (event) => {
-      if (!held(1) || (event.target instanceof Element && event.target.closest("a, button"))) return;
-      step(1);
-    });
-    let touchedAt = null;
-    addEventListener(
-      "touchstart",
-      (event) => {
-        fingers = event.touches.length;
-        touchedAt = fingers === 1 && held(1) ? event.touches[0].clientY : null;
-      },
-      { passive: true },
-    );
-    addEventListener(
-      "touchmove",
-      (event) => {
-        // (the page is not scrolled until it has been pressed for what is under it)
-        if (touchedAt !== null && event.touches.length === 1 && event.cancelable) event.preventDefault();
-      },
-      { passive: false },
-    );
-    const lifted = (event) => {
+    // (whether a finger is on the glass: the scrolling is not brought to rest under one)
+    const touched = (event) => {
       fingers = event.touches.length;
-      const from = touchedAt;
-      touchedAt = null;
       if (!fingers) repose();
-      if (from === null || event.type === "touchcancel" || !event.changedTouches.length) return;
-      if (from - event.changedTouches[0].clientY > 28 && held(1)) step(1);
     };
-    addEventListener("touchend", lifted, { passive: true });
-    addEventListener("touchcancel", lifted, { passive: true });
+    for (const type of ["touchstart", "touchend", "touchcancel"]) addEventListener(type, touched, { passive: true });
 
-    // what is presented is on the first page: its mark in the contents leads to the page's last face
+    // what is presented is in the first stop: its mark in the contents leads to where it begins
     if (presentedMark)
       presentedMark.addEventListener("click", (event) => {
         event.preventDefault();
@@ -2142,8 +2109,6 @@
       event.preventDefault();
       // (asked for by name: it comes at once)
       prompt = Number(link.dataset.stop) !== want;
-      // (and the first page, asked for, is as it is first come to)
-      if (Number(link.dataset.stop) === 0) perform(0);
       go(Number(link.dataset.stop));
     });
 
@@ -2169,7 +2134,6 @@
     let deafUntil = 0;
     let coasting = false;
     let lastPush = 0;
-    let lull = false;
     addEventListener(
       "wheel",
       (event) => {
@@ -2178,17 +2142,7 @@
         const now = event.timeStamp;
         const by = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? innerHeight : 1);
         const push = Math.abs(by);
-        // (the push that pressed the first page for its writing is still coasting: it does not go on to scroll it)
-        if (lull && by > 0 && want === 0 && scrollY < 2) {
-          if (now - wheelAt > REST || push > Math.max(lastPush * 1.5, lastPush + 12)) lull = false;
-          else {
-            event.preventDefault();
-            wheelAt = now;
-            lastPush = push;
-            return;
-          }
-        }
-        if (by && !held(Math.sign(by)) && runsOn(Math.sign(by))) {
+        if (by && runsOn(Math.sign(by))) {
           // the page being read has more that way: the browser scrolls it
           wheelAt = now;
           lastPush = push;
@@ -2210,7 +2164,6 @@
         if (turned * by < 0) turned = 0;
         turned += by;
         if (Math.abs(turned) < NOTCH) return;
-        lull = held(Math.sign(turned));
         step(Math.sign(turned));
         turned = 0;
         deafUntil = now + DEAF;
@@ -2227,7 +2180,7 @@
       const key = event.key;
       const way = key === "ArrowDown" || key === "PageDown" || (key === " " && !event.shiftKey) ? 1 : key === "ArrowUp" || key === "PageUp" || (key === " " && event.shiftKey) ? -1 : 0;
       if (way) {
-        if (!held(way) && runsOn(way)) {
+        if (runsOn(way)) {
           if (!(stops[want].paged || want === 0) || !/^Arrow/.test(key)) return;
           event.preventDefault();
           leaf(way);
@@ -2238,7 +2191,6 @@
       } else if (key === "Home" || key === "End") {
         event.preventDefault();
         prompt = (key === "Home" ? 0 : last) !== want;
-        if (key === "Home") perform(0);
         go(key === "Home" ? 0 : last);
       } else if (key === "Enter" && stops[want].held.length && !(event.target instanceof Element && event.target.closest("a, button, input, select, textarea"))) {
         // what a scroll holds back is pressed open, and shut, from the keyboard too
@@ -2266,8 +2218,6 @@
     const settled = () => {
       if (!arriving) return;
       measure();
-      // (a page that opens scrolled has been pressed for already)
-      if (scrollY > 2) perform(2);
       named();
       follow();
       requestAnimationFrame(() =>
@@ -2288,7 +2238,7 @@
       begin();
     } catch (error) {
       // the plain page, then: all of it is there without this
-      root.classList.remove("js", "is-reading", "is-opening", "is-bare", "is-interlude", "is-paged", "is-last", "is-ready", "is-arriving", "is-under", "is-down", "is-held", "is-free", "is-act-1", "is-act-2");
+      root.classList.remove("js", "is-reading", "is-opening", "is-bare", "is-interlude", "is-paged", "is-last", "is-ready", "is-arriving", "is-under", "is-down", "is-free", "is-leading");
       for (const added of document.querySelectorAll(".step--first, .stage, .toc, .sky")) added.remove();
       for (const chapter of document.querySelectorAll(".chapter--paged")) chapter.classList.remove("chapter--paged", "chapter--paged-first");
       console.error(error);
