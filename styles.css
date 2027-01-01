@@ -1096,6 +1096,18 @@ html.js .prelude__text {
   width: min(33.5em, calc(100% - 7rem));
 }
 
+/* (and comes as it is come to, as what is said on the stage does: the first page is scrolled away, and the writing
+   fades in where it lies; gone back from, it goes) */
+html.js .prelude__text {
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+
+html.js.is-presented .prelude__text {
+  opacity: 1;
+  transition: opacity var(--fade-in) ease 350ms;
+}
+
 /*
  * What is behind everything (.sky, which the script puts there): the paper by day and the
  * night after it, in the window, while the page is scrolled over it.
@@ -3604,6 +3616,8 @@ html.is-reading .toc {
   html.js .day,
   .sky__figure,
   html.is-leading .sky__figure,
+  html.js .prelude__text,
+  html.js.is-presented .prelude__text,
   .sky,
   .sky::before,
   .sky::after,

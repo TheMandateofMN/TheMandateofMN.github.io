@@ -1938,6 +1938,12 @@
       return i + (y - ends[i]) / (tops[i + 1] - ends[i]);
     }
 
+    /**
+     * Whether a step that way is between the first page and what is presented under it: the first page is left for
+     * that page, and come back to from its head, by a step, as one scroll is left for the next (1 is on, -1 back).
+     */
+    const fore = (way) => want === 0 && Number.isFinite(presentedAt) && (way > 0 ? scrollY < presentedAt - 2 : scrollY > 2 && scrollY <= presentedAt + 2);
+
     /** whether what is being read runs on beyond the window that way: 1 is down, -1 up */
     const runsOn = (way) => over[want] > 0 && (way > 0 ? scrollY < ends[want] - 1 : scrollY > tops[want] + 1);
 
@@ -1956,6 +1962,8 @@
         presented = under;
         reflect();
       }
+      // (what is presented comes as it is come to, as what is said on the stage does, and goes when the first page is gone back to)
+      root.classList.toggle("is-presented", scrollY > presentedAt - innerHeight / 2);
       const down = want === 0 && scrollY > innerHeight * 0.3;
       root.classList.toggle("is-down", down);
       root.classList.toggle("is-under", down && runsOn(1));
@@ -1982,6 +1990,13 @@
       resting = setTimeout(() => {
         if (fingers || arriving) return;
         const y = scrollY;
+        // (left between the first page and what is presented under it: on to the one it was going toward)
+        if (y > 2 && y < presentedAt - 2 && y < ends[0]) {
+          const far = innerHeight * 0.12;
+          const on = rested <= 2 ? y > far : rested >= presentedAt - 2 ? presentedAt - y < far : y > presentedAt / 2;
+          scrollTo({ top: on ? presentedAt : 0, left: 0, behavior: still.matches ? "instant" : "smooth" });
+          return;
+        }
         for (let i = 0; i <= last; i++) {
           if (y < tops[i] - 2) break;
           if (y <= ends[i] + 2) return void (rested = y);
@@ -2049,6 +2064,8 @@
 
     /** goes a scroll on, or a scroll back: back to the foot of it, which is where it was left */
     const step = (way) => {
+      // (between the first page and what is presented under it)
+      if (fore(way)) return void scrollTo({ top: way > 0 ? presentedAt : tops[0], left: 0, behavior: still.matches ? "instant" : "smooth" });
       // (going on while a scroll still has something to say goes on to that)
       if (way > 0 && conclude()) return;
       // (there is nothing above the first page, and nothing under the foot of the last; between the day's page and
@@ -2085,7 +2102,7 @@
     if (arrow)
       arrow.addEventListener("click", (event) => {
         event.preventDefault();
-        if (runsOn(1)) leaf(1);
+        if (!fore(1) && runsOn(1)) leaf(1);
         else step(1);
       });
 
@@ -2134,6 +2151,7 @@
     let deafUntil = 0;
     let coasting = false;
     let lastPush = 0;
+    let lull = false;
     addEventListener(
       "wheel",
       (event) => {
@@ -2142,7 +2160,17 @@
         const now = event.timeStamp;
         const by = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? innerHeight : 1);
         const push = Math.abs(by);
-        if (by && runsOn(Math.sign(by))) {
+        // (the push that went from the first page to what is presented is still coasting: it does not go on to scroll that)
+        if (lull && !fore(Math.sign(by))) {
+          if (now - wheelAt > REST || push > Math.max(lastPush * 1.5, lastPush + 12)) lull = false;
+          else {
+            event.preventDefault();
+            wheelAt = now;
+            lastPush = push;
+            return;
+          }
+        }
+        if (by && !fore(Math.sign(by)) && runsOn(Math.sign(by))) {
           // the page being read has more that way: the browser scrolls it
           wheelAt = now;
           lastPush = push;
@@ -2164,6 +2192,7 @@
         if (turned * by < 0) turned = 0;
         turned += by;
         if (Math.abs(turned) < NOTCH) return;
+        lull = fore(Math.sign(turned));
         step(Math.sign(turned));
         turned = 0;
         deafUntil = now + DEAF;
@@ -2180,7 +2209,7 @@
       const key = event.key;
       const way = key === "ArrowDown" || key === "PageDown" || (key === " " && !event.shiftKey) ? 1 : key === "ArrowUp" || key === "PageUp" || (key === " " && event.shiftKey) ? -1 : 0;
       if (way) {
-        if (runsOn(way)) {
+        if (!fore(way) && runsOn(way)) {
           if (!(stops[want].paged || want === 0) || !/^Arrow/.test(key)) return;
           event.preventDefault();
           leaf(way);
@@ -2238,7 +2267,7 @@
       begin();
     } catch (error) {
       // the plain page, then: all of it is there without this
-      root.classList.remove("js", "is-reading", "is-opening", "is-bare", "is-interlude", "is-paged", "is-last", "is-ready", "is-arriving", "is-under", "is-down", "is-free", "is-leading");
+      root.classList.remove("js", "is-reading", "is-opening", "is-bare", "is-interlude", "is-paged", "is-last", "is-ready", "is-arriving", "is-under", "is-down", "is-free", "is-leading", "is-presented");
       for (const added of document.querySelectorAll(".step--first, .stage, .toc, .sky")) added.remove();
       for (const chapter of document.querySelectorAll(".chapter--paged")) chapter.classList.remove("chapter--paged", "chapter--paged-first");
       console.error(error);
